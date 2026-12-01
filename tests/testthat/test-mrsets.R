@@ -228,3 +228,15 @@ test_that("juntar opciones de un conjunto en una nueva (con nombre nuevo o el de
   final <- apply_recipe(d, rec)
   expect_equal(colnames(env$conjuntos$af), names(mr_incidences(final, mrsets(final)$af)))
 })
+
+test_that("un grupo no puede llamarse como una opción que junta otro grupo", {
+  d <- data.frame(A = c(1, 0, 0), B = c(0, 1, 0), C = c(0, 0, 1), D = c(1, 1, 0))
+  attr(d, "mrsets") <- list(s = list(name = "s", type = "dicotomias", vars = c("A", "B", "C", "D"), value = "1"))
+  expect_error(mr_set_merge(d, list(name = "s", merge = list(list(name = "B", from = c("A", "C")),
+                                                             list(name = "X", from = c("B", "D"))))),
+               "otro grupo")
+  # llamarse como una de las suyas sigue valiendo
+  x <- mr_set_merge(d, list(name = "s", merge = list(list(name = "A", from = c("A", "C")),
+                                                     list(name = "X", from = c("B", "D")))))
+  expect_equal(names(mr_incidences(x, mrsets(x)$s)), c("A", "X"))
+})

@@ -79,7 +79,9 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         .selection = reactable::colDef(width = 38, headerStyle = list(background = "#F5F5F5")),
         nombre = reactable::colDef(name = "Nombre", minWidth = 110,
                                    style = list(fontFamily = "ui-monospace, Menlo, monospace", fontSize = "13px"),
-                                   cell = function(v, i) if (isTRUE(hid[i])) tagList(v, " ", span(class = "c-chip warn", "oculta")) else v),
+                                   # data-var: para marcar la fila de la variable abierta en el editor (caring.js)
+                                   cell = function(v, i) span(`data-var` = v, v,
+                                     if (isTRUE(hid[i])) tagList(" ", span(class = "c-chip warn", "oculta")))),
         etiqueta = reactable::colDef(name = "Etiqueta", minWidth = 150),
         tipo = reactable::colDef(name = "Tipo", minWidth = 95, cell = function(v) type_chip(v)),
         valores = reactable::colDef(name = "Valores", minWidth = 120),
@@ -94,6 +96,9 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   })
 
   observeEvent(input$pick, sel(input$pick))
+  # la variable abierta en el editor se marca aparte de las elegidas con la casilla
+  observeEvent(sel(), session$sendCustomMessage("caring-current-row", list(id = ns("vars"), name = sel() %||% "")),
+               ignoreNULL = FALSE)
 
   selected <- reactive({
     idx <- reactable::getReactableState("vars", "selected")

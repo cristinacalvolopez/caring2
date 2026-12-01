@@ -595,13 +595,33 @@ mod_datos_server <- function(id, ctx) {
     observeEvent(input$cis_add, {
       cis <- cis_info()
       req(cis)
+      # Si los cambios ya hechos usan variables que la armonización sustituye, se avisa antes
+      choque <- tryCatch(withProgress(message = "Comprobando el estudio del CIS…", value = 0.5,
+        cis_choques(proj$original, proj$recipe, project_original(proj$dir), cis$estudio)), error = function(e) character())
+      if (length(choque)) {
+        return(showModal(modalDialog(title = "Antes de armonizar", easyClose = TRUE,
+          p("Algunos cambios del historial usan ", if (length(choque) == 1) "la variable " else "las variables ",
+            tags$strong(paste(choque, collapse = ", ")), ". Al armonizar, ",
+            if (length(choque) == 1) "la del archivo pasa" else "las del archivo pasan", " a llamarse ",
+            tags$code(paste0(choque[1], "_ORIG")), if (length(choque) > 1) "…", " y esos cambios se harán sobre ",
+            if (length(choque) == 1) "la armonizada" else "las armonizadas", ", que se llaman igual."),
+          p(class = "c-hint", "Si no es lo que quieres, cancela, quita esos cambios del historial, armoniza y vuelve a hacerlos."),
+          footer = tagList(modalButton("Cancelar"),
+                           actionButton(ns("cis_add_ok"), "Armonizar igualmente", class = "btn-primary")))))
+      }
+      cis_apply()
+    })
+    observeEvent(input$cis_add_ok, { removeModal(); cis_apply() })
+    cis_apply <- function() {
+      cis <- cis_info()
+      req(cis)
       nr <- c(list(cis_step(cis, proj$info$archivo)), proj$recipe)
       test <- withProgress(message = "Armonizando las variables del CIS…", value = 0.5,
                            tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e))
       if (inherits(test, "error")) return(showNotification(error_es(test), type = "error", duration = 10))
       ctx$set_recipe(nr)
       showNotification("Variables del CIS armonizadas. El paso aparece el primero en el historial.", type = "message")
-    })
+    }
 
     output$history <- renderUI({
       r <- proj$recipe

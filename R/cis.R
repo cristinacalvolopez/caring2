@@ -32,6 +32,18 @@ cis_step <- function(cis, archivo) {
   list(op = "cis", estudio = cis$estudio, archivo = basename(archivo))
 }
 
+# Variables del archivo que se llaman exactamente igual que una de las que añade la
+# armonización y que ya usan los pasos del historial. Al poner el paso del CIS delante,
+# la original pasa a llamarse _ORIG y esos pasos usarían sin avisar la armonizada.
+cis_choques <- function(original, recipe, archivo, estudio = NULL) {
+  if (!length(recipe)) return(character())
+  nuevas <- names(cis_convertido(archivo, estudio)$datos)
+  v <- intersect(names(original), nuevas)
+  if (!length(v)) return(character())
+  refs <- as.character(unlist(recipe, use.names = FALSE))
+  v[vapply(v, function(x) any(refs == x) || any(grepl(paste0("(^|[^[:alnum:]_.])", x, "($|[^[:alnum:]_.])"), refs)), logical(1))]
+}
+
 # Lo que devuelve cisConvert() ya leído con las reglas de CARING. Se guarda en
 # memoria por archivo, porque la receta se vuelve a aplicar a menudo.
 cis_cache <- new.env(parent = emptyenv())

@@ -187,6 +187,13 @@ mr_merge_check <- function(d, set, merge) {
   }
   nombres <- vapply(out, `[[`, "", "name")
   if (anyDuplicated(nombres)) stop("Dos opciones nuevas se llaman igual: «", nombres[duplicated(nombres)][1], "».")
+  # Un grupo no puede llamarse como una opción que junta otro grupo: al aplicarlos en
+  # orden, el segundo cogería la opción nueva del primero en vez de la original.
+  for (g in out) {
+    if (g$name %in% usadas && !g$name %in% g$from) {
+      stop("La opción nueva «", g$name, "» se llama como una de las que junta otro grupo: ponle otro nombre.")
+    }
+  }
   choca <- intersect(nombres, setdiff(opts, usadas))
   if (length(choca)) stop("Ya hay una opción «", choca[1], "» que no estás juntando: ponle otro nombre o júntala también.")
   out

@@ -26,7 +26,7 @@ suspicious_codes <- function(x) {
   u <- sort(unique(stats::na.omit(x)))
   codes <- attr(x, "codes", exact = TRUE)
   etiquetados <- if (length(codes)) {
-    nr <- grepl("^(n\\.? ?s\\.?|n\\.? ?c\\.?|ns/nc|no sab|no contest|no responde|no procede|sin respuesta|no aplicable|rechaza)",
+    nr <- grepl("^(n\\.? ?s\\.?|n\\.? ?c\\.?|ns/nc|no sab|no (lo )?s[eé]([^[:alpha:]]|$)|no contest|no responde|no procede|sin respuesta|no aplicable|rechaza)",
                 trimws(tolower(names(codes))))
     intersect(u, suppressWarnings(as.numeric(codes[nr])))
   } else numeric()

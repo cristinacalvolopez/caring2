@@ -181,3 +181,12 @@ test_that("un proyecto manipulado no se importa", {
   expect_match(import_project(con, a, f)$error, "no es un proyecto")
   expect_equal(sanitize_html("<a href=\"javascript:alert(1)\">x</a>"), "<a href=\"#\">x</a>")
 })
+
+test_that("los códigos etiquetados «No sé» se proponen como no-respuesta", {
+  x <- structure(c(1, 2, 3, 4, 5, 6), codes = c(Uno = 1, `No sé` = 6))
+  expect_equal(suspicious_codes(x), 6)
+  y <- structure(c(1, 2, 3, 7), codes = c(Uno = 1, `No lo sé` = 7))
+  expect_equal(suspicious_codes(y), 7)
+  z <- structure(c(1, 2, 3), codes = c(`No seguro` = 1, Uno = 2))   # «No seguro» no es no-respuesta
+  expect_length(suspicious_codes(z), 0)
+})

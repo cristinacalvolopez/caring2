@@ -129,6 +129,8 @@ h1, h2, h3, h4 { font-weight: 700; }
 
 .reactable { font-size: 14px; }
 .rt-tr-selected { background: var(--c-blue-soft) !important; }
+/* variable abierta en el editor (distinta de las marcadas con la casilla) */
+.rt-tr.c-row-current { box-shadow: inset 3px 0 0 var(--c-blue); font-weight: 600; }
 
 /* Datos */
 .c-edit-tabs .nav-link { color: var(--c-text); padding: 8px 10px; }

@@ -346,11 +346,18 @@
   // Bootstrap toma como estado normal el de la página ya bloqueada y, al cerrarlas,
   // la deja sin desplazamiento. Si no queda ninguna ventana abierta ni la visita
   // guiada en marcha, se devuelve el desplazamiento.
+  // Solo actúa si la página se ha quedado bloqueada (clase modal-open, fondo oscuro o
+  // overflow:hidden que Bootstrap restaura como «normal»); si no, no hace nada.
+  var unlockTimer = null;
   function unlock() {
-    setTimeout(function () {
+    clearTimeout(unlockTimer);
+    unlockTimer = setTimeout(function () {
+      var b = document.body, de = document.documentElement;
+      var bloqueada = b.classList.contains("modal-open") || document.querySelector(".modal-backdrop") ||
+                      b.style.overflow === "hidden" || de.style.overflow === "hidden";
+      if (!bloqueada) return;
       if (document.querySelector(".modal.show, .modal.fade:not(.d-none)[style*='display: block']")) return;
       if (document.getElementById("c-tour-title")) return;          // la visita bloquea el desplazamiento a propósito
-      var b = document.body, de = document.documentElement;
       b.classList.remove("modal-open");
       b.style.overflow = ""; b.style.paddingRight = "";
       de.style.overflow = ""; de.style.paddingRight = "";
@@ -358,4 +365,41 @@
     }, 400);
   }
   $(document).on("shiny:idle", unlock);
+})();
+
+// Fila de la variable abierta en el editor ----------------------------------------------
+// Se marca aparte de las elegidas con la casilla. La celda del nombre lleva data-var; la
+// marca se vuelve a poner cuando reactable redibuja las filas (página, orden, búsqueda).
+(function () {
+  var current = {}, watched = {};
+  function mark(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var n = current[id] || "";
+    el.querySelectorAll(".rt-tr.c-row-current").forEach(function (r) {
+      r.classList.remove("c-row-current"); r.removeAttribute("aria-current");
+    });
+    if (!n) return;
+    el.querySelectorAll("[data-var]").forEach(function (s) {
+      if (s.getAttribute("data-var") !== n) return;
+      var r = s.closest(".rt-tr");
+      if (r) { r.classList.add("c-row-current"); r.setAttribute("aria-current", "true"); }
+    });
+  }
+  function watch(id) {
+    var el = document.getElementById(id);
+    if (!el || watched[id] === el) return;
+    watched[id] = el;
+    var pending = false;
+    new MutationObserver(function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () { pending = false; mark(id); });
+    }).observe(el, { childList: true, subtree: true });
+  }
+  if (window.Shiny) Shiny.addCustomMessageHandler("caring-current-row", function (m) {
+    current[m.id] = m.name;
+    watch(m.id);
+    mark(m.id);
+  });
 })();

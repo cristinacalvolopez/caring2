@@ -96,3 +96,17 @@ test_that("un archivo que ya trae las armonizadas no las pierde", {
   expect_true(all(c("orden", "genero", "clase", "genero_ORIG") %in% names(x)))
   expect_false(anyDuplicated(tolower(names(x))) > 0)
 })
+
+test_that("se avisa si los cambios ya hechos usan una variable que la armonización sustituye", {
+  # el mismo estudio, pero con la edad en minúsculas, como la armonizada
+  d <- haven::read_sav(cis_falso())
+  names(d)[names(d) == "EDAD"] <- "edad"
+  f <- tempfile(fileext = ".sav"); haven::write_sav(d, f)
+  orig <- read_any(f)
+  cis <- es_cis(f, "3577.sav")
+  expect_false(is.null(cis))
+  expect_length(cis_choques(orig, list(), f, cis$estudio), 0)
+  expect_length(cis_choques(orig, list(list(op = "rename", var = "P1", to = "p_uno")), f, cis$estudio), 0)
+  expect_equal(cis_choques(orig, list(list(op = "filter", expr = "edad > 30")), f, cis$estudio), "edad")
+  expect_equal(cis_choques(orig, list(list(op = "missing", var = "edad", values = 99)), f, cis$estudio), "edad")
+})
