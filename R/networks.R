@@ -62,6 +62,13 @@ community_methods <- c(
   "Leiden" = "leiden_eigen", "Edge betweenness" = "edge_betweenness"
 )
 
+# Métodos de conglomerados adicionales de la nube de puntos (se pueden marcar varios a la vez)
+cluster_methods <- c(
+  "K-medias sobre las variables (sin estandarizar)" = "kmeans",
+  "PAM (k-medoides)" = "pam",
+  "Jerárquico" = "hclust"
+)
+
 node_label_styles <- c(
   "Categoría (Variable) · Mujer (Género)" = "legible",
   "Solo la categoría · Mujer" = "categoria",
@@ -132,10 +139,15 @@ net_build <- function(d, spec) {
       mx <- suppressWarnings(as.integer(spec$maxn))
       if (length(mx) == 1 && !is.na(mx) && mx >= 1) args$maxN <- mx
       nc <- parse_nclusters(spec$nclusters)
-      if (!is.null(nc)) {
-        args$nclusters <- nc
-        # El método adicional de conglomerados solo tiene sentido con números de grupos concretos
-        if (!is.character(nc) && any(nc >= 2)) args$clusters <- spec$clusters %||% "kmeans"
+      if (!is.null(nc)) args$nclusters <- nc
+      # La solución principal («Grupos») es siempre k-medias sobre los factores. Los métodos de
+      # spec$clusters ("kmeans" sobre las variables sin estandarizar, "pam", "hclust") son adicionales
+      # y solo tienen sentido con números de grupos concretos (sin «auto»); ninguno marcado = ninguno.
+      extra <- extra_clusters(spec)
+      if (length(extra)) {
+        args$clusters <- extra
+        # Con más de 5000 casos surScat omite pam y hclust, salvo que se fuerce (lento y con mucha memoria)
+        if (isTRUE(spec$force_clusters)) args$force_execution <- TRUE
       }
       do.call(netCoin::surScat, args)
     },
@@ -315,6 +327,23 @@ parse_nclusters <- function(x) {
   }
   v <- unlist(out)
   if (is.character(v)) v else as.integer(v)
+}
+
+# Métodos de conglomerados adicionales que se le piden a surScat: los marcados, siempre que haya
+# números de grupos concretos (ni «auto», ni 0 o 1 grupo).
+extra_clusters <- function(spec) {
+  nc <- tryCatch(parse_nclusters(spec$nclusters), error = function(e) NULL)
+  extra <- intersect(spec$clusters, cluster_methods)
+  if (length(extra) && (is.null(nc) || (!is.character(nc) && any(nc >= 2)))) extra else character()
+}
+
+# Métodos pedidos que surScat no ha llegado a calcular (no hay columna de grupos para ellos).
+# Lo habitual: con más de 5000 casos omite pam y hclust, porque necesitan todas las distancias
+# entre casos, y solo lo dice con un aviso.
+net_clusters_omitidos <- function(net, spec) {
+  pedidos <- extra_clusters(spec)
+  nodos <- names(net$nodes)
+  pedidos[!vapply(pedidos, function(m) any(startsWith(nodos, paste0(m, "("))), logical(1))]
 }
 
 check_types <- function(d, vars, kind, min_need) {

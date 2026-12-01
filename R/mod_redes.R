@@ -232,8 +232,15 @@ mod_redes_server <- function(id, ctx) {
             "Un número (3), un rango (2:4), varios (3, 5) o ", tags$code("auto"),
             " para que se elija solo (también ", tags$code("auto, 2:6"),
             "). Con varios, el último colorea el gráfico. 0 = sin conglomerados.")),
-        if ("clusters" %in% o) selectInput(ns("clusters"), "Método de conglomerados",
-          c("K-medias" = "kmeans", "PAM (medoides)" = "pam", "Jerárquico" = "hclust"), selected = keep("clusters", "kmeans")),
+        if ("clusters" %in% o) tagList(
+          checkboxGroupInput(ns("clusters"), "Otros métodos de conglomerados (opcional)",
+            choices = cluster_methods, selected = keep("clusters", NULL)),
+          conditionalPanel("input.clusters && (input.clusters.indexOf('pam') >= 0 || input.clusters.indexOf('hclust') >= 0)", ns = ns,
+            checkboxInput(ns("force_clusters"), "Calcular PAM y jerárquico aunque haya más de 5000 casos (lento y con mucha memoria)",
+                          value = keep("force_clusters", FALSE))),
+          p(class = "c-hint", style = "margin-top:-8px",
+            "El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. ",
+            "No se aplican con «auto» ni con 0 o 1 grupo.")),
         if ("maxn" %in% o) tagList(
           numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
           p(class = "c-hint", style = "margin-top:-8px",
@@ -277,6 +284,7 @@ mod_redes_server <- function(id, ctx) {
            min_freq = val("min_freq", input$min_freq), degree = val("degree", input$degree),
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
+           force_clusters = if ("clusters" %in% o && isTRUE(input$force_clusters)) TRUE,
            name = if (t == "evolucion") input$t_name, start = if (t == "evolucion") input$t_start,
            end = if (t == "evolucion") input$t_end, group = if (t == "evolucion") input$t_group,
            info = if (t == "evolucion") input$t_info, model = if (t == "trayectorias") input$model,
@@ -301,6 +309,14 @@ mod_redes_server <- function(id, ctx) {
         return()
       }
       if (!is.null(current$html)) unlink(current$html)
+      if (identical(s$type, "factorial")) {
+        om <- net_clusters_omitidos(res$net, s)
+        if (length(om)) showNotification(type = "warning", duration = 15,
+          paste0("No se han calculado: ", paste(names(cluster_methods)[match(om, cluster_methods)], collapse="; "),
+                 ". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias ",
+                 "entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. ",
+                 "Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos»."))
+      }
       current$net <- res$net; current$html <- res$html; current$spec <- s; current$title <- s$title
       copia <- save_html_copy(res$html, s$title)
       if (!is.null(copia)) showNotification(paste("Red guardada también en", file.path(basename(dirname(copia)), basename(copia))),
@@ -444,6 +460,9 @@ net_code <- function(s) {
     paste0("  type = \"", s$type, "\", vars = c(", paste0('"', s$vars, '"', collapse = ", "), ")",
            if (length(s$ftype)) paste0(", ftype = \"", s$ftype, "\""),
            if (length(s$passive)) paste0(", passive = c(", paste0('"', s$passive, '"', collapse = ", "), ")"),
+           if (nzchar(s$nclusters %||% "")) paste0(", nclusters = \"", s$nclusters, "\""),
+           if (length(s$clusters)) paste0(", clusters = ", if (length(s$clusters) > 1) paste0("c(", paste0('"', s$clusters, '"', collapse = ", "), ")") else paste0('"', s$clusters, '"')),
+           if (isTRUE(s$force_clusters)) ", force_clusters = TRUE",
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
            if (length(s$dep) && nzchar(s$dep)) paste0(", dep = \"", s$dep, "\""),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
