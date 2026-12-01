@@ -40,7 +40,7 @@ net_options <- function(type) {
   switch(type,
     coincidencias = c("procedure", "signif", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
     correlaciones = c("method", "signif", "community", "bonferroni", "degree", "layout", "labels"),
-    factorial = c("nclusters", "clusters"),
+    factorial = c("nclusters", "clusters", "maxn"),
     loglineal = c("order", "signif", "community", "degree", "layout", "labels"),
     regresion = c("signif", "layout", "labels"),
     multiple = c("procedure", "signif", "community", "min_freq", "degree", "layout"),
@@ -75,7 +75,7 @@ layout_methods <- c(
 )
 
 # spec: list(type, vars, dep, weight, signif, procedure, community, layout,
-#            title, note, sep, bonferroni, min_freq, degree, nclusters, order, cex)
+#            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex)
 net_build <- function(d, spec) {
   type <- spec$type
   vars <- spec$vars %||% character()
@@ -127,6 +127,10 @@ net_build <- function(d, spec) {
       args$layout <- NULL
       args$degreeFilter <- NULL
       args$community <- NULL
+      # Máximo de puntos a dibujar: si hay más casos (o patrones), surScat dibuja una muestra al azar.
+      # Sin valor (informes antiguos) se usa el de surScat (2000).
+      mx <- suppressWarnings(as.integer(spec$maxn))
+      if (length(mx) == 1 && !is.na(mx) && mx >= 1) args$maxN <- mx
       nc <- parse_nclusters(spec$nclusters)
       if (!is.null(nc)) {
         args$nclusters <- nc

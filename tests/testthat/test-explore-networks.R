@@ -116,6 +116,19 @@ test_that("nube de puntos: tipo, variables pasivas y número de conglomerados", 
   expect_error(net_build(d, list(type = "factorial", ftype = "mca", vars = c("edad", "ingresos"))), "no son categóricas")
 })
 
+test_that("nube de puntos: el máximo de puntos se puede cambiar", {
+  expect_true("maxn" %in% net_options("factorial"))
+  expect_false("maxn" %in% net_options("coincidencias"))
+  set.seed(1)
+  g <- data.frame(a = rnorm(2500), b = rnorm(2500), c = rnorm(2500))
+  nodos <- function(...) net_summary(suppressWarnings(net_build(g, list(
+    type = "factorial", ftype = "pca", vars = c("a", "b", "c"), nclusters = 0, ...))))$nodes
+  expect_equal(nodos(), 2000)                  # sin valor: el de surScat
+  expect_equal(nodos(maxn = 1000), 1000)       # bajarlo
+  expect_equal(nodos(maxn = 2500), 2500)       # subirlo: se dibujan todos
+  expect_equal(nodos(maxn = NA), 2000)         # valor vacío en la interfaz: el de surScat
+})
+
 test_that("tabla cruzada: porcentajes verticales, horizontales y totales, en ambos sentidos", {
   d <- read_any(demo_sav())
   num <- function(x) as.numeric(gsub(",", ".", gsub(" %.*| \\(.*", "", x)))
