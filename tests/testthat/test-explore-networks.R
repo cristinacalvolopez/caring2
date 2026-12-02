@@ -130,6 +130,9 @@ test_that("nube de puntos: métodos de conglomerados adicionales, seleccionables
   expect_setequal(grupos(nclusters = 3, clusters = c("kmeans", "pam", "hclust")),
                   c("Grupos(3)", "kmeans(3)", "pam(3)", "hclust(3)"))
   expect_equal(grupos(clusters = "hclust"), c("Grupos(2)", "hclust(2)"))  # sin número: el 2 de surScat
+  auto <- grupos(nclusters = "auto", clusters = c("kmeans", "pam", "hclust"))   # con «auto»: los extra, para el K elegido
+  k <- sub("^Grupos\\((\\d+)\\)$", "\\1", grep("^Grupos\\(", auto, value = TRUE))
+  expect_setequal(auto, paste0(c("Grupos", "kmeans", "pam", "hclust"), "(", k, ")"))
   expect_equal(grupos(nclusters = "1", clusters = "pam"), character())    # 1 grupo: no hay conglomerados
   expect_equal(grupos(nclusters = "0", clusters = "pam"), character())
 })
@@ -139,8 +142,10 @@ test_that("nube de puntos: se detectan los métodos pedidos que surScat no calcu
   s <- list(type = "factorial", ftype = "mca", vars = c("genero", "educacion", "internet"),
             nclusters = "3", clusters = c("kmeans", "pam", "hclust"))
   expect_equal(extra_clusters(s), c("kmeans", "pam", "hclust"))
-  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto"))), character())
+  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto"))), c("kmeans", "pam", "hclust"))
+  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto, 2:4"))), c("kmeans", "pam", "hclust"))
   expect_equal(extra_clusters(modifyList(s, list(nclusters = "1"))), character())
+  expect_equal(extra_clusters(modifyList(s, list(nclusters = "0"))), character())
   expect_equal(extra_clusters(modifyList(s, list(clusters = NULL))), character())
   expect_equal(net_clusters_omitidos(suppressWarnings(net_build(d, s)), s), character())   # pocos casos: todo se calcula
   grande <- d[sample(nrow(d), 6000, replace = TRUE), ]
@@ -162,7 +167,8 @@ test_that("nube de puntos: forzar PAM y jerárquico con muchos casos solo se pid
   expect_null(llamar(clusters = c("pam", "hclust"))$force_execution)                     # sin marcar: no se fuerza
   expect_true(llamar(clusters = c("pam", "hclust"), force_clusters = TRUE)$force_execution)
   expect_null(llamar(force_clusters = TRUE)$force_execution)                             # sin métodos: nada que forzar
-  expect_null(llamar(clusters = "pam", force_clusters = TRUE, nclusters = "auto")$force_execution)
+  expect_true(llamar(clusters = "pam", force_clusters = TRUE, nclusters = "auto")$force_execution)   # con «auto» también
+  expect_null(llamar(clusters = "pam", force_clusters = TRUE, nclusters = "0")$force_execution)     # sin grupos: nada que forzar
   expect_match(net_code(list(type = "factorial", vars = "a", clusters = "pam", force_clusters = TRUE)), "force_clusters = TRUE", fixed = TRUE)
 })
 

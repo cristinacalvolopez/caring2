@@ -142,7 +142,8 @@ net_build <- function(d, spec) {
       if (!is.null(nc)) args$nclusters <- nc
       # La solución principal («Grupos») es siempre k-medias sobre los factores. Los métodos de
       # spec$clusters ("kmeans" sobre las variables sin estandarizar, "pam", "hclust") son adicionales
-      # y solo tienen sentido con números de grupos concretos (sin «auto»); ninguno marcado = ninguno.
+      # y solo tienen sentido si hay grupos (no con 0 o 1; con «auto» se calculan para el K elegido);
+      # ninguno marcado = ninguno.
       extra <- extra_clusters(spec)
       if (length(extra)) {
         args$clusters <- extra
@@ -330,11 +331,11 @@ parse_nclusters <- function(x) {
 }
 
 # Métodos de conglomerados adicionales que se le piden a surScat: los marcados, siempre que haya
-# números de grupos concretos (ni «auto», ni 0 o 1 grupo).
+# grupos que hacer (no con 0 o 1 grupo). Con «auto» surScat los calcula para el número de grupos elegido.
 extra_clusters <- function(spec) {
   nc <- tryCatch(parse_nclusters(spec$nclusters), error = function(e) NULL)
   extra <- intersect(spec$clusters, cluster_methods)
-  if (length(extra) && (is.null(nc) || (!is.character(nc) && any(nc >= 2)))) extra else character()
+  if (length(extra) && (is.null(nc) || is.character(nc) || any(nc >= 2))) extra else character()
 }
 
 # Métodos pedidos que surScat no ha llegado a calcular (no hay columna de grupos para ellos).
