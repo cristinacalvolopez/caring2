@@ -225,6 +225,37 @@ mod_redes_server <- function(id, ctx) {
           selected = keep("method", "pearson")),
         if ("order" %in% o) radioButtons(ns("order"), "Orden del modelo log-lineal",
           c("2 · asociaciones entre pares" = 2, "3 · también entre tríos" = 3), selected = keep("order", 2)),
+        # Los ejes (forma de construir el plano) van en su propio panel plegado, igual que los conglomerados.
+        # Etiquetas cortas (siglas); su significado sale al acercar el ratón.
+        if ("axes" %in% o) {
+          chk <- function(id, choices, label = NULL) checkboxGroupInput(ns(id), label, inline = TRUE,
+            choiceNames = lapply(names(choices), function(n) tags$span(n, title = axes_help[[choices[[n]]]])),
+            choiceValues = unname(choices), selected = keep(id, NULL))
+          fila <- function(...) div(style = "display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end", ...)
+          todos <- c(axes_methods, axes_rotations)
+          sel <- as.character(c(keep("axes", NULL), keep("rot", NULL)))
+          bslib::accordion(open = FALSE, class = "mb-3",
+            bslib::accordion_panel("Ejes",
+              chk("axes", axes_methods, "Otros planos"),
+              conditionalPanel("input.f_type == 'pca'", ns = ns, chk("rot", axes_rotations)),
+              conditionalPanel("(input.axes && input.axes.length) || (input.rot && input.rot.length)", ns = ns,
+                fila(
+                  div(title = "Añade una copia de cada plano, rotada, trasladada y reescalada para parecerse al plano elegido",
+                      checkboxInput(ns("procrustes"), "Procrustes", value = keep("procrustes", FALSE))),
+                  conditionalPanel("input.procrustes", ns = ns,
+                    selectInput(ns("align"), "Ajustar a", width = "150px",
+                      choices = c("Por defecto" = "", stats::setNames(sel, names(todos)[match(sel, todos)])),
+                      selected = keep("align", ""))))),
+              fila(
+                div(title = "Factor del eje horizontal (1 = el primero)",
+                    numericInput(ns("xaxis"), "Eje X", value = keep("xaxis", 1), min = 1, step = 1, width = "75px")),
+                div(title = "Factor del eje vertical (2 = el segundo)",
+                    numericInput(ns("yaxis"), "Eje Y", value = keep("yaxis", 2), min = 1, step = 1, width = "75px")),
+                div(title = "Factores con los que se calculan los conglomerados y las rotaciones",
+                    numericInput(ns("nfactors"), "Factores", value = keep("nfactors", 2), min = 1, step = 1, width = "75px")),
+                div(title = "Pone cada eje con media 0 y desviación 1",
+                    checkboxInput(ns("scale_axes"), "Tipificar", value = keep("scale_axes", TRUE))))))
+        },
         # Todo lo de conglomerados va junto en un panel plegado, como las «Opciones avanzadas»
         if (any(c("nclusters", "clusters") %in% o)) bslib::accordion(open = FALSE, class = "mb-3",
           bslib::accordion_panel("Conglomerados",
@@ -253,6 +284,16 @@ mod_redes_server <- function(id, ctx) {
         if ("labels" %in% o) selectInput(ns("labels"), "Nombres de los nodos", node_label_styles,
           selected = keep("labels", "legible"))
       )
+    })
+
+    # «Ajustar a» solo ofrece los planos marcados (más el de por defecto)
+    observe({
+      todos <- c(axes_methods, axes_rotations)
+      sel <- as.character(c(input$axes, input$rot))
+      cur <- isolate(input$align)
+      updateSelectInput(session, "align",
+        choices = c("Por defecto" = "", stats::setNames(sel, names(todos)[match(sel, todos)])),
+        selected = if (!is.null(cur) && cur %in% sel) cur else "")
     })
 
     output$adv_opts <- renderUI({
@@ -287,6 +328,13 @@ mod_redes_server <- function(id, ctx) {
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
            force_clusters = if ("clusters" %in% o && isTRUE(input$force_clusters)) TRUE,
+           axes = val("axes", c(input$axes, if (identical(input$f_type, "pca")) input$rot)),
+           procrustes = if ("axes" %in% o && length(c(input$axes, input$rot)) && isTRUE(input$procrustes)) TRUE,
+           align = if ("axes" %in% o && isTRUE(input$procrustes) && nzchar(input$align %||% "")) input$align,
+           xaxis = if ("axes" %in% o && isTRUE(input$xaxis != 1)) input$xaxis,
+           yaxis = if ("axes" %in% o && isTRUE(input$yaxis != 2)) input$yaxis,
+           nfactors = if ("axes" %in% o && isTRUE(input$nfactors != 2)) input$nfactors,
+           scale_axes = if ("axes" %in% o && isFALSE(input$scale_axes)) FALSE,
            name = if (t == "evolucion") input$t_name, start = if (t == "evolucion") input$t_start,
            end = if (t == "evolucion") input$t_end, group = if (t == "evolucion") input$t_group,
            info = if (t == "evolucion") input$t_info, model = if (t == "trayectorias") input$model,
@@ -312,6 +360,11 @@ mod_redes_server <- function(id, ctx) {
       }
       if (!is.null(current$html)) unlink(current$html)
       if (identical(s$type, "factorial")) {
+        oa <- net_axes_omitidos(res$net, s)
+        if (length(oa)) showNotification(type = "warning", duration = 15,
+          paste0("No se han calculado los planos: ", paste(names(c(axes_methods, axes_rotations))[match(oa, c(axes_methods, axes_rotations))], collapse = "; "),
+                 ". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); ",
+                 "los demás pueden fallar si hay muy pocos casos o variables."))
         om <- net_clusters_omitidos(res$net, s)
         if (length(om)) showNotification(type = "warning", duration = 15,
           paste0("No se han calculado: ", paste(names(cluster_methods)[match(om, cluster_methods)], collapse="; "),
@@ -465,6 +518,13 @@ net_code <- function(s) {
            if (nzchar(s$nclusters %||% "")) paste0(", nclusters = \"", s$nclusters, "\""),
            if (length(s$clusters)) paste0(", clusters = ", if (length(s$clusters) > 1) paste0("c(", paste0('"', s$clusters, '"', collapse = ", "), ")") else paste0('"', s$clusters, '"')),
            if (isTRUE(s$force_clusters)) ", force_clusters = TRUE",
+           if (length(s$axes)) paste0(", axes = ", if (length(s$axes) > 1) paste0("c(", paste0('"', s$axes, '"', collapse = ", "), ")") else paste0('"', s$axes, '"')),
+           if (isTRUE(s$procrustes)) ", procrustes = TRUE",
+           if (length(s$align)) paste0(", align = \"", s$align, "\""),
+           if (length(s$xaxis)) paste0(", xaxis = ", s$xaxis),
+           if (length(s$yaxis)) paste0(", yaxis = ", s$yaxis),
+           if (length(s$nfactors)) paste0(", nfactors = ", s$nfactors),
+           if (isFALSE(s$scale_axes)) ", scale_axes = FALSE",
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
            if (length(s$dep) && nzchar(s$dep)) paste0(", dep = \"", s$dep, "\""),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),

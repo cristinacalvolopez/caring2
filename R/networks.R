@@ -40,7 +40,7 @@ net_options <- function(type) {
   switch(type,
     coincidencias = c("procedure", "signif", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
     correlaciones = c("method", "signif", "community", "bonferroni", "degree", "layout", "labels"),
-    factorial = c("nclusters", "clusters", "maxn"),
+    factorial = c("axes", "procrustes", "nclusters", "clusters", "maxn"),
     loglineal = c("order", "signif", "community", "degree", "layout", "labels"),
     regresion = c("signif", "layout", "labels"),
     multiple = c("procedure", "signif", "community", "min_freq", "degree", "layout"),
@@ -69,6 +69,28 @@ cluster_methods <- c(
   "Jerárquico" = "hclust"
 )
 
+# Formas adicionales de construir el plano de la nube de puntos (argumento layouts de surScat).
+# Se pueden marcar varias: cada una añade un plano que se elige en el propio gráfico.
+axes_methods <- c("PCA" = "pca", "t-SNE" = "tsne", "MDS" = "cmds", "NMF" = "nmf", "UMAP" = "umap")
+
+# Rotaciones de los componentes principales (solo existen con análisis factorial, no con correspondencias)
+axes_rotations <- c("Varimax" = "varimax", "Quartimax" = "quartimax", "Equamax" = "equamax")
+
+# Significado de las siglas: se muestra al acercar el ratón
+axes_help <- c(
+  pca = "Componentes principales",
+  tsne = "t-SNE: proyección que conserva los vecinos cercanos (lenta con muchos casos)",
+  cmds = "Escalamiento multidimensional clásico",
+  nmf = "Factorización no negativa (solo con datos sin valores negativos)",
+  umap = "UMAP: proyección que conserva la vecindad (lenta con muchos casos)",
+  varimax = "Rotación varimax de los componentes",
+  quartimax = "Rotación quartimax de los componentes",
+  equamax = "Rotación equamax de los componentes"
+)
+
+# Sufijo con el que surScat nombra los planos duplicados y ajustados por Procrustes
+procrustes_suffix <- " (Procrustes)"
+
 node_label_styles <- c(
   "Categoría (Variable) · Mujer (Género)" = "legible",
   "Solo la categoría · Mujer" = "categoria",
@@ -82,7 +104,8 @@ layout_methods <- c(
 )
 
 # spec: list(type, vars, dep, weight, signif, procedure, community, layout,
-#            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex)
+#            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex,
+#            axes, procrustes)
 net_build <- function(d, spec) {
   type <- spec$type
   vars <- spec$vars %||% character()
@@ -150,6 +173,24 @@ net_build <- function(d, spec) {
         # Con más de 5000 casos surScat omite pam y hclust, salvo que se fuerce (lento y con mucha memoria)
         if (isTRUE(spec$force_clusters)) args$force_execution <- TRUE
       }
+      # Otros planos (spec$axes) además del de por defecto (MCA o PCA). Con Procrustes, cada uno se duplica
+      # ajustado (rotación, traslación y escala) al plano de por defecto, que es el primero.
+      ax <- extra_axes(spec)
+      if (length(ax)) {
+        args$layouts <- ax
+        if (isTRUE(spec$procrustes)) {
+          args$suffix <- procrustes_suffix
+          args$alignTo <- axes_align_to(spec)
+        }
+      }
+      # Factores que van en cada eje (por defecto 1 y 2), factores que se usan (por defecto 2) y
+      # si se tipifican los ejes (por defecto sí). Solo se pasan si se cambian.
+      fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
+      if (fx == fy) stop("El eje horizontal y el vertical deben ser factores distintos.")
+      if (fx != 1L || fy != 2L) { args$xaxis <- fx; args$yaxis <- fy }
+      nf <- axes_int(spec$nfactors, 2L)
+      if (nf != 2L) args$nfactors <- nf
+      if (isFALSE(spec$scale_axes)) args$scaleAxes <- FALSE
       do.call(netCoin::surScat, args)
     },
     loglineal = {
@@ -336,6 +377,45 @@ extra_clusters <- function(spec) {
   nc <- tryCatch(parse_nclusters(spec$nclusters), error = function(e) NULL)
   extra <- intersect(spec$clusters, cluster_methods)
   if (length(extra) && (is.null(nc) || is.character(nc) || any(nc >= 2))) extra else character()
+}
+
+# Planos adicionales que se le piden a surScat. «mds» se acepta como otro nombre de «cmds».
+extra_axes <- function(spec) {
+  ax <- tolower(as.character(spec$axes))
+  ax[ax == "mds"] <- "cmds"
+  # Las rotaciones solo existen con componentes principales: con correspondencias surScat las ignoraría
+  pos <- if (identical(spec$ftype, "mca")) axes_methods else c(axes_methods, axes_rotations)
+  intersect(pos, ax)
+}
+
+# Nombre con el que surScat conoce el plano de cada método (el de «pca» es «cPC»)
+axes_plane_name <- function(x) ifelse(x == "pca", "cPC", x)
+
+# Plano al que se ajustan las copias de Procrustes: el elegido (spec$align) si está entre los pedidos;
+# si no, el de por defecto (el primero).
+axes_align_to <- function(spec) {
+  a <- tolower(as.character(spec$align %||% ""))[1]
+  a <- if (identical(a, "mds")) "cmds" else a
+  if (!is.na(a) && nzchar(a) && a %in% extra_axes(spec)) axes_plane_name(a) else 1
+}
+
+# Entero positivo de un campo del formulario; vacío o NA = el valor por defecto.
+axes_int <- function(x, default) {
+  if (is.null(x) || !length(x) || is.na(x) || !nzchar(as.character(x))) return(default)
+  v <- suppressWarnings(as.numeric(x)[1])
+  if (is.na(v) || v < 1 || v != round(v)) stop("Los factores de los ejes deben ser números enteros positivos (1, 2, 3…).")
+  as.integer(v)
+}
+
+# Planos pedidos que surScat no ha llegado a calcular (no hay plano con ese nombre). Lo habitual:
+# NMF necesita datos sin valores negativos y se omite con variables tipificadas o con negativos.
+# En surScat el plano de «pca» se llama «cPC»; los demás, como el método (las rotaciones, con el par de factores).
+net_axes_omitidos <- function(net, spec) {
+  pedidos <- extra_axes(spec)
+  planos <- names(net$layouts)
+  # Con 3 factores o más las rotaciones salen por pares de factores: «varimax 1-2», «varimax 1-3»…
+  esta <- vapply(axes_plane_name(pedidos), function(p) any(planos == p | startsWith(planos, paste0(p, " "))), logical(1))
+  pedidos[!esta]
 }
 
 # Métodos pedidos que surScat no ha llegado a calcular (no hay columna de grupos para ellos).
