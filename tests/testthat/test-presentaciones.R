@@ -99,3 +99,25 @@ test_that("las tablas de los documentos también cambian de colores", {
   expect_equal(table_colors("pastel")$head_text, "#1A1A1A")
   expect_equal(table_colors(NULL)$head, "#236CDB")
 })
+
+test_that("Presentar dibuja bien los gráficos de las diapositivas que no son la primera", {
+  skip_on_cran()
+  skip_if_not(nzchar(chromote::find_chrome() %||% ""), "Sin Chrome")
+  dir <- withr::local_tempdir()
+  x <- doc_con_grafico(dir)
+  doc <- x$doc
+  # el mismo gráfico también en la segunda diapositiva (oculta al abrir la presentación)
+  doc$pages[[2]]$elements <- list(list(id = "g2", kind = "result", ref = x$id, x = 20, y = 20, w = 500, h = 300))
+  f <- withr::local_tempfile(fileext = ".html"); export_html(dir, doc, f, present = TRUE)
+  b <- chromote::ChromoteSession$new(width = 1200, height = 800)
+  withr::defer(b$close())
+  b$Page$navigate(paste0("file://", f)); Sys.sleep(2)
+  ev <- function(js) b$Runtime$evaluate(js)$result$value
+  # el gráfico ocupa exactamente su caja (sin el arreglo, Plotly le daba 700 × 450 porque
+  # al dibujarlo la diapositiva estaba oculta, y quedaba recortado o en blanco)
+  medida <- "(function(){var d=document.querySelectorAll('.page')[i].querySelector('.plt');var s=d.querySelector('.main-svg');
+    return [d.parentNode.clientWidth, d.parentNode.clientHeight, s ? +s.getAttribute('width') : 0, s ? +s.getAttribute('height') : 0].join('x')})()"
+  expect_equal(ev(medida), "500x300x500x300")
+  ev("show(1)"); Sys.sleep(1)
+  expect_equal(ev(medida), "500x300x500x300")
+})

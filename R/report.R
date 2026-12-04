@@ -202,7 +202,7 @@ body{margin:0;background:%s;font-family:Roboto,Arial,sans-serif}
 <script>
 var ps=document.querySelectorAll(".page"),i=0,W=%d,H=%d;
 function fit(){var s=Math.min(innerWidth/W,innerHeight/H);ps.forEach(function(p){p.style.transform="translate("+((innerWidth-W*s)/2)+"px,"+((innerHeight-H*s)/2)+"px) scale("+s+")"})}
-function show(n){i=Math.max(0,Math.min(ps.length-1,n));ps.forEach(function(p,k){p.classList.toggle("on",k===i)})}
+function show(n){i=Math.max(0,Math.min(ps.length-1,n));ps.forEach(function(p,k){p.classList.toggle("on",k===i)});if(window.drawPlots)drawPlots(ps[i])}
 addEventListener("keydown",function(e){if(["ArrowRight","PageDown"," "].indexOf(e.key)>=0)show(i+1);if(["ArrowLeft","PageUp"].indexOf(e.key)>=0)show(i-1)});
 addEventListener("click",function(e){if(!e.target.closest("#netbox")&&!e.target.closest(".net-open")&&!e.target.closest(".plt"))show(i+1)});
 addEventListener("resize",fit);fit();show(0);
@@ -219,9 +219,13 @@ addEventListener("resize",fit);fit();show(0);
     paste0('<script>', gsub("</script", "<\\/script", paste(readLines(lib, warn = FALSE), collapse = "\n"), fixed = TRUE), '</script>',
            if (nzchar(loc)) paste0('<script>', paste(readLines(loc, warn = FALSE), collapse = "\n"), '</script>') else "",
            '<script>var FIGS={', paste0('"', names(figs), '":', unlist(figs), collapse = ","), '};',
-           'document.querySelectorAll(".plt").forEach(function(d){var f=FIGS[d.dataset.fig];if(!f)return;',
-           'var el=d.parentNode;var L=Object.assign({},f.layout,{width:el.clientWidth,height:el.clientHeight,autosize:false});',
-           'Plotly.newPlot(d,f.data,L,{displayModeBar:false,locale:"es",responsive:false})});</script>')
+           # Cada gráfico se dibuja cuando su página está a la vista: en una diapositiva oculta
+           # mide 0 × 0 y Plotly lo dejaría en blanco o deformado. show() llama a drawPlots().
+           'function drawPlots(root){(root||document).querySelectorAll(".plt:not([data-drawn])").forEach(function(d){',
+           'var f=FIGS[d.dataset.fig];if(!f)return;var el=d.parentNode;if(!el.clientWidth||!el.clientHeight)return;',
+           'd.setAttribute("data-drawn","1");',
+           'var L=Object.assign({},f.layout,{width:el.clientWidth,height:el.clientHeight,autosize:false});',
+           'Plotly.newPlot(d,f.data,L,{displayModeBar:false,locale:"es",responsive:false})})}drawPlots();</script>')
   } else ""
   html <- paste0('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>',
                  htmltools::htmlEscape(doc$title), '</title><style>', css, '</style></head><body>',
