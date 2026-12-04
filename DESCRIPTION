@@ -1,6 +1,6 @@
 Package: caring2
 Title: CARING 2: Coincidencias en Encuestas
-Version: 0.1.0
+Version: 0.9.0
 Authors@R: c(
     person("Equipo CARING · proyecto netCoin", role = "cre", email = "gas@usal.es"),
     person("Modesto", "Escobar", role = "aut", comment = c(ORCID = "0000-0003-2072-6071")),
