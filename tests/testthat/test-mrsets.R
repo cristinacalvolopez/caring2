@@ -198,7 +198,7 @@ test_that("el script de R reproduce los conjuntos", {
   x <- apply_recipe(d, r)
   esperado <- mr_incidences(x, mrsets(x)$medios)
   obtenido <- env$conjuntos$medios
-  # la misma tabla que usa CARING, con los mismos nombres de opción y los mismos NA
+  # la misma tabla que usa caring2, con los mismos nombres de opción y los mismos NA
   expect_equal(obtenido, esperado)
   expect_equal(env$conjuntos$menc, mr_incidences(x, mrsets(x)$menc))
 })

@@ -1,4 +1,4 @@
-// CARING 2 · editor de informes y diapositivas
+// caring2 · editor de informes y diapositivas
 // Lienzo libre (arrastrar y redimensionar) o por bloques (cuadrícula de 12 columnas).
 // El documento vive aquí y se envía a R (guardado) con cada cambio.
 (function () {
@@ -377,12 +377,12 @@
       n.appendChild(h("div", { "class": "ed-pnum " + (E.doc.type === "report" ? "center" : "right"),
         style: "color:" + (isLightColor(p.bg) ? "#555555" : "#FFFFFF"), text: String(idx + 1) }));
     }
-    // «Elaborado con CARING» en la primera página o diapositiva: no es un elemento, no se puede borrar
+    // «Elaborado con caring2» en la primera página o diapositiva: no es un elemento, no se puede borrar
     if (p === E.doc.pages[0]) {
       var claro = isLightColor(p.bg);
-      n.appendChild(h("div", { "class": "ed-brand", style: "color:" + (claro ? "#555555" : "#FFFFFF"), title: "Marca de CARING (fija)" }, [
+      n.appendChild(h("div", { "class": "ed-brand", style: "color:" + (claro ? "#555555" : "#FFFFFF"), title: "Marca de caring2 (fija)" }, [
         h("span", { text: "Elaborado con" }),
-        h("img", { src: "caring/img/" + (claro ? "caring-logo-azul.png" : "caring-logo-blanco.png"), alt: "CARING", draggable: "false" })]));
+        h("img", { src: "caring/img/" + (claro ? "caring-logo-azul.png" : "caring-logo-blanco.png"), alt: "caring2", draggable: "false" })]));
     }
     return n;
   }

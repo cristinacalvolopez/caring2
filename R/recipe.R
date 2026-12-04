@@ -478,7 +478,7 @@ step_code <- function(s) {
     filter = paste0("datos <- subset(datos, ", s$expr, ")"),
     drop = paste0("datos <- datos[setdiff(names(datos), ", qv(s$vars), ")]"),
     mrset = {
-      # la misma tabla 0/1 que usa CARING: una columna por opción, con el mismo nombre
+      # la misma tabla 0/1 que usa caring2: una columna por opción, con el mismo nombre
       v <- unlist(s$vars)
       c(switch(s$type,
           dicotomias = paste0("# Cada variable es una opción; cuenta como marcada si vale ", q(s$value)),
@@ -526,7 +526,7 @@ step_code <- function(s) {
 #' @export
 recipe_to_code <- function(recipe, archivo = "datos.sav") {
   out <- c(
-    "# Script generado por CARING 2",
+    "# Script generado por caring2",
     paste0("# ", format(Sys.time(), "%d/%m/%Y %H:%M")),
     "# Necesita el paquete caring2 para leer los datos con las mismas reglas.",
     "",

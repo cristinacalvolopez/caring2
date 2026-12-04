@@ -88,13 +88,13 @@ test_that("listado de usuarios para administración", {
 })
 
 test_that("correo: mensaje MIME en UTF-8 y modo consola", {
-  m <- build_mail("caring@usal.es", "begoña@ejemplo.com", "CARING: recuperar contraseña", "Hola Begoña,\nEnlace: https://x/?a=1")
+  m <- build_mail("caring@usal.es", "begoña@ejemplo.com", "caring2: recuperar contraseña", "Hola Begoña,\nEnlace: https://x/?a=1")
   expect_match(m, "Subject: =?UTF-8?B?", fixed = TRUE)
   expect_match(m, "charset=UTF-8", fixed = TRUE)
   cuerpo <- sub(".*\r\n\r\n", "", m)
   expect_equal(rawToChar(base64enc::base64decode(gsub("\r\n", "", cuerpo))), "Hola Begoña,\nEnlace: https://x/?a=1")
   asunto <- sub(".*Subject: =\\?UTF-8\\?B\\?([^?]+)\\?=.*", "\\1", m)
-  expect_equal(rawToChar(base64enc::base64decode(asunto)), "CARING: recuperar contraseña")
+  expect_equal(rawToChar(base64enc::base64decode(asunto)), "caring2: recuperar contraseña")
 
   dir <- withr::local_tempdir()
   withr::local_envvar(CARING_STORAGE = dir, CARING_MAIL = "console")

@@ -1,5 +1,5 @@
 # Mensajes de error en español ------------------------------------------------------------
-# Los mensajes propios de CARING ya están en español. Los que vienen de R o de otros
+# Los mensajes propios de caring2 ya están en español. Los que vienen de R o de otros
 # paquetes suelen estar en inglés: se traducen los más habituales y, si no se reconocen,
 # se explica en español y se deja el texto original como detalle técnico.
 

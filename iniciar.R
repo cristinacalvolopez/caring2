@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Arranca CARING 2 en tu ordenador.
+# Arranca caring2 en tu ordenador.
 #
 # Uso: abre este archivo y ejecútalo entero (en RStudio, botón "Source";
 # en VS Code, Ctrl/Cmd + Mayús + S), o en la consola de R:
@@ -11,14 +11,14 @@
 # ------------------------------------------------------------------------------
 
 # 1. Carpeta del programa: la carpeta actual (".").
-#    Antes de ejecutar este script, sitúate en la carpeta de CARING con setwd().
+#    Antes de ejecutar este script, sitúate en la carpeta de caring2 con setwd().
 carpeta <- normalizePath(".")
 if (!file.exists(file.path(carpeta, "DESCRIPTION")) || !file.exists(file.path(carpeta, "app.R"))) {
-  stop("No encuentro la carpeta de CARING 2. Sitúate en ella con setwd(\"ruta/donde/esta/caring2\") ",
+  stop("No encuentro la carpeta de caring2. Sitúate en ella con setwd(\"ruta/donde/esta/caring2\") ",
        "y vuelve a ejecutar source(\"iniciar.R\").")
 }
 setwd(carpeta)
-message("Carpeta de CARING 2: ", carpeta)
+message("Carpeta de caring2: ", carpeta)
 
 # 2. Paquetes que falten
 source(file.path(carpeta, "instalar.R"), local = TRUE)
@@ -45,7 +45,7 @@ abrir_navegador <- function(u) {
   if (!isTRUE(ok)) utils::browseURL(u)
 }
 message("\n==============================================================")
-message("  CARING 2 está arrancando en:  ", url)
+message("  caring2 está arrancando en:  ", url)
 message("  Si no se abre solo, copia esa dirección en Chrome o Safari.")
 message("  Para pararlo: tecla Esc en esta consola.")
 message("==============================================================\n")

@@ -36,7 +36,7 @@ mod_login_ui <- function(id, notice = NULL, reset_token = NULL, registro_abierto
             bslib::nav_panel("Crear cuenta", value = "register",
               div(`data-enter-click` = ns("do_register"), style = "padding-top:20px",
                 if (!isTRUE(registro_abierto)) div(class = "alert alert-warning",
-                  "El registro de cuentas nuevas está cerrado en este momento. Puedes probar CARING sin cuenta."),
+                  c2("El registro de cuentas nuevas está cerrado en este momento. Puedes probar caring2 sin cuenta.")),
                 textInput(ns("reg_name"), "Nombre"),
                 textInput(ns("reg_email"), "Correo electrónico", placeholder = "nombre@ejemplo.com"),
                 passwordInput(ns("reg_pw"), "Contraseña (mínimo 10 caracteres)"),
@@ -61,7 +61,7 @@ mod_login_ui <- function(id, notice = NULL, reset_token = NULL, registro_abierto
           div(class = "c-divider", "o"),
           actionButton(ns("guest"), "Probar sin cuenta", class = "btn-outline-primary btn-lg-c w-100"),
           p(class = "small-2 text-center", style = "margin-top:8px",
-            "Puedes usar todo CARING, pero el proyecto se borra a las 24 horas. Si después creas una cuenta, lo conservas.")
+            c2("Puedes usar todo caring2, pero el proyecto se borra a las 24 horas. Si después creas una cuenta, lo conservas."))
         ),
         p(class = "small-2", style = "margin-top:20px; border-top:1px solid #E3E3E3; padding-top:14px",
           "Tus datos solo los ves tú y las personas con las que compartas un proyecto. No se usan para nada más y puedes borrarlos cuando quieras. ",

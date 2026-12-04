@@ -48,7 +48,7 @@ test_that("todas las paletas dibujan todos los tipos de gráfico", {
   expect_equal(pal_main(), chart_palettes$netcoin$main)                 # se restaura
 })
 
-test_that("formas y marca de CARING en las exportaciones", {
+test_that("formas y marca de caring2 en las exportaciones", {
   dir <- withr::local_tempdir()
   x <- doc_con_grafico(dir, "verdes")
   ensure_palette_variants(dir, d0)

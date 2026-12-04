@@ -20,7 +20,7 @@ mod_project_ui <- function(id) {
             tags$li(downloadLink(ns("dl_csv"), "CSV (.csv)", class = "dropdown-item")),
             tags$li(tags$hr(class = "dropdown-divider")),
             tags$li(downloadLink(ns("dl_project"), "Proyecto completo (.caring)", class = "dropdown-item",
-                                 title = "Datos, cambios, resultados e informes, para abrirlo en otro CARING")))),
+                                 title = "Datos, cambios, resultados e informes, para abrirlo en otro caring2")))),
         uiOutput(ns("comments_btn"), inline = TRUE),
         uiOutput(ns("share_btn"), inline = TRUE))
     ),

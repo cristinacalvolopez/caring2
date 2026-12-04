@@ -645,7 +645,7 @@ net_summary <- function(net) {
 net_render_html <- function(net, out_file) {
   tmp <- tempfile("red-")
   # netCoin abre la página en el navegador cuando R es interactivo: aquí solo se quiere el
-  # archivo (la red se ve dentro de CARING; pantalla completa y descarga usan este HTML).
+  # archivo (la red se ve dentro de caring2; pantalla completa y descarga usan este HTML).
   old <- options(browser = function(url, ...) invisible(NULL))
   on.exit({ options(old); unlink(tmp, recursive = TRUE) })
   suppressMessages(utils::capture.output(plot(net, dir = tmp)))

@@ -1,6 +1,6 @@
 # ------------------------------------------------------------------------------
 # Copiado de sortCIS 0.4.1 (Modesto Escobar, GPL-3), R/cisConvertRecode.R, sin cambios.
-# Va dentro de CARING para no depender de tener instalado el paquete.
+# Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
 

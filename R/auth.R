@@ -92,7 +92,7 @@ login_user <- function(con, email, password) {
     return(fail)
   }
   if (u$estado == "bloqueado") {
-    return(list(ok = FALSE, error = "Esta cuenta está bloqueada. Contacta con el equipo de CARING."))
+    return(list(ok = FALSE, error = "Esta cuenta está bloqueada. Contacta con el equipo de caring2."))
   }
   if (u$estado == "pendiente") {
     return(list(ok = FALSE, error = "Tienes que verificar tu correo antes de entrar. Revisa tu bandeja de entrada."))
@@ -149,7 +149,7 @@ request_password_reset <- function(con, email, base_url = "") {
   # Respuesta idéntica exista o no la cuenta, para no revelar qué correos están registrados.
   if (!is.null(u) && u$rol != "invitado") {
     tk <- create_token(con, u$id, "recuperar", hours = 1)
-    send_mail(u$email, "CARING: recuperar contraseña",
+    send_mail(u$email, "caring2: recuperar contraseña",
               paste0("Hola ", u$nombre, ",\n\nPara elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n",
                      base_url, "?recuperar=", tk, "\n\nSi no lo has pedido tú, ignora este mensaje."))
     audit(con, u$id, "recuperar_solicitado")
@@ -172,7 +172,7 @@ reset_password <- function(con, token, password) {
 send_verification <- function(con, user_id, base_url = "") {
   u <- get_user(con, user_id)
   tk <- create_token(con, user_id, "verificar", hours = 48)
-  send_mail(u$email, "CARING: confirma tu correo",
+  send_mail(u$email, "caring2: confirma tu correo",
             paste0("Hola ", u$nombre, ",\n\nConfirma tu cuenta abriendo este enlace:\n",
                    base_url, "?verificar=", tk, "\n"))
 }
@@ -203,7 +203,7 @@ mime_header <- function(x) {
 build_mail <- function(from, to, subject, body) {
   b64 <- base64enc::base64encode(charToRaw(enc2utf8(body)), linewidth = 76, newline = "\r\n")
   paste0(
-    "From: CARING <", from, ">\r\n",
+    "From: caring2 <", from, ">\r\n",
     "To: <", to, ">\r\n",
     "Subject: ", mime_header(subject), "\r\n",
     "Date: ", format(Sys.time(), "%a, %d %b %Y %H:%M:%S %z", tz = "UTC"), "\r\n",

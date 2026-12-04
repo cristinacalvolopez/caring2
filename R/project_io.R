@@ -90,7 +90,7 @@ sanitize_tree <- function(x) {
 import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_config()$storage) {
   fail <- function(msg) list(ok = FALSE, error = msg)
   lst <- tryCatch(zip::zip_list(zip_path), error = function(e) NULL)
-  if (is.null(lst) || !nrow(lst)) return(fail("El archivo no es un proyecto de CARING (.caring)."))
+  if (is.null(lst) || !nrow(lst)) return(fail("El archivo no es un proyecto de caring2 (.caring)."))
   lst <- data.frame(Name = lst$filename, Length = lst$uncompressed_size, stringsAsFactors = FALSE)
   lst <- lst[!grepl("/$", lst$Name), , drop = FALSE]                   # carpetas
   bad <- lst$Name[!vapply(lst$Name, function(n) any(vapply(import_patterns, grepl, logical(1), n, perl = TRUE)), logical(1))]
@@ -106,7 +106,7 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   on.exit(unlink(tmp, recursive = TRUE))
   zip::unzip(zip_path, files = lst$Name, exdir = tmp)
   meta <- tryCatch(jsonlite::fromJSON(file.path(tmp, "proyecto.json")), error = function(e) NULL)
-  if (!identical(meta$formato, project_format)) return(fail("El archivo no es un proyecto de CARING 2."))
+  if (!identical(meta$formato, project_format)) return(fail("El archivo no es un proyecto de caring2."))
   orig <- list.files(tmp, pattern = "^original\\.", full.names = TRUE)[1]
   d <- tryCatch(read_any(orig), error = function(e) e)
   if (inherits(d, "error")) return(fail(paste("No se han podido leer los datos del proyecto:", error_es(d))))

@@ -7,7 +7,7 @@ mod_projects_ui <- function(id, user) {
     div(class = "c-hero",
       div(class = "inner",
         div(style = "flex:1 1 480px",
-          tags$h1(if (guest) "Prueba CARING" else "¿Qué quieres analizar hoy?"),
+          tags$h1(if (guest) c2("Prueba caring2") else "¿Qué quieres analizar hoy?"),
           tags$p(if (guest) "Estás en modo invitado: puedes usar todo, pero tus proyectos se borran a las 24 horas. Crea una cuenta para conservarlos."
                  else "Sube tu base de datos tal como esté. La limpias, la exploras, creas redes de coincidencias y montas el informe, todo en el mismo proyecto.")),
         div(style = "display:flex; flex-direction:column; align-items:flex-start; gap:8px",
@@ -72,7 +72,7 @@ mod_projects_server <- function(id, con, state, on_open) {
         p(class = "c-hint", "SPSS (.sav, .por), Stata (.dta), R (.rds, .RData), CSV, TSV, Excel (.xlsx, .xls) y SAS (.sas7bdat), ",
           "hasta ", tags$strong(fmt_num(as.numeric(get_setting(con, "max_mb")), 0), " MB"), ". ",
           "No hace falta que los datos estén limpios: podrás recodificar y crear variables después. ",
-          "También puedes abrir un proyecto exportado de CARING (.caring)."),
+          c2("También puedes abrir un proyecto exportado de caring2 (.caring).")),
         textInput(ns("name"), "Nombre del proyecto (opcional)"),
         div(class = "c-divider", "o"),
         actionButton(ns("demo"), "Usar los datos de demostración (encuesta)", class = "btn-outline-primary w-100"),
@@ -114,13 +114,13 @@ mod_projects_server <- function(id, con, state, on_open) {
       showModal(modalDialog(
         title = paste0("Estudio del CIS n.º ", cis$estudio), easyClose = FALSE, size = "m",
         p("Este archivo parece un estudio del Centro de Investigaciones Sociológicas. ",
-          "CARING puede añadir las variables sociodemográficas armonizadas con el resto de estudios del CIS ",
+          c2("caring2 puede añadir las variables sociodemográficas armonizadas con el resto de estudios del CIS "),
           "(género, generación, edad, ideología, religión, estudios, situación laboral, situación profesional y clase subjetiva) ",
           "y convertir las escalas y las preguntas de tipo Likert."),
         p("Las variables originales se conservan. Se han reconocido: ",
           tags$strong(paste(cis$conceptos, collapse = ", ")), "."),
         p(class = "c-hint", "Queda como un paso del historial: se puede quitar y aparece en el script de R descargable. ",
-          "Lo hace la función cisConvert() de sortCIS, incluida en CARING."),
+          c2("Lo hace la función cisConvert() de sortCIS, incluida en caring2.")),
         footer = tagList(
           actionButton(ns("cis_no"), "No, cargarlo tal cual", class = "btn-outline-primary"),
           actionButton(ns("cis_si"), "Sí, armonizar", class = "btn-primary"))

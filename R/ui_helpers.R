@@ -66,7 +66,11 @@ steps_nav <- function(active, input_id = "project-step") {
   tags$nav(class = "c-steps", `aria-label` = "Pasos del proyecto", items)
 }
 
-# Tabla HTML con el estilo de CARING.
+# Texto con el nombre de la aplicación en cursiva: «caring2» → <em>caring2</em>.
+# Escapa el resto del texto, así que sirve para cualquier cadena.
+c2 <- function(s) htmltools::HTML(gsub("caring2", "<em>caring2</em>", htmltools::htmlEscape(s), fixed = TRUE))
+
+# Tabla HTML con el estilo de caring2.
 html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   if (is.null(df) || !nrow(df)) return(div(class = "c-hint", "Sin datos."))
   # nombres de columna vacíos o NA (categorías sin etiqueta): se muestran y no rompen la tabla
@@ -133,7 +137,7 @@ net_placeholder_svg <- function() {
 
 privacy_text <- function() {
   tagList(
-    p("CARING guarda los archivos que subes y los resultados que generas solo para que puedas trabajar con ellos."),
+    p(c2("caring2 guarda los archivos que subes y los resultados que generas solo para que puedas trabajar con ellos.")),
     tags$ul(
       tags$li("Tus proyectos solo los ves tú y las personas con las que los compartas."),
       tags$li("El equipo de administración ve tu nombre, correo y el espacio que usas, pero no el contenido de tus datos."),
@@ -146,7 +150,7 @@ privacy_text <- function() {
               "No usamos cookies de análisis ni de publicidad, ni cargamos contenido de otras webs; por eso no hace falta pedirte permiso.")
     ),
     p(class = "small-2", "Si tus datos contienen información personal, eres responsable de tener la base legal para tratarlos (RGPD)."),
-    p(class = "small-2", "Responsable: equipo CARING, proyecto netCoin (Universidad de Salamanca). Contacto: ",
+    p(class = "small-2", c2("Responsable: equipo de caring2, proyecto netCoin (Universidad de Salamanca). Contacto: "),
       tags$a(href = "mailto:gas@usal.es", "gas@usal.es"), ".")
   )
 }

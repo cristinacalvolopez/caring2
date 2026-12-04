@@ -119,8 +119,8 @@ mod_admin_server <- function(id, con, state, base_url) {
       r <- create_user(con, input$inv_email, input$inv_name, random_token(), rol = input$inv_rol)
       if (!r$ok) return(showNotification(r$error, type = "error"))
       tk <- create_token(con, r$id, "recuperar", hours = 48)
-      send_mail(normalize_email(input$inv_email), "Te han invitado a CARING",
-                paste0("Hola ", input$inv_name, ",\n\nTe han creado una cuenta en CARING. Elige tu contraseña aquí (caduca en 48 horas):\n",
+      send_mail(normalize_email(input$inv_email), "Te han invitado a caring2",
+                paste0("Hola ", input$inv_name, ",\n\nTe han creado una cuenta en caring2. Elige tu contraseña aquí (caduca en 48 horas):\n",
                        base_url(), "?recuperar=", tk, "\n"))
       audit(con, state$user$id, "admin_invitacion", input$inv_email)
       removeModal(); v(v() + 1)

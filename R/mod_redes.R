@@ -478,20 +478,20 @@ default_net_title <- function(d, s) {
 net_code <- function(s) {
   q <- function(x) paste0('"', x, '"')
   if (s$type == "evolucion") {
-    return(paste(c("# Evolución temporal generada con CARING 2 (netCoin::timeCoin)", "library(netCoin)",
+    return(paste(c("# Evolución temporal generada con caring2 (netCoin::timeCoin)", "library(netCoin)",
       "# 'datos' es el resultado del script de preparación",
       paste0("periodos <- datos[!is.na(datos[[", q(s$start), "]]), ]"),
       paste0("timeCoin(periodos, name = ", q(s$name), ", start = ", q(s$start), ", end = ", q(s$end),
              if (nzchar(s$group %||% "")) paste0(", group = ", q(s$group)), ", language = \"es\")")), collapse = "\n"))
   }
   if (s$type == "trayectorias") {
-    return(paste(c("# Modelo de ecuaciones estructurales generado con CARING 2 (lavaan + netCoin)",
+    return(paste(c("# Modelo de ecuaciones estructurales generado con caring2 (lavaan + netCoin)",
       "library(lavaan); library(netCoin)", "# 'datos' es el resultado del script de preparación",
       "modelo <- '", s$model %||% "", "'",
       paste0("ajuste <- sem(modelo, data = datos, missing = \"ml\"",
              if (nzchar(s$weight %||% "")) paste0(", sampling.weights = ", q(s$weight), ", estimator = \"MLR\""), ")"),
       "summary(ajuste, standardized = TRUE, fit.measures = TRUE)",
-      "pathCoin(ajuste, language = \"es\")  # CARING dibuja además las variables latentes y sus indicadores"), collapse = "\n"))
+      "pathCoin(ajuste, language = \"es\")  # caring2 dibuja además las variables latentes y sus indicadores"), collapse = "\n"))
   }
   fun <- c(coincidencias = "surCoin", correlaciones = "netCorr", factorial = "surScat",
            loglineal = "logCoin", regresion = "glmCoin", multiple = "allNet")[[s$type]]
@@ -505,12 +505,12 @@ net_code <- function(s) {
     main = if (nzchar(s$title %||% "")) paste0('"', s$title, '"'),
     language = '"es"'
   ))
-  c(paste0("# Red generada con CARING 2 (netCoin::", fun, ")"),
+  c(paste0("# Red generada con caring2 (netCoin::", fun, ")"),
     "library(netCoin)",
     "# 'datos' es el resultado del script de preparación",
     paste0("especificacion <- list(type = \"", s$type, "\"",
            paste0(",\n  ", names(args), " = ", unlist(args), collapse = ""), ")"),
-    "# CARING traduce esta especificación en la llamada a netCoin:",
+    "# caring2 traduce esta especificación en la llamada a netCoin:",
     "red <- caring2:::net_build(datos, list(",
     paste0("  type = \"", s$type, "\", vars = c(", paste0('"', s$vars, '"', collapse = ", "), ")",
            if (length(s$ftype)) paste0(", ftype = \"", s$ftype, "\""),

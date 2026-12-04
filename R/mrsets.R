@@ -133,10 +133,10 @@ mr_incidences <- function(d, set) {
   mr_apply_merge(as.data.frame(m, check.names = FALSE), set$merge)
 }
 
-#' Tabla 0/1 de un conjunto de respuesta múltiple, como la calcula CARING.
+#' Tabla 0/1 de un conjunto de respuesta múltiple, como la calcula caring2.
 #'
 #' Una columna por opción y una fila por caso (NA si el caso no contestó a ninguna).
-#' La usa el script de R que genera CARING.
+#' La usa el script de R que genera caring2.
 #' @param datos data.frame leído con read_any()
 #' @param tipo "dicotomias", "categorias" o "texto"
 #' @param variables variables del conjunto

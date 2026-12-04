@@ -5,7 +5,7 @@ mod_explorar_ui <- function(id) {
   div(class = "c-main",
     div(class = "c-page-title",
       div(tags$h1("Explorar"),
-          div(class = "text-2", "Elige las variables: CARING propone el gráfico, la tabla y la prueba adecuados.")),
+          div(class = "text-2", c2("Elige las variables: caring2 propone el gráfico, la tabla y la prueba adecuados."))),
       seg_radio(ns("mode"), label = "Número de variables", c("Una variable" = "one", "Dos variables" = "two", "Tres variables" = "three"), selected = "one")
     ),
     div(class = "row g-4",

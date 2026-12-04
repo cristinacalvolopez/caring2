@@ -166,7 +166,7 @@ bar_value_labels <- function(w, apiladas = FALSE) {
 caring_font <- "Roboto, Helvetica, Arial, sans-serif"
 
 # ggplotly copia la fuente de cada texto del gráfico («sans», que algunos navegadores
-# muestran con serifa): se cambia en todos los elementos por la de CARING.
+# muestran con serifa): se cambia en todos los elementos por la de caring2.
 set_font_family <- function(x) {
   if (!is.list(x)) return(x)
   for (k in seq_along(x)) {
@@ -188,7 +188,7 @@ save_plotly_html <- function(w, file, title = "Gráfico") {
 }
 
 # Figura plotly (datos y diseño, sin la librería) para mostrar el gráfico interactivo en
-# los informes dentro de CARING. Se guarda como texto JSON con el resultado (unos KB).
+# los informes dentro de caring2. Se guarda como texto JSON con el resultado (unos KB).
 plotly_figure_json <- function(w) {
   b <- suppressWarnings(plotly::plotly_build(w))
   lay <- b$x$layout

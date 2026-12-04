@@ -17,7 +17,7 @@ caring_theme <- function() {
   )
 }
 
-#' Arranca CARING 2.
+#' Arranca caring2.
 #' @param port puerto (por defecto, uno libre)
 #' @param launch.browser abrir el navegador
 #' @param ... otros argumentos para shiny::runApp
@@ -52,7 +52,7 @@ asset_url <- function(file) {
 
 app_ui <- function(request) {
   bslib::page(
-    title = "CARING · Coincidencias en encuestas",
+    title = "caring2 · Coincidencias en encuestas",
     theme = caring_theme(),
     lang = "es",
     tags$head(
@@ -177,7 +177,7 @@ app_server <- function(input, output, session) {
   output$page <- renderUI({
     page <- state$page
     state$login_version
-    if (page == "loading") return(div(class = "c-empty", style = "padding-top:30vh", "Cargando CARING…"))
+    if (page == "loading") return(div(class = "c-empty", style = "padding-top:30vh", c2("Cargando caring2…")))
     if (page == "public") return(public_page(state$public))
     if (page == "login" || is.null(state$user)) {
       return(mod_login_ui("login", notice = state$notice, reset_token = state$reset_token,
@@ -241,7 +241,7 @@ app_server <- function(input, output, session) {
       div(class = "d-flex gap-2 align-items-end",
         div(style = "flex:1", selectInput("share_perm", "Permiso", c("Lector" = "lector", "Editor" = "editor"))),
         actionButton("share_add", "Añadir", class = "btn-primary mb-3")),
-      p(class = "c-hint", "Los lectores pueden ver y explorar el proyecto. Los editores también pueden cambiar los datos y los informes. La persona debe tener cuenta en CARING."),
+      p(class = "c-hint", c2("Los lectores pueden ver y explorar el proyecto. Los editores también pueden cambiar los datos y los informes. La persona debe tener cuenta en caring2.")),
       uiOutput("share_list"),
       footer = modalButton("Cerrar")))
   })
@@ -273,7 +273,7 @@ app_server <- function(input, output, session) {
     showModal(modalDialog(title = "Privacidad", easyClose = TRUE, privacy_text(), footer = modalButton("Cerrar")))
   })
   observeEvent(input$show_help, {
-    showModal(modalDialog(title = "Cómo funciona CARING", size = "l", easyClose = TRUE, help_text(),
+    showModal(modalDialog(title = c2("Cómo funciona caring2"), size = "l", easyClose = TRUE, help_text(),
       footer = tagList(actionButton("tour_start", "Ver la visita guiada", class = "btn-outline-primary"), modalButton("Cerrar"))))
   })
   observeEvent(input$tour_start, {
@@ -304,8 +304,8 @@ help_text <- function() {
   tagList(
     tags$ol(
       tags$li(tags$strong("Datos. "), "Sube tu archivo (SPSS, Stata, R, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. ",
-              "Si es un estudio del CIS, CARING te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios."),
-      tags$li(tags$strong("Explorar. "), "Elige una variable para ver su distribución o dos para cruzarlas. CARING escoge el gráfico, la tabla y la prueba estadística."),
+              c2("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios.")),
+      tags$li(tags$strong("Explorar. "), c2("Elige una variable para ver su distribución o dos para cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística.")),
       tags$li(tags$strong("Redes. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
       tags$li(tags$strong("Informes. "), "Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML.")
     ),
@@ -326,7 +326,7 @@ help_text <- function() {
 public_page <- function(pub) {
   if (is.null(pub) || isTRUE(pub$error)) {
     return(tags$main(class = "c-empty", style = "padding-top:22vh",
-      tags$img(src = "caring/img/caring-logo-azul.png", alt = "CARING", style = "height:36px"),
+      tags$img(src = "caring/img/caring-logo-azul.png", alt = "caring2", style = "height:36px"),
       tags$h1(style = "font-size:24px;margin-top:18px", "Este enlace no está disponible"),
       p("Puede que lo hayan anulado o que el documento se haya borrado. Pide un enlace nuevo a quien te lo envió.")))
   }
@@ -337,7 +337,7 @@ public_page <- function(pub) {
   html <- paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   tags$main(class = "c-public",
     div(class = "c-public-bar",
-      tags$img(src = "caring/img/caring-logo-blanco.png", alt = "CARING", style = "height:22px"),
+      tags$img(src = "caring/img/caring-logo-blanco.png", alt = "caring2", style = "height:22px"),
       span(class = "c-public-title", pub$doc$title),
       span(class = "small-2", if (slides) "Presentación · usa las flechas o haz clic para avanzar" else "Informe · solo lectura")),
     # aislado de la aplicación: el documento no puede leer nada de la página que lo contiene

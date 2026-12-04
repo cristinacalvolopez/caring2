@@ -279,7 +279,7 @@ export_pptx <- function(dir, doc, file) {
     }
     for (e in c(p$elements, marca)) {
       if (identical(e$kind, "brand")) {
-        # «Elaborado con CARING» en la primera diapositiva (no es un elemento editable)
+        # «Elaborado con caring2» en la primera diapositiva (no es un elemento editable)
         claro <- is_light(css_color(e$bg, "#FFFFFF"))
         psz <- page_size(doc$type)
         pp <- officer::ph_with(pp, officer::fpar(officer::ftext("Elaborado con",
@@ -454,7 +454,7 @@ fit_image <- function(png, w, h) {
 # Word: los elementos se colocan en orden de lectura (página, de arriba abajo).
 export_docx <- function(dir, doc, file) {
   dx <- officer::read_docx()
-  # Pie de la primera página: «Elaborado con» y el logo de CARING; en las demás, el número de página
+  # Pie de la primera página: «Elaborado con» y el logo de caring2; en las demás, el número de página
   marca <- officer::block_list(officer::fpar(
     officer::ftext("Elaborado con ", officer::fp_text(font.size = 8, color = "#555555", font.family = "Arial")),
     officer::external_img(brand_logo(TRUE), width = 0.75, height = 0.225),
@@ -511,13 +511,13 @@ export_docx <- function(dir, doc, file) {
   invisible(file)
 }
 
-# Marca «Elaborado con CARING» de la primera diapositiva: logo azul sobre fondos claros y
+# Marca «Elaborado con caring2» de la primera diapositiva: logo azul sobre fondos claros y
 # blanco sobre fondos oscuros. No es un elemento del documento: no se puede borrar.
 brand_logo <- function(light_bg = TRUE) app_file("www", "img", if (light_bg) "caring-logo-azul.png" else "caring-logo-blanco.png")
 
 brand_html <- function(bg = NULL) {
   claro <- is_light(css_color(bg, "#FFFFFF"))
-  sprintf('<div class="brand" style="color:%s"><span>Elaborado con</span><img src="%s" alt="CARING"></div>',
+  sprintf('<div class="brand" style="color:%s"><span>Elaborado con</span><img src="%s" alt="caring2"></div>',
           if (claro) "#555555" else "#FFFFFF", data_uri(brand_logo(claro), "image/png"))
 }
 

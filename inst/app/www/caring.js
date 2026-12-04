@@ -1,9 +1,9 @@
-// CARING 2 · utilidades del navegador
+// caring2 · utilidades del navegador
 (function () {
   var COOKIE = "caring_session";
 
   // Algunos visores (paneles de editores, iframes) no dejan usar cookies:
-  // en ese caso CARING funciona igual, solo que sin "Recordarme".
+  // en ese caso caring2 funciona igual, solo que sin "Recordarme".
   function getCookie(name) {
     try {
       var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
@@ -56,7 +56,7 @@
     var blob = new Blob([m.html], { type: "text/html" });
     var url = URL.createObjectURL(blob);
     var w = window.open(url, "_blank");
-    if (!w) alert("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para CARING.");
+    if (!w) alert("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para caring2.");
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
@@ -110,7 +110,7 @@
     [/non-numeric argument/i, "Se ha intentado hacer una operación numérica con una variable que no es numérica."],
     [/missing value where TRUE\/FALSE needed|valor ausente donde TRUE\/FALSE es necesario/i, "Hay valores perdidos (o categorías sin etiqueta) donde se necesitaba un sí/no."],
     [/argument is of length zero/i, "Falta un valor necesario."],
-    [/An error has occurred/i, "Ha ocurrido un error inesperado. Si se repite, avisa a la administración de CARING."]
+    [/An error has occurred/i, "Ha ocurrido un error inesperado. Si se repite, avisa a la administración de caring2."]
   ];
   var ingles = /\b(the|of|is|are|not|must|be|argument|object|cannot|could|found|invalid|undefined|missing|length|unused|specify|please|error|should|need|failed|unable|with|to)\b/i;
   var espanol = /[áéíóúñ¿¡]|\b(el|la|los|las|de|del|que|una?|para|con|hay)\b/;

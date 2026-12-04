@@ -1,5 +1,5 @@
 # Estilos de informes y diapositivas ---------------------------------------------------------
-# Todos siguen la identidad de CARING (azules #236CDB / #1257C2 / #CBDEFB, Roboto).
+# Todos siguen la identidad de caring2 (azules #236CDB / #1257C2 / #CBDEFB, Roboto).
 # Cada elemento de una página lleva un "role" que dice qué papel cumple:
 #   decorado: bg (fondo de página completo), band (franja del título), rule (línea), deco (adorno)
 #   texto:    title, subtitle, foot, heading (títulos dentro del contenido), body
@@ -8,7 +8,7 @@
 
 caring_themes <- list(
   clasico = list(
-    nombre = "Clásico", desc = "El de siempre: franja azul CARING y fondo blanco.",
+    nombre = "Clásico", desc = "El de siempre: franja azul de caring2 y fondo blanco.",
     page = "#FFFFFF", text = "#000000", heading = "#1257C2", accent = "#236CDB",
     band = "#236CDB", title = "#FFFFFF",
     cover = "#236CDB", cover_text = "#FFFFFF", cover_sub = "#FFFFFF",
@@ -167,7 +167,7 @@ page_template <- function(template, type = "slides", title = "Título", theme = 
     els <- switch(kind,
       portada = list(
         txt(70, 170, 820, 110, title, "title", 48, TRUE),
-        txt(70, 305, 820, 50, "Subtítulo · autoría · fecha", "subtitle", 22)),       # la marca de CARING va aparte (fija)
+        txt(70, 305, 820, 50, "Subtítulo · autoría · fecha", "subtitle", 22)),       # la marca de caring2 va aparte (fija)
       dos_columnas = list(
         txt(48, ty, 864, 56, "Título de la diapositiva", "title", 30, TRUE),
         txt(48, 120, 420, 370, "Texto de la columna izquierda.", "body", 18),

@@ -1,4 +1,4 @@
-# Accesibilidad: contraste de los colores de CARING, estructura de la página y manejo con teclado.
+# Accesibilidad: contraste de los colores de caring2, estructura de la página y manejo con teclado.
 
 contraste <- function(a, b) {
   lum <- function(h) {
@@ -10,7 +10,7 @@ contraste <- function(a, b) {
   (l[1] + 0.05) / (l[2] + 0.05)
 }
 
-test_that("los colores de CARING cumplen el contraste mínimo (WCAG AA, 4,5:1)", {
+test_that("los colores de caring2 cumplen el contraste mínimo (WCAG AA, 4,5:1)", {
   css <- readLines(app_file("www", "caring.css"), warn = FALSE)
   token <- function(n) sub(".*:\\s*(#[0-9A-Fa-f]{6}).*", "\\1", grep(paste0("--c-", n, ":"), css, value = TRUE)[1])
   azul <- token("blue"); oscuro <- token("blue-dark")

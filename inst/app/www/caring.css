@@ -1,4 +1,4 @@
-/* CARING 2 · identidad visual: azul #236CDB (antes #2F7BEE; oscuro #1257C2, claro #CBDEFB), Roboto 400/700 */
+/* caring2 · identidad visual: azul #236CDB (antes #2F7BEE; oscuro #1257C2, claro #CBDEFB), Roboto 400/700 */
 :root {
   --c-blue: #236CDB;
   --c-blue-dark: #1257C2;
@@ -343,7 +343,7 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-plotly { width: 100%; height: 100%; overflow: hidden; background: #FFFFFF; }
 .ed-plotly .modebar-container { display: none; }
 
-/* Editor: marca de CARING, formas y paletas */
+/* Editor: marca de caring2, formas y paletas */
 .ed-brand { position: absolute; right: 16px; bottom: 12px; display: flex; align-items: center; gap: 6px; font-size: 11px;
   z-index: 50; pointer-events: none; user-select: none; }
 .ed-brand img { height: 20px; width: auto; display: block; }

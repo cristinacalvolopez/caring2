@@ -1,4 +1,4 @@
-# Instala los paquetes que necesita CARING 2.
+# Instala los paquetes que necesita caring2.
 #
 # En tu ordenador (desde la carpeta del proyecto):
 #     Rscript instalar.R
@@ -24,7 +24,7 @@ paquetes <- c(
   "remotes"
 )
 # Los usa netCoin en la nube de puntos: otros planos (t-SNE, UMAP, NMF) y conglomerados
-# PAM y jerárquico. Si no se instalan, CARING funciona igual, sin esas opciones.
+# PAM y jerárquico. Si no se instalan, caring2 funciona igual, sin esas opciones.
 opcionales <- c("Rtsne", "uwot", "NMF", "cluster")
 if (!servidor) {
   # solo para las pruebas automáticas
@@ -84,7 +84,7 @@ if (length(faltan_op)) {
   try(install.packages(faltan_op, repos = repos_op))
   aun <- faltan_op[!instalado(faltan_op)]
   if (length(aun)) message("Aviso: no se han podido instalar ", paste(aun, collapse = ", "),
-                           ". CARING funciona igual, pero la nube de puntos no ofrecerá los planos o ",
+                           ". caring2 funciona igual, pero la nube de puntos no ofrecerá los planos o ",
                            "conglomerados que dependen de ellos.")
 }
 
@@ -121,7 +121,7 @@ desde_github <- function(repo) {
     nueva <- if (instalado(pkg)) utils::packageVersion(pkg)
     if (is.null(nueva)) desde_cran(pkg)
     else if (nueva < gh) message("Aviso: no se ha podido actualizar ", pkg, " desde GitHub (sigue la ", nueva, "). ",
-                                 "Revisa los mensajes anteriores; CARING arranca con la versión instalada.")
+                                 "Revisa los mensajes anteriores; caring2 arranca con la versión instalada.")
     else message(pkg, " ", nueva, " instalado.")
   } else {
     message(pkg, " ", actual, " está al día con GitHub.")
@@ -131,6 +131,6 @@ desde_github("Modesto-Escobar/rD3plot")
 desde_github("Modesto-Escobar/netCoin")
 
 if (is.null(chromote::find_chrome())) {
-  message("Aviso: no se ha encontrado Google Chrome ni Chromium. CARING funciona igual, ",
+  message("Aviso: no se ha encontrado Google Chrome ni Chromium. caring2 funciona igual, ",
           "pero sin exportar a PDF ni generar las imágenes de las redes para PowerPoint/Word.")
 }

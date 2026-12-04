@@ -44,7 +44,7 @@ cis_choques <- function(original, recipe, archivo, estudio = NULL) {
   v[vapply(v, function(x) any(refs == x) || any(grepl(paste0("(^|[^[:alnum:]_.])", x, "($|[^[:alnum:]_.])"), refs)), logical(1))]
 }
 
-# Lo que devuelve cisConvert() ya leído con las reglas de CARING. Se guarda en
+# Lo que devuelve cisConvert() ya leído con las reglas de caring2. Se guarda en
 # memoria por archivo, porque la receta se vuelve a aplicar a menudo.
 cis_cache <- new.env(parent = emptyenv())
 
