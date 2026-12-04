@@ -16,6 +16,8 @@ chart_choices <- function(kind) {
                "Densidad 2D (cuadrícula)" = "densidad2d", "Medias por tramos" = "tramos"),
     mr = c("Barras horizontales" = "barras_h", "Barras verticales" = "barras_v", "Puntos (lollipop)" = "puntos"),
     mrcat = c("Barras agrupadas" = "agrupadas", "Mapa de calor" = "calor", "Burbujas" = "burbujas"),
+    mrmr = c("Mapa de calor" = "calor", "Barras agrupadas" = "agrupadas", "Burbujas" = "burbujas"),
+    mrnum = c("Caja y bigotes" = "caja", "Violín" = "violin", "Medias con intervalo de confianza" = "medias", "Puntos" = "puntos"),
     catcat3 = c("Barras agrupadas" = "agrupadas", "Barras apiladas" = "apiladas", "Mapa de calor" = "calor", "Burbujas" = "burbujas"),
     numcat3 = c("Caja y bigotes" = "caja", "Violín" = "violin", "Puntos" = "puntos"),
     character())
@@ -27,8 +29,8 @@ chart_kind <- function(d, v1, v2 = NULL) {
   if (es_mr(v1) || es_mr(v2)) {
     if (is.null(v2)) return("mr")
     otra <- if (es_mr(v1)) v2 else v1
-    if (es_mr(otra)) return("texto")
-    return(if (is.factor(d[[otra]])) "mrcat" else "texto")
+    if (es_mr(otra)) return("mrmr")
+    return(if (is.factor(d[[otra]])) "mrcat" else if (is.numeric(d[[otra]])) "mrnum" else "texto")
   }
   x <- d[[v1]]
   if (is.null(v2)) return(if (is.factor(x)) "cat" else if (is.numeric(x)) "num" else "texto")
@@ -52,7 +54,7 @@ grid_x <- function() ggplot2::theme(panel.grid.major.x = ggplot2::element_line(c
 # El texto de «hover» (aes text) solo lo usan los gráficos interactivos; ggplot avisa de que
 # no conoce esa estética, por eso las funciones públicas silencian ese aviso.
 plot_cat <- function(pd, chart) suppressWarnings(plot_cat_(pd, chart))
-plot_catcat <- function(pd, ct, chart, pct, xl, fl) suppressWarnings(plot_catcat_(pd, ct, chart, pct, xl, fl))
+plot_catcat <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) suppressWarnings(plot_catcat_(pd, ct, chart, pct, xl, fl, ylab))
 aes_hover <- function() ggplot2::aes(text = .data$hover)
 
 plot_cat_ <- function(pd, chart) {
@@ -130,11 +132,11 @@ plot_num <- function(pd, chart, m, lab) {
 }
 
 # Dos categóricas: pd con grupo, serie, pct; ct = tabla de frecuencias (filas a, columnas b)
-plot_catcat_ <- function(pd, ct, chart, pct, xl, fl) {
+plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
   pal <- pal_colors(nlevels(pd$serie))
   pd$hover <- paste0(pd$serie, " · ", pd$grupo, if (!is.null(pd$capa)) paste0(" · ", pd$capa) else "",
                      "<br><b>", fmt_pct(pd$pct), "</b>")
-  ylab <- switch(pct, col = paste("% dentro de", tolower(xl)), row = paste("% dentro de", tolower(xl)), "% del total")
+  ylab <- ylab %||% switch(pct, col = paste("% dentro de", tolower(xl)), row = paste("% dentro de", tolower(xl)), "% del total")
   switch(chart,
     calor = {
       mx <- max(pd$pct)

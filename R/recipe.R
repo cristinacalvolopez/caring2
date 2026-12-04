@@ -159,14 +159,30 @@ apply_step <- function(d, s, dir = NULL) {
       need_var(d, s$var)
       x <- d[[s$var]]
       if (is.factor(x)) {
-        lab <- attr(x, "label", exact = TRUE)
+        lab <- attr(x, "label", exact = TRUE); codes <- attr(x, "codes", exact = TRUE)
         x[as.character(x) %in% s$values] <- NA
-        x <- droplevels(x, exclude = s$values)
+        # droplevels() sin «exclude»: con exclude = valores, R deja NA como una categoría más
+        # y los perdidos salían en Explorar como una categoría «NA» en vez de como perdidos.
+        x <- droplevels(x)
         if (!is.null(lab)) attr(x, "label") <- lab
+        if (length(codes)) {
+          codes <- codes[names(codes) %in% levels(x)]
+          if (length(codes)) attr(x, "codes") <- codes
+        }
       } else {
         x[x %in% as.numeric(s$values)] <- NA
       }
       d[[s$var]] <- x
+      d
+    },
+    missing_many = {
+      # los mismos valores perdidos en varias variables: las categorías (levels) se aplican a
+      # las categóricas y los códigos (codes) a las numéricas
+      for (v in s$vars) need_var(d, v)
+      for (v in s$vars) {
+        vals <- if (is.factor(d[[v]])) unlist(s$levels) else if (is.numeric(d[[v]])) unlist(s$codes)
+        if (length(vals)) d <- apply_step(d, list(op = "missing", var = v, values = vals))
+      }
       d
     },
     type = {
@@ -297,6 +313,63 @@ eval_safe <- function(expr, d) {
   eval(e, env)
 }
 
+# Recuperar valores marcados como perdidos -------------------------------------------------
+# Los datos originales no se tocan: un valor «perdido» es solo un paso del historial. Para
+# recuperarlo se quita ese valor del paso (o el paso entero si no queda ninguno).
+
+# Nombre que tenía la variable `var` (su nombre actual) antes de cada paso de la receta,
+# por si se renombró después de marcar los perdidos.
+names_before <- function(recipe, var) {
+  nm <- character(length(recipe)); cur <- var
+  for (i in rev(seq_along(recipe))) {
+    s <- recipe[[i]]
+    if (identical(s$op, "rename") && identical(s$to, cur)) cur <- s$var
+    else if (identical(s$op, "rename_many")) {
+      m <- unlist(s$map); k <- match(cur, unname(m))
+      if (!is.na(k)) cur <- names(m)[k]
+    }
+    nm[i] <- cur
+  }
+  nm
+}
+
+# Valores que el historial marca como perdidos en la variable `var` (como texto).
+# es_factor: si ahora es categórica (en los pasos para varias variables, las categorías
+# van a las categóricas y los códigos a las numéricas).
+missing_marked <- function(recipe, var, es_factor) {
+  nm <- names_before(recipe, var); out <- character()
+  for (i in seq_along(recipe)) {
+    s <- recipe[[i]]
+    if (identical(s$op, "missing") && identical(s$var, nm[i])) out <- c(out, as.character(unlist(s$values)))
+    else if (identical(s$op, "missing_many") && nm[i] %in% unlist(s$vars))
+      out <- c(out, as.character(unlist(if (es_factor) s$levels else s$codes)))
+  }
+  unique(out)
+}
+
+# Receta nueva en la que `values` (texto) dejan de ser perdidos en `var`.
+missing_restore <- function(recipe, var, values, es_factor) {
+  values <- as.character(values)
+  quitar <- function(v) { v <- unlist(v); v[!as.character(v) %in% values] }
+  nm <- names_before(recipe, var); out <- list()
+  for (i in seq_along(recipe)) {
+    s <- recipe[[i]]
+    if (identical(s$op, "missing") && identical(s$var, nm[i])) {
+      resto <- quitar(s$values)
+      if (length(resto)) { s$values <- resto; out <- c(out, list(s)) }
+    } else if (identical(s$op, "missing_many") && nm[i] %in% unlist(s$vars)) {
+      clave <- if (es_factor) "levels" else "codes"
+      resto <- quitar(s[[clave]])
+      if (length(resto) == length(unlist(s[[clave]]))) { out <- c(out, list(s)); next }
+      # esta variable sale del paso común y conserva los perdidos que no se recuperan
+      otras <- setdiff(unlist(s$vars), nm[i])
+      if (length(otras)) { s$vars <- otras; out <- c(out, list(s)) }
+      if (length(resto)) out <- c(out, list(list(op = "missing", var = nm[i], values = resto)))
+    } else out <- c(out, list(s))
+  }
+  out
+}
+
 # Descripción y código ---------------------------------------------------------------
 
 step_label <- function(s) {
@@ -315,6 +388,8 @@ step_label <- function(s) {
     recode = paste0("Recodificar ", s$var, " → ", s$to, " (", length(s$groups), " grupos)"),
     cut = paste0("Agrupar ", s$var, " en tramos → ", s$to),
     missing = paste0("Marcar como perdido en ", s$var, ": ", paste(s$values, collapse = ", ")),
+    missing_many = paste0("Marcar como perdido en ", length(s$vars), " variables (", paste(utils::head(unlist(s$vars), 4), collapse = ", "),
+                          if (length(s$vars) > 4) ", …", "): ", paste(c(unlist(s$levels), unlist(s$codes)), collapse = ", ")),
     type = paste0("Cambiar ", s$var, " a ", s$type),
     levels = paste0("Reordenar categorías de ", s$var),
     compute = paste0("Crear ", s$to, " = ", s$expr),
@@ -389,6 +464,10 @@ step_code <- function(s) {
     } else {
       paste0(col(s$var), "[", col(s$var), " %in% c(", paste(s$values, collapse = ", "), ")] <- NA")
     },
+    missing_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
+      paste0("  if (is.factor(datos[[v]])) datos[[v]] <- droplevels(replace(datos[[v]], datos[[v]] %in% ", qv(as.character(unlist(s$levels))), ", NA))"),
+      paste0("  else if (is.numeric(datos[[v]])) datos[[v]][datos[[v]] %in% c(", paste(unlist(s$codes), collapse = ", "), ")] <- NA"),
+      "}"),
     type = switch(s$type,
       "categórica" = paste0(col(s$var), " <- factor(", col(s$var), ")"),
       "ordinal" = paste0(col(s$var), " <- factor(", col(s$var), ", ordered = TRUE)"),

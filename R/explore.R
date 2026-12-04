@@ -175,7 +175,8 @@ explore_one <- function(d, v, weight = NULL, chart = NULL) {
                 fmt_num(min(x, na.rm = TRUE)), fmt_num(qs[1]), fmt_num(qs[3]), fmt_num(max(x, na.rm = TRUE))))
     pd <- data.frame(x = x[ok], w = w[ok])
     p <- plot_num(pd, pick_chart(chart, "num"), m, lab)
-    list(title = lab, subtitle = paste0("Distribución · n = ", fmt_int(sum(ok)), wtxt),
+    list(pd = pd, chart = pick_chart(chart, "num"), m = m, qs = qs,
+         title = lab, subtitle = paste0("Distribución · n = ", fmt_int(sum(ok)), wtxt),
          table = tab, stats = paste0("Media ", fmt_num(m), "; la mitad de los casos está entre ",
                                      fmt_num(qs[1]), " y ", fmt_num(qs[3]), "."),
          plot = p)
@@ -281,8 +282,9 @@ explore_numcat <- function(d, vn, vc, weight, chart = NULL) {
                         ". Diferencia de medias ", signif_text(a[1, "Pr(>F)"]), ".")
   }
   pd <- data.frame(x = x, g = g, w = ww)
-  p <- plot_numcat(pd, pick_chart(chart, "numcat"), var_label(d, vc), var_label(d, vn))
-  list(anova = a, pd = pd, title = paste(var_label(d, vn), "según", tolower(var_label(d, vc))),
+  ch <- pick_chart(chart, "numcat")
+  p <- plot_numcat(pd, ch, var_label(d, vc), var_label(d, vn))
+  list(anova = a, pd = pd, sin_leyenda = ch != "densidades", title = paste(var_label(d, vn), "según", tolower(var_label(d, vc))),
        subtitle = paste0("Comparación de grupos · n = ", fmt_int(length(x))),
        table = tab, stats = stats_txt, plot = p)
 }
@@ -316,9 +318,13 @@ explore_from_spec <- function(d, spec) {
   if (identical(spec$mode, "two")) {
     if (identical(v1, v2)) stop("Elige dos variables distintas.")
     if (startsWith(v1, "mr:") || startsWith(v2, "mr:")) {
-      if (startsWith(v1, "mr:") && startsWith(v2, "mr:")) stop("Cruza el conjunto con una variable categórica, no con otro conjunto.")
+      if (startsWith(v1, "mr:") && startsWith(v2, "mr:")) {
+        return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts)))
+      }
       set <- if (startsWith(v1, "mr:")) v1 else v2
       otra <- if (startsWith(v1, "mr:")) v2 else v1
+      need_var(d, otra)
+      if (is.numeric(d[[otra]])) return(explore_mr_num(d, set, otra, weight = w, chart = spec$chart))
       return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts)))
     }
     return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts)))
@@ -447,11 +453,90 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
                       "Cada columna suma más de 100 % porque se puede marcar más de una opción."))
 }
 
+# Conjunto (en filas) según una variable numérica: para cada opción, el resumen de la variable
+# numérica entre los casos que la marcan. Un caso cuenta en todas las opciones que marca.
+explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL) {
+  s <- mr_find(d, id)
+  need_var(d, vn)
+  if (!is.numeric(d[[vn]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica o numérica.")
+  w <- weights_of(d, weight)
+  m <- mr_incidences(d, s)
+  ok <- stats::complete.cases(m) & !is.na(d[[vn]])
+  m <- m[ok, , drop = FALSE]; x <- d[[vn]][ok]; ww <- w[ok]
+  opts <- names(m)
+  res <- lapply(seq_along(opts), function(j) {
+    si <- m[[j]] == 1; no <- !si
+    p <- if (sum(si) > 1 && sum(no) > 1) tryCatch(
+      summary(stats::lm(x ~ si, weights = ww))$coefficients[2, 4], error = function(e) NA_real_) else NA_real_
+    list(n = sum(si), media = if (any(si)) sum(ww[si] * x[si]) / sum(ww[si]) else NA_real_,
+         mediana = wq(x[si], ww[si], 0.5), sd = wsd(x[si], ww[si]),
+         media_no = if (any(no)) sum(ww[no] * x[no]) / sum(ww[no]) else NA_real_, p = p)
+  })
+  g <- function(k) vapply(res, function(r) as.numeric(r[[k]]), numeric(1))
+  p_opt <- g("p")
+  marca <- ifelse(is.na(p_opt), "", ifelse(p_opt < 0.001, " ***", ifelse(p_opt < 0.01, " **", ifelse(p_opt < 0.05, " *", ""))))
+  cols <- c(mr_label(s), "n", "Media", "Mediana", "Desv. típica", "Media de quienes no la marcan")
+  tab <- data.frame(paste0(opts, marca), fmt_int(g("n")), fmt_num(g("media")), fmt_num(g("mediana")), fmt_num(g("sd")),
+                    fmt_num(g("media_no")), stringsAsFactors = FALSE)
+  names(tab) <- cols
+  tot <- data.frame("Total", fmt_int(length(x)), fmt_num(sum(ww * x) / sum(ww)), fmt_num(wq(x, ww, 0.5)),
+                    fmt_num(wsd(x, ww)), "", stringsAsFactors = FALSE)
+  names(tot) <- cols
+  tab <- rbind(tab, tot)
+  con_casos <- which(g("n") > 0)
+  pd <- do.call(rbind, lapply(con_casos, function(j) { si <- m[[j]] == 1
+    data.frame(x = x[si], g = opts[j], w = ww[si], stringsAsFactors = FALSE) }))
+  pd$g <- factor(pd$g, levels = opts[con_casos])
+  ch <- pick_chart(chart, "mrnum")
+  p <- plot_numcat(pd, ch, mr_label(s), var_label(d, vn))
+  p <- p + ggplot2::labs(caption = paste(c(p$labels$caption, "Cada caso cuenta en todas las opciones que marca"), collapse = " · "))
+  sig <- sum(p_opt < 0.05, na.rm = TRUE)
+  list(kind = "mrnum", sin_leyenda = ch != "densidades", title = paste(var_label(d, vn), "según", tolower(mr_label(s))),
+       subtitle = paste0(var_label(d, vn), " entre quienes marcan cada opción de ", mr_label(s), " · n = ", fmt_int(length(x)),
+                         if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
+       table = tab, plot = p,
+       stats = paste0("En ", sig, " de ", sum(!is.na(p_opt)), " opciones la media difiere de forma significativa entre quienes la marcan y quienes no ",
+                      "(* p < 0,05, ** p < 0,01, *** p < 0,001). Un mismo caso puede estar en varias filas porque se puede marcar más de una opción."))
+}
+
+# Dos conjuntos: entre los casos que marcan cada opción del primero (filas), el % que marca cada
+# opción del segundo (columnas).
+explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE) {
+  s1 <- mr_find(d, id1); s2 <- mr_find(d, id2)
+  if (identical(s1$name, s2$name)) stop("Elige dos conjuntos distintos.")
+  w <- weights_of(d, weight)
+  m1 <- mr_incidences(d, s1); m2 <- mr_incidences(d, s2)
+  ok <- stats::complete.cases(m1) & stats::complete.cases(m2)
+  A <- as.matrix(m1[ok, , drop = FALSE]); B <- as.matrix(m2[ok, , drop = FALSE]); ww <- w[ok]
+  n_ij <- t(A * ww) %*% B
+  n_i <- colSums(A * ww); n_j <- colSums(B * ww); N <- sum(ww)
+  pct <- sweep(n_ij, 1, n_i, "/"); pct[!is.finite(pct)] <- 0
+  cell <- function(pr, n) if (counts) paste0(fmt_pct(pr), " (", fmt_int(round(n)), ")") else fmt_pct(pr)
+  tm <- matrix(cell(pct, n_ij), nrow = nrow(pct), dimnames = list(colnames(A), colnames(B)))
+  tm <- cbind(tm, `Casos (n)` = fmt_int(round(n_i)))
+  tm <- rbind(tm, Total = c(cell(n_j / N, n_j), fmt_int(round(N))))
+  tab <- cbind(stats::setNames(data.frame(rownames(tm), check.names = FALSE), mr_label(s1)),
+               as.data.frame(tm, check.names = FALSE, stringsAsFactors = FALSE))
+  rownames(tab) <- NULL
+  pd <- as.data.frame(as.table(pct)); names(pd) <- c("serie", "grupo", "pct")
+  pd$serie <- factor(pd$serie, levels = colnames(A)); pd$grupo <- factor(pd$grupo, levels = colnames(B))
+  ch <- pick_chart(chart, "mrmr")
+  ylab <- paste("% de quienes marcan cada opción de", tolower(mr_label(s1)))
+  p <- plot_catcat(pd, NULL, ch, "row", mr_label(s2), mr_label(s1), ylab = ylab) + ggplot2::labs(y = ylab)
+  list(kind = "mrmr", title = paste(mr_label(s1), "y", tolower(mr_label(s2))),
+       subtitle = paste0(mr_label(s1), " en filas · ", mr_label(s2), " en columnas · % de casos de cada fila · n = ", fmt_int(round(N)),
+                         if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
+       table = tab, plot = p,
+       stats = paste0("Entre los casos que marcan cada opción de «", mr_label(s1), "» (fila), el % que marca cada opción de «", mr_label(s2),
+                      "» (columna). Las filas suman más de 100 % porque se puede marcar más de una opción. ",
+                      "Solo cuentan los ", fmt_int(round(sum(ok))), " casos que responden a los dos conjuntos."))
+}
+
 # Tres variables: la relación entre dos variables dentro de cada categoría de una
 # tercera (variable de control). Una tabla y una prueba por cada grupo de control.
 explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NULL, counts = FALSE) {
+  if (any(startsWith(c(v1, v2, v3), "mr:"))) stop("Los conjuntos de respuesta múltiple no se pueden usar con tres variables: elige solo variables.")
   for (v in c(v1, v2, v3)) need_var(d, v)
-  if (any(startsWith(c(v1, v2, v3), "mr:"))) stop("Los conjuntos de respuesta múltiple no se pueden usar con tres variables.")
   if (anyDuplicated(c(v1, v2, v3))) stop("Elige tres variables distintas.")
   if (!is.factor(d[[v3]])) stop("La variable de control tiene que ser categórica. Si es numérica, agrúpala en tramos en el paso Datos.")
   k <- chart_kind(d, v1, v2)

@@ -64,7 +64,7 @@ mod_explorar_server <- function(id, ctx) {
                   choices = c("Todas las variables" = "", stats::setNames(names(g), names(g))))
     })
 
-    var_choices <- function(d) {
+    var_choices <- function(d, mr = TRUE) {
       # las ocultas no se ofrecen; con un grupo elegido, solo las de ese grupo
       ch <- shown_vars(d)
       gsel <- input$vgroup %||% ""
@@ -75,7 +75,7 @@ mod_explorar_server <- function(id, ctx) {
       }, "")
       ch <- ch[!vapply(d[unname(ch)], function(x) inherits(x, c("Date", "POSIXct")), logical(1))]
       sets <- mrsets(d)
-      if (length(sets)) {
+      if (mr && length(sets)) {
         mr <- stats::setNames(paste0("mr:", names(sets)), paste0("Conjunto: ", vapply(sets, mr_label, "")))
         ch <- c(mr, ch)
       }
@@ -83,15 +83,16 @@ mod_explorar_server <- function(id, ctx) {
     }
     valid_choice <- function(d, v) !is.null(v) && (v %in% names(d) || (startsWith(v, "mr:") && sub("^mr:", "", v) %in% names(mrsets(d))))
 
-    observeEvent(list(data(), input$vgroup), {
+    observeEvent(list(data(), input$vgroup, input$mode), {
       d <- data()
-      ch <- var_choices(d)
+      # con tres variables no se pueden usar conjuntos de respuesta múltiple
+      ch <- var_choices(d, mr = !identical(input$mode, "three"))
       vars_only <- ch[!startsWith(ch, "mr:")]
       keep1 <- if (isTRUE(input$v1 %in% ch)) input$v1 else vars_only[min(2, length(vars_only))]
       keep2 <- if (isTRUE(input$v2 %in% ch)) input$v2 else vars_only[min(3, length(vars_only))]
       updateSelectInput(session, "v1", choices = ch, selected = keep1)
       updateSelectInput(session, "v2", choices = ch, selected = keep2)
-      cats <- var_choices(d)[var_choices(d) %in% categorical_vars(d)]
+      cats <- var_choices(d, mr = FALSE)[var_choices(d, mr = FALSE) %in% categorical_vars(d)]
       keep3 <- if (isTRUE(input$v3 %in% cats)) input$v3 else cats[min(1, length(cats))]
       updateSelectInput(session, "v3", choices = cats, selected = keep3)
       nums <- numeric_vars(d)
@@ -130,7 +131,7 @@ mod_explorar_server <- function(id, ctx) {
       tagList(
         if (length(ch)) selectInput(ns("chart"), "Tipo de gráfico", ch,
                                     selected = if (isTRUE(isolate(input$chart) %in% ch)) isolate(input$chart) else ch[1]),
-        if (k == "mrcat") checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts))),
+        if (k %in% c("mrcat", "mrmr")) checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts))),
         if (k %in% c("catcat", "catcat3")) tagList(
           radioButtons(ns("pct"), "Porcentajes",
             c("Verticales (cada columna suma 100 %)" = "col", "Horizontales (cada fila suma 100 %)" = "row",
@@ -193,6 +194,8 @@ mod_explorar_server <- function(id, ctx) {
       req(is.null(r$error))
       dir_note <- if (input$mode == "two" && identical(kind(), "mrcat")) {
         "↓ % de casos de cada grupo: las columnas suman más de 100 % porque se puede marcar más de una opción."
+      } else if (input$mode == "two" && identical(kind(), "mrmr")) {
+        "→ % de los casos que marcan la opción de cada fila: las filas suman más de 100 % porque se puede marcar más de una opción."
       } else if (input$mode != "one" && kind() %in% c("catcat", "catcat3")) {
         switch(input$pct %||% "col",
           col = "↓ Porcentajes verticales: cada columna suma 100 % (fila Total).",
