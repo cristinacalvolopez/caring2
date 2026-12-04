@@ -142,7 +142,7 @@ mod_datos_server <- function(id, ctx) {
             bslib::nav_panel(if (is.numeric(x)) "Tramos" else "Recodificar", value = "recode",
               div(style = "padding-top:14px", recode_ui(ns, d, v))),
             bslib::nav_panel("Perdidos", value = "missing",
-              div(style = "padding-top:14px", missing_ui(ns, x))),
+              div(style = "padding-top:14px", missing_ui(ns, x, missing_marked(proj$recipe, v, is.factor(x))))),
             bslib::nav_panel("Tipo", value = "type",
               div(style = "padding-top:14px", type_ui(ns, x)))
           )
@@ -294,6 +294,22 @@ mod_datos_server <- function(id, ctx) {
         return()
       }
       ctx$add_step(list(op = "missing", var = v, values = vals))
+    })
+
+    # Recuperar como válidos valores marcados antes como perdidos: se quitan del paso del historial
+    observeEvent(input$do_restore, {
+      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      v <- sel(); x <- data()[[v]]
+      vals <- input$restore_values
+      if (!length(vals)) return(showNotification("Marca al menos un valor para recuperar.", type = "error"))
+      nr <- missing_restore(proj$recipe, v, vals, is.factor(x))
+      test <- tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e)
+      if (inherits(test, "error")) {
+        return(showNotification(paste("No se pueden recuperar esos valores porque otros cambios del historial dependen de que sigan como perdidos:",
+                                      error_es(test)), type = "error", duration = 10))
+      }
+      if (ctx$set_recipe(nr)) showNotification(paste0("Recuperados como valores válidos: ", paste(vals, collapse = ", "), "."),
+                                               type = "message", duration = 8)
     })
 
     observeEvent(input$do_type, {
@@ -727,8 +743,8 @@ recode_ui <- function(ns, d, v) {
   }
 }
 
-missing_ui <- function(ns, x) {
-  if (is.factor(x) && !nlevels(x)) {
+missing_ui <- function(ns, x, marcados = character()) {
+  poner <- if (is.factor(x) && !nlevels(x)) {
     p(class = "c-hint", "Esta variable no tiene ninguna categoría con datos.")
   } else if (is.factor(x)) {
     tb <- table(x)
@@ -755,6 +771,13 @@ missing_ui <- function(ns, x) {
   } else {
     p(class = "c-hint", "Cambia primero el tipo de la variable.")
   }
+  if (!length(marcados)) return(poner)
+  tagList(poner, tags$hr(),
+    tags$strong("Marcados como perdidos"),
+    p(class = "c-hint", "Valores que has declarado perdidos en esta variable. Marca los que quieras ",
+      "recuperar para que vuelvan a analizarse."),
+    checkboxGroupInput(ns("restore_values"), NULL, choices = marcados),
+    actionButton(ns("do_restore"), "Recuperar como valores válidos", class = "btn-outline-primary w-100"))
 }
 
 type_ui <- function(ns, x) {

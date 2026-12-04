@@ -52,6 +52,11 @@ to_plotly <- function(r) {
     w <- plotly::layout(w, xaxis = if (h) eje_pct else eje_cat, yaxis = if (h) eje_cat else eje_pct, bargap = 0.3)
     return(plotly_caring(w))
   }
+  # Caja y violín de una variable: ggplotly no entiende que van en horizontal con el eje y vacío
+  # (la caja sale como una línea y el violín queda con altura cero), así que se dibujan aquí.
+  if (isTRUE(r$chart %in% c("caja", "violin")) && is.data.frame(r$pd) && all(c("x", "w") %in% names(r$pd))) {
+    return(plotly_num_dist(r))
+  }
   p <- r$plot
   tiene_hover <- any(vapply(p$layers, function(l) "text" %in% names(l$mapping), logical(1)))
   # Las etiquetas de valor (geom_text) no se colocan bien en plotly: el valor sale al pasar el ratón.
@@ -59,7 +64,56 @@ to_plotly <- function(r) {
   w <- suppressWarnings(suppressMessages(plotly::ggplotly(p, tooltip = if (tiene_hover) "text" else "all")))
   if (tiene_hover) w <- bar_value_labels(w, apiladas = identical(r$chart, "apiladas"))
   else w <- clean_hover(w, p$labels$x, p$labels$y)
+  # en caja, violín, medias y puntos por grupo, el eje ya nombra los grupos: la leyenda («(a,1)») sobra
+  if (isTRUE(r$sin_leyenda)) w <- plotly::layout(suppressWarnings(plotly::plotly_build(w)), showlegend = FALSE)
   plotly_caring(w)
+}
+
+# Caja y bigotes o violín (horizontales) de una variable numérica. r: resultado de explore_one().
+# La caja usa los percentiles ponderados de la tabla; el violín, como en el gráfico estático,
+# no tiene en cuenta la ponderación.
+plotly_num_dist <- function(r) {
+  x <- r$pd$x; w <- r$pd$w
+  q <- wq(x, w, c(0.25, 0.5, 0.75)); m <- r$m
+  iqr <- q[3] - q[1]
+  dentro <- x >= q[1] - 1.5 * iqr & x <= q[3] + 1.5 * iqr
+  lo <- min(x[dentro]); hi <- max(x[dentro])
+  fuera <- sort(unique(x[!dentro]))
+  cat_y <- " "
+  nota <- if (identical(r$chart, "violin") && length(unique(r$pd$w)) > 1)
+    "El rombo es la media. La forma del violín no tiene en cuenta la ponderación."
+  else "El rombo es la media"
+  eje_x <- list(title = paste0(r$title %||% "", "<br><sup>", nota, "</sup>"), zeroline = FALSE, gridcolor = "#E3E3E3")
+  eje_y <- list(title = "", showticklabels = FALSE, showgrid = FALSE, zeroline = FALSE, fixedrange = TRUE)
+  fig <- plotly::plot_ly()
+  if (identical(r$chart, "violin")) {
+    fig <- plotly::add_trace(fig, type = "violin", x = x, y = rep(cat_y, length(x)), orientation = "h",
+      spanmode = "hard", points = FALSE, hoverinfo = "skip", showlegend = FALSE,
+      fillcolor = pal_light(), line = list(color = pal_dark(), width = 1.5),
+      box = list(visible = TRUE, width = 0.12, fillcolor = "#FFFFFF", line = list(color = "#333333", width = 1.5)),
+      meanline = list(visible = FALSE))
+  } else {
+    fig <- plotly::add_trace(fig, type = "box", orientation = "h", y = cat_y,
+      q1 = list(q[1]), median = list(q[2]), q3 = list(q[3]), lowerfence = list(lo), upperfence = list(hi),
+      fillcolor = pal_light(), line = list(color = pal_dark(), width = 1.5), width = 0.5,
+      hoverinfo = "skip", showlegend = FALSE)
+    if (length(fuera)) {
+      fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = fuera, y = rep(cat_y, length(fuera)),
+        marker = list(color = "#999999", size = 6), hoverinfo = "text", showlegend = FALSE,
+        text = paste0("Valor atípico: ", fmt_num(fuera)))
+    }
+  }
+  # los valores se leen al pasar el ratón por los puntos clave; el rombo es la media
+  claves <- c(lo, q, hi)
+  fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = claves, y = rep(cat_y, length(claves)),
+    marker = list(color = "rgba(0,0,0,0)", size = 14), hoverinfo = "text", showlegend = FALSE,
+    text = paste0(c("Mínimo sin atípicos", "Percentil 25", "Mediana", "Percentil 75", "Máximo sin atípicos"),
+                  ": ", fmt_num(claves)))
+  fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = m, y = cat_y,
+    marker = list(symbol = "diamond", color = "#FFFFFF", size = 11, line = list(color = "#000000", width = 1.5)),
+    hoverinfo = "text", showlegend = FALSE, text = paste0("Media: ", fmt_num(m)))
+  fig <- plotly::layout(fig, xaxis = eje_x, yaxis = eje_y, showlegend = FALSE)
+  plotly::layout(plotly_caring(fig), margin = list(t = 30, r = 20, b = 90, l = 30))
 }
 
 # Textos de ayuda automáticos de ggplotly en español y sin variables internas.

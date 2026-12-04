@@ -109,6 +109,64 @@ test_that("Explorar: frecuencias y cruce con una categórica", {
   expect_equal(chart_kind(d, "sexo", "mr:medios"), "mrcat")
 })
 
+test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
+  d <- apply_recipe(cuestionario(), list(
+    list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias", vars = paste0("p5_", 1:5), value = "Sí"),
+    list(op = "mrset", name = "menc", label = "Menciones", type = "categorias", vars = paste0("p7_", 1:3))))
+  expect_equal(chart_kind(d, "mr:medios", "edad"), "mrnum")
+  expect_equal(chart_kind(d, "edad", "mr:medios"), "mrnum")
+  expect_equal(chart_kind(d, "mr:medios", "mr:menc"), "mrmr")
+  # conjunto x numérica: una fila por opción más el total, y la media baja en quienes marcan las opciones «jóvenes»
+  r <- explore_mr_num(d, "mr:medios", "edad")
+  expect_equal(r$kind, "mrnum")
+  expect_equal(nrow(r$table), 6)
+  expect_equal(tail(r$table[[1]], 1), "Total")
+  expect_true(all(c("n", "Media", "Mediana", "Desv. típica") %in% names(r$table)))
+  media <- function(o) as.numeric(sub(",", ".", r$table$Media[grepl(o, r$table[[1]])]))
+  expect_lt(media("Redes sociales"), media("Televisión"))
+  expect_match(r$table[[1]][4], "\\*")                                                    # la diferencia de edad es significativa
+  for (ch in chart_choices("mrnum")) {
+    f <- tempfile(fileext = ".png")
+    suppressMessages(save_plot_png(explore_mr_num(d, "mr:medios", "edad", chart = ch)$plot, f))
+    expect_gt(file.size(f), 5000)
+  }
+  expect_error(explore_mr_num(d, "mr:medios", "sexo"), "numérica")
+  # conjunto x conjunto: entre quienes marcan una opción, % que marca cada opción del otro
+  r2 <- explore_mr_mr(d, "mr:medios", "mr:menc")
+  expect_equal(r2$kind, "mrmr")
+  expect_equal(nrow(r2$table), 6)
+  expect_true(all(c("Casos (n)") %in% names(r2$table)))
+  expect_equal(tail(r2$table[[1]], 1), "Total")
+  # cada casilla es un porcentaje (entre 0 y 100 %) y sin huecos
+  celdas <- unlist(r2$table[-c(1, ncol(r2$table))][-nrow(r2$table), ])
+  p <- as.numeric(sub(",", ".", sub(" %", "", celdas)))
+  expect_false(anyNA(p)); expect_true(all(p >= 0 & p <= 100))
+  for (ch in chart_choices("mrmr")) {
+    f <- tempfile(fileext = ".png")
+    suppressMessages(save_plot_png(explore_mr_mr(d, "mr:medios", "mr:menc", chart = ch)$plot, f))
+    expect_gt(file.size(f), 5000)
+  }
+  expect_error(explore_mr_mr(d, "mr:medios", "mr:medios"), "distintos")
+  # desde la receta de Explorar, en cualquier orden y con ponderación
+  d$pw <- runif(nrow(d), 0.5, 2)
+  for (sp in list(list(v1 = "mr:medios", v2 = "edad"), list(v1 = "edad", v2 = "mr:medios"),
+                  list(v1 = "mr:medios", v2 = "mr:menc"), list(v1 = "mr:menc", v2 = "mr:medios"))) {
+    for (w in list(NULL, "pw")) {
+      x <- explore_from_spec(d, c(list(mode = "two"), sp, list(weight = w)))
+      expect_s3_class(x$plot, "ggplot")
+      expect_s3_class(plotly::plotly_build(to_plotly(x)), "plotly")
+    }
+  }
+  # tres variables: mensaje claro en vez de «la variable mr:… no existe»
+  expect_error(explore_from_spec(d, list(mode = "three", v1 = "mr:medios", v2 = "sexo", v3 = "grupo_edad")), "tres variables")
+  # «Sobre tus datos» sabe explicarlos
+  for (sp in list(list(v1 = "mr:medios", v2 = "edad"), list(v1 = "mr:medios", v2 = "mr:menc"))) {
+    spec <- c(list(mode = "two"), sp)
+    x <- explore_from_spec(d, spec)
+    expect_match(as.character(explain_explore(d, spec, x)), "Cómo leer la tabla")
+  }
+})
+
 test_that("Redes: uno o varios conjuntos, cruzados con otras variables", {
   d <- apply_recipe(cuestionario(), list(
     list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias", vars = paste0("p5_", 1:5), value = "Sí"),

@@ -1,6 +1,6 @@
 # Paso 1 · Datos: herramientas (fase 2) ---------------------------------------------------------
-# Revisar problemas, recodificar varias variables, invertir escalas, crear índices,
-# unir otro archivo y libro de códigos. Se llama desde mod_datos_server().
+# Revisar problemas, recodificar varias variables, marcar perdidos en varias, invertir
+# escalas, crear índices, unir otro archivo y libro de códigos. Se llama desde mod_datos_server().
 
 datos_tools_menu <- function(ns) {
   div(class = "dropdown", id = ns("tools"),
@@ -13,8 +13,11 @@ datos_tools_menu <- function(ns) {
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", "Transformar")),
       tags$li(actionLink(ns("t_recode_many"), "Recodificar varias variables", class = "dropdown-item")),
+      tags$li(actionLink(ns("t_missing_many"), "Asignar perdidos en variables", class = "dropdown-item")),
       tags$li(actionLink(ns("t_reverse"), "Invertir escalas", class = "dropdown-item")),
       tags$li(actionLink(ns("t_index"), "Crear un índice (alfa de Cronbach)", class = "dropdown-item")),
+      tags$li(tags$hr(class = "dropdown-divider")),
+      tags$li(tags$h6(class = "dropdown-header", "Fusionar")),
       tags$li(actionLink(ns("t_merge"), "Unir otro archivo (casos o variables)", class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", "Libro de códigos")),
@@ -48,6 +51,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
 
   # «Añadir las variables de un grupo» en los selectores de varias variables
   group_adder_server(input, session, "rm_vars_grp", "rm_vars", data, function() vars_of(data(), "factor"))
+  group_adder_server(input, session, "pv_vars_grp", "pv_vars", data, function() vars_of(data(), "scale"))
   group_adder_server(input, session, "rev_vars_grp", "rev_vars", data, function() vars_of(data(), "scale"))
   group_adder_server(input, session, "ix_vars_grp", "ix_vars", data, function() vars_of(data(), "scale"))
 
@@ -146,6 +150,85 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     if (ctx$add_step(list(op = "recode_many", vars = vs, groups = groups, others = input$rm_others %||% "na", suffix = suf))) {
       removeModal()
       showNotification(paste("Creadas", length(vs), "variables nuevas."), type = "message")
+    }
+  })
+
+  # Asignar perdidos en variables ------------------------------------------------------------------
+  observeEvent(input$t_missing_many, {
+    if (!ctx$can_edit()) return(ro_msg())
+    showModal(modalDialog(title = "Asignar perdidos en variables", size = "l", easyClose = TRUE,
+      p(class = "c-hint", "Marca los mismos valores como perdidos (No sabe, No contesta, 98, 99…) en todas las variables que elijas. ",
+        "Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña ",
+        tags$strong("Perdidos"), " de cada variable."),
+      selectizeInput(ns("pv_vars"), "Variables (categóricas o numéricas)", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
+                     options = list(placeholder = "Elige una o más variables")),
+      group_adder_ui(ns("pv_vars_grp"), data()),
+      textInput(ns("pv_values"), "Valores perdidos", value = "", width = "100%",
+                placeholder = "por ejemplo: 98, 99, NS/NC (separados por comas o punto y coma)"),
+      p(class = "c-hint", "Los números se buscan en las variables numéricas; el texto, en las categorías de las categóricas ",
+        "(que también puedes marcar abajo cuando eliges variables)."),
+      uiOutput(ns("pv_body")),
+      uiOutput(ns("pv_preview")),
+      footer = tagList(modalButton("Cancelar"), actionButton(ns("pv_ok"), "Marcar como perdidos", class = "btn-primary"))))
+  })
+  output$pv_body <- renderUI({
+    d <- data(); vs <- intersect(input$pv_vars, names(d))
+    req(length(vs))
+    fs <- vs[vapply(vs, function(v) is.factor(d[[v]]), logical(1))]
+    nu <- setdiff(vs, fs)
+    tagList(
+      if (length(fs)) {
+        lv <- unique(unlist(lapply(fs, function(v) levels(d[[v]]))))
+        cnt <- table(unlist(lapply(fs, function(v) as.character(d[[v]]))))
+        n <- as.integer(cnt[lv]); n[is.na(n)] <- 0L
+        checkboxGroupInput(ns("pv_levels"), "Categorías que son no-respuesta (en las variables categóricas)",
+                           choiceNames = paste0(lv, " (", n, ")"), choiceValues = lv, selected = isolate(input$pv_levels))
+      },
+      if (length(nu)) {
+        sosp <- sort(unique(unlist(lapply(nu, function(v) suspicious_codes(d[[v]])))))
+        if (length(sosp)) div(class = "c-stats mb-2", "Posibles códigos de no-respuesta en las numéricas: ",
+                              tags$strong(paste(sosp, collapse = ", ")), " · ",
+                              tags$a(href = "#", onclick = sprintf(
+                                "event.preventDefault(); var i=document.getElementById('%s'); i.value='%s'; $(i).trigger('change');",
+                                ns("pv_values"), paste(sosp, collapse = ", ")), "usar estos"))
+      })
+  })
+  # Casos que pasarían a perdidos en cada variable con los valores elegidos
+  pv_spec <- reactive({
+    txt <- input$pv_values %||% ""
+    toks <- trimws(strsplit(txt, "[;,]")[[1]]); toks <- toks[nzchar(toks)]
+    list(levels = unique(c(as.character(input$pv_levels), toks)), codes = parse_numbers(txt))
+  })
+  pv_counts <- reactive({
+    d <- data(); vs <- intersect(input$pv_vars, names(d))
+    lev <- pv_spec()$levels; cod <- pv_spec()$codes
+    vapply(stats::setNames(vs, vs), function(v) {
+      x <- d[[v]]
+      if (is.factor(x)) sum(as.character(x) %in% lev) else if (is.numeric(x)) sum(x %in% cod) else 0
+    }, numeric(1))
+  })
+  output$pv_preview <- renderUI({
+    n <- pv_counts()
+    req(length(n), length(pv_spec()$levels) || length(pv_spec()$codes))
+    if (!any(n > 0)) return(div(class = "c-msg-warn", "Ninguno de esos valores aparece en las variables elegidas."))
+    sin <- names(n)[n == 0]
+    div(class = "c-stats", paste0(fmt_int(sum(n)), " valores pasarán a perdidos en ", sum(n > 0), " de ", length(n),
+                                  if (length(n) == 1) " variable." else " variables.",
+                                  if (length(sin)) paste0(" Sin cambios en: ", paste(utils::head(sin, 6), collapse = ", "),
+                                                          if (length(sin) > 6) ", …", ".")))
+  })
+  observeEvent(input$pv_ok, {
+    vs <- input$pv_vars
+    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    lev <- pv_spec()$levels; cod <- pv_spec()$codes
+    if (!length(lev) && !length(cod)) return(showNotification("Elige al menos un valor.", type = "error"))
+    n <- pv_counts()
+    if (!any(n > 0)) return(showNotification("Ninguno de esos valores aparece en las variables elegidas: no hay nada que marcar.",
+                                             type = "error", duration = 8))
+    if (ctx$add_step(list(op = "missing_many", vars = vs, levels = lev, codes = cod))) {
+      removeModal()
+      showNotification(paste0(fmt_int(sum(n)), " valores marcados como perdidos en ", sum(n > 0),
+                              if (sum(n > 0) == 1) " variable." else " variables."), type = "message", duration = 8)
     }
   })
 

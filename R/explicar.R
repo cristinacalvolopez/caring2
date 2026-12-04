@@ -80,6 +80,10 @@ explain_explore <- function(d, spec, r) {
               "marca cada opción (suma más de 100 %); <strong>% de respuestas</strong> reparte el total de marcas (suma 100 %)."),
     mrcat = ex_p("Para cada grupo, el porcentaje de casos que marca cada opción; las columnas suman más de 100 % porque se pueden marcar varias. ",
                  "Los asteriscos señalan las opciones cuyo porcentaje cambia entre grupos más de lo que cabría esperar por azar."),
+    mrmr = ex_p("Cada fila es una opción del primer conjunto y cada columna, una del segundo. La casilla es el porcentaje de los casos que marcan la opción de la fila ",
+                "y también la de la columna; las filas suman más de 100 % porque se pueden marcar varias. La fila <strong>Total</strong> es el porcentaje de todos los casos que marca cada opción de las columnas."),
+    mrnum = ex_p("Para cada opción, el resumen de la variable numérica entre los casos que la marcan: número de casos (<strong>n</strong>), <strong>media</strong>, ",
+                 "<strong>mediana</strong> y <strong>desviación típica</strong>, y la media de quienes no la marcan para comparar. Un mismo caso aparece en todas las opciones que marca."),
     NULL)
   graf <- if (!is.null(r$plot) && !is.null(spec$chart %||% NULL) && spec$chart %in% names(chart_text)) ex_p(chart_text[[spec$chart]])
           else if (!is.null(r$plot)) {
@@ -118,6 +122,7 @@ explain_explore <- function(d, spec, r) {
     catcat3 = , numcat3 = ex_p("Se hace la prueba (", if (k == "catcat3") "χ² y V de Cramér" else "ANOVA", ") en cada grupo de la variable de control. ",
                                "Si la relación aparece en todos los grupos, no se debe a la variable de control; si cambia o desaparece en alguno, esa variable la modifica."),
     mrcat = ex_p("Para cada opción se compara, con una prueba χ², el porcentaje que la marca en cada grupo: * p < 0,05, ** p < 0,01, *** p < 0,001."),
+    mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     NULL)
   tagList(
     ex_sec("Qué se analiza", que),
