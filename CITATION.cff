@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "Si usas CARING 2, cítalo así."
+type: software
+title: "CARING 2: Coincidencias en Encuestas"
+abstract: >-
+  Aplicación Shiny para cargar, preparar y explorar bases de datos de
+  encuestas y convertirlas en redes de coincidencias con netCoin. Incluye
+  usuarios, proyectos, análisis exploratorio, redes e informes/diapositivas.
+version: 0.9.0
+doi: 10.5281/zenodo.24840373
+date-released: 2026-12-04
+license: GPL-3.0-only
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24840373
+    description: Todas las versiones (siempre la última)
+  - type: doi
+    value: 10.5281/zenodo.24840374
+    description: Versión 0.9.0
+repository-code: "https://github.com/cristinacalvolopez/caring2"
+url: "https://caring.usal.es"
+keywords:
+  - netCoin
+  - redes de coincidencias
+  - encuestas
+  - R
+  - Shiny
+authors:
+  - family-names: Calvo-López
+    given-names: Cristina
+    affiliation: "Universidad Nacional de Educación a Distancia (UNED)"
+    orcid: "https://orcid.org/0000-0001-5039-1263"
+  - family-names: Escobar
+    given-names: Modesto
+    affiliation: "Universidad de Salamanca"
+    orcid: "https://orcid.org/0000-0003-2072-6071"

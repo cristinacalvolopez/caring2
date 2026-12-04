@@ -1,0 +1,78 @@
+{
+  "title": "CARING 2: Coincidencias en Encuestas",
+  "upload_type": "software",
+  "description": "<p>CARING 2 es una aplicación web, hecha en R con Shiny, que convierte una base de datos de encuesta en una red interactiva de coincidencias. Es la nueva versión de <a href=\"https://caring.usal.es\">caring.usal.es</a>, del proyecto netCoin (Universidad de Salamanca), y calcula las redes con el paquete <a href=\"https://CRAN.R-project.org/package=netCoin\">netCoin</a>.</p><p>En un mismo proyecto permite: (1) <strong>Datos</strong>: importar SPSS, Stata, R, CSV, Excel o SAS; renombrar, recodificar, gestionar valores perdidos, crear variables e índices y definir conjuntos de respuesta múltiple, con un historial exportable como script de R; (2) <strong>Explorar</strong>: tablas, gráficos interactivos y pruebas estadísticas de una a tres variables, con ponderación; (3) <strong>Redes</strong>: coincidencias, correlaciones, mapas factoriales, modelos log-lineales, regresión en red, nube de puntos, evolución temporal (timeCoin) y ecuaciones estructurales (pathCoin); (4) <strong>Informes</strong>: diapositivas e informes exportables a PowerPoint, Word, PDF y HTML con las redes interactivas. Incluye cuentas de usuario, modo invitado y proyectos compartidos.</p>",
+  "creators": [
+    {
+      "name": "Calvo-López, Cristina",
+      "affiliation": "Universidad Nacional de Educación a Distancia (UNED)",
+      "orcid": "0000-0001-5039-1263"
+    },
+    {
+      "name": "Escobar, Modesto",
+      "affiliation": "Universidad de Salamanca",
+      "orcid": "0000-0003-2072-6071"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Barrios, David",
+      "type": "Other"
+    },
+    {
+      "name": "Prieto, Carlos",
+      "type": "Other",
+      "orcid": "0000-0003-2064-4842"
+    },
+    {
+      "name": "Martínez-Uribe, Luis",
+      "type": "Other",
+      "orcid": "0000-0002-7795-3972"
+    },
+    {
+      "name": "Cabrera-Álvarez, Pablo",
+      "type": "Other",
+      "orcid": "0000-0001-8105-5908"
+    },
+    {
+      "name": "Portela Navarro, Emilio",
+      "type": "Other",
+      "affiliation": "Universidad de Salamanca",
+      "orcid": "0009-0002-7765-3862"
+    }
+  ],
+  "notes": "Financiación: proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de coincidencias y regresión para el estudio de la identidad», financiado por MICIU/AEI/10.13039/501100011033 (Proyectos de Generación de Conocimiento 2023, 2024-2027). Agradecimientos: a David Barrios, Carlos Prieto, Luis Martínez-Uribe y Pablo Cabrera-Álvarez, coautores del paquete netCoin, sobre el que se construye CARING 2. El CARING original nació en el proyecto PGC2018-093755-B-I00 «NCA: Análisis reticular de coincidencias» (Ministerio de Ciencia e Innovación, 2019-2022) y contó también con financiación de la Universidad de Salamanca, la Junta de Castilla y León, el Fondo Social Europeo y el Ministerio de Economía y Empresa.",
+  "license": "GPL-3.0-only",
+  "language": "spa",
+  "keywords": [
+    "netCoin",
+    "redes de coincidencias",
+    "análisis de redes",
+    "encuestas",
+    "visualización de datos",
+    "R",
+    "Shiny",
+    "coincidence analysis",
+    "survey data",
+    "network analysis"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/cristinacalvolopez/caring2",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://CRAN.R-project.org/package=netCoin",
+      "relation": "requires",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://sociocav.usal.es/blog/nca/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}

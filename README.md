@@ -1,5 +1,7 @@
 # CARING 2 · Coincidencias en encuestas
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24840373.svg)](https://doi.org/10.5281/zenodo.24840373)
+
 Aplicación web, hecha en R con Shiny, que convierte una base de datos en una red
 interactiva de coincidencias. Es la nueva versión de
 [caring.usal.es](https://caring.usal.es), del
@@ -116,8 +118,23 @@ Cabrera-Álvarez y Cristina Calvo-López.
 **Contacto:** [gas@usal.es](mailto:gas@usal.es) ·
 **Más sobre el proyecto:** https://sociocav.usal.es/blog/nca/
 
-El CARING original contó con financiación de la Universidad de Salamanca, la Junta de
-Castilla y León, el Fondo Social Europeo y el Ministerio de Economía y Empresa.
+CARING 2 se desarrolla en el proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de
+coincidencias y regresión para el estudio de la identidad», financiado por
+MICIU/AEI/10.13039/501100011033.
+
+El CARING original nació en el proyecto PGC2018-093755-B-I00 «NCA: Análisis reticular
+de coincidencias» (Ministerio de Ciencia e Innovación, 2019-2022) y contó también con
+financiación de la Universidad de Salamanca, la Junta de Castilla y León, el Fondo Social
+Europeo y el Ministerio de Economía y Empresa.
+
+## Cómo citarlo
+
+Calvo-López, C. y Escobar, M. (2026). *CARING 2: Coincidencias en Encuestas* (versión 0.9.0)
+[Software]. Zenodo. https://doi.org/10.5281/zenodo.24840374
+
+El DOI [10.5281/zenodo.24840373](https://doi.org/10.5281/zenodo.24840373) lleva
+siempre a la última versión. El botón «Cite this repository» de GitHub da la cita
+en APA y BibTeX.
 
 ## Licencia
 
