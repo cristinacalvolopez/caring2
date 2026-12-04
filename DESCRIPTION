@@ -31,7 +31,7 @@ Imports:
     haven,
     readxl,
     data.table,
-    netCoin (>= 2.1),
+    netCoin (>= 2.1.51),
     survey,
     magick,
     openxlsx,
@@ -53,8 +53,15 @@ Imports:
     stats,
     utils
 Suggests:
+    Rtsne,
+    uwot,
+    NMF,
+    cluster,
     testthat (>= 3.0.0),
     shinytest2,
     pool,
     RPostgres
+Remotes:
+    github::Modesto-Escobar/rD3plot,
+    github::Modesto-Escobar/netCoin
 Config/testthat/edition: 3
