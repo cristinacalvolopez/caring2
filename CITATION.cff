@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "Si usas CARING 2, cítalo así."
+message: "Si usas caring2, cítalo así."
 type: software
-title: "CARING 2: Coincidencias en Encuestas"
+title: "caring2: Coincidencias en Encuestas"
 abstract: >-
   Aplicación Shiny para cargar, preparar y explorar bases de datos de
   encuestas y convertirlas en redes de coincidencias con netCoin. Incluye

@@ -1,4 +1,4 @@
-# CARING 2 · Coincidencias en encuestas
+# *caring2* · Coincidencias en encuestas
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24840373.svg)](https://doi.org/10.5281/zenodo.24840373)
 
@@ -12,7 +12,7 @@ En un mismo proyecto se puede:
 1. **Datos.** Subir una base de datos tal como esté (SPSS, Stata, R, CSV, Excel o SAS),
    y renombrar, recodificar, marcar perdidos, cambiar tipos, crear variables con
    fórmulas, filtrar casos y definir conjuntos de respuesta múltiple (dicotomías,
-   menciones o texto con separador; CARING sugiere los que detecta). El archivo original nunca se modifica: cada cambio queda
+   menciones o texto con separador; *caring2* sugiere los que detecta). El archivo original nunca se modifica: cada cambio queda
    en un historial que se puede deshacer y exportar como script de R.
 2. **Explorar.** Ver tablas, gráficos y pruebas estadísticas de una o dos variables,
    con ponderación opcional.
@@ -109,7 +109,7 @@ app.R          punto de entrada (shiny::runApp)
 
 ## Equipo
 
-CARING es parte del [proyecto netCoin](https://sociocav.usal.es/blog/nca/)
+*caring2* es parte del [proyecto netCoin](https://sociocav.usal.es/blog/nca/)
 (Análisis reticular de coincidencias) de la Universidad de Salamanca. Las redes se
 calculan con el paquete [netCoin](https://CRAN.R-project.org/package=netCoin), de
 Modesto Escobar, David Barrios, Carlos Prieto, Luis Martínez-Uribe, Pablo
@@ -118,18 +118,18 @@ Cabrera-Álvarez y Cristina Calvo-López.
 **Contacto:** [gas@usal.es](mailto:gas@usal.es) ·
 **Más sobre el proyecto:** https://sociocav.usal.es/blog/nca/
 
-CARING 2 se desarrolla en el proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de
+*caring2* se desarrolla en el proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de
 coincidencias y regresión para el estudio de la identidad», financiado por
 MICIU/AEI/10.13039/501100011033.
 
-El CARING original nació en el proyecto PGC2018-093755-B-I00 «NCA: Análisis reticular
+El *caring* original nació en el proyecto PGC2018-093755-B-I00 «NCA: Análisis reticular
 de coincidencias» (Ministerio de Ciencia e Innovación, 2019-2022) y contó también con
 financiación de la Universidad de Salamanca, la Junta de Castilla y León, el Fondo Social
 Europeo y el Ministerio de Economía y Empresa.
 
 ## Cómo citarlo
 
-Calvo-López, C. y Escobar, M. (2026). *CARING 2: Coincidencias en Encuestas* (versión 0.9.0)
+Calvo-López, C. y Escobar, M. (2026). *caring2: Coincidencias en Encuestas* (versión 0.9.0)
 [Software]. Zenodo. https://doi.org/10.5281/zenodo.24840374
 
 El DOI [10.5281/zenodo.24840373](https://doi.org/10.5281/zenodo.24840373) lleva
