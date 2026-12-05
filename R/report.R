@@ -107,6 +107,15 @@ editor_assets <- function(dir, results) {
 css_color <- function(x, default = "#000000") if (is.null(x) || !nzchar(x)) default else x
 
 # HTML autocontenido. Las redes se incluyen interactivas.
+# Lee un fichero de texto tal cual (en bytes) como UTF-8. En Windows, readLines() se come los bytes
+# 0x1A (Ctrl+Z) que plotly.min.js lleva dentro de una cadena (la cabecera de un PNG): el script queda
+# con una comilla sin cerrar y los graficos de las presentaciones no se dibujan.
+leer_texto <- function(f) {
+  x <- rawToChar(readBin(f, "raw", file.size(f)))
+  Encoding(x) <- "UTF-8"
+  x
+}
+
 export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interactive = present) {
   sz <- page_size(doc$type)
   nets <- list()
@@ -216,8 +225,8 @@ addEventListener("resize",fit);fit();show(0);
   plt_js <- if (length(figs)) {
     lib <- list.files(system.file("htmlwidgets/lib/plotlyjs", package = "plotly"), pattern = "min\\.js$", full.names = TRUE)[1]
     loc <- system.file("htmlwidgets/lib/plotlyjs/locales/es.js", package = "plotly")
-    paste0('<script>', gsub("</script", "<\\/script", paste(readLines(lib, warn = FALSE), collapse = "\n"), fixed = TRUE), '</script>',
-           if (nzchar(loc)) paste0('<script>', paste(readLines(loc, warn = FALSE), collapse = "\n"), '</script>') else "",
+    paste0('<script>', gsub("</script", "<\\/script", leer_texto(lib), fixed = TRUE), '</script>',
+           if (nzchar(loc)) paste0('<script>', leer_texto(loc), '</script>') else "",
            '<script>var FIGS={', paste0('"', names(figs), '":', unlist(figs), collapse = ","), '};',
            # Cada gráfico se dibuja cuando su página está a la vista: en una diapositiva oculta
            # mide 0 × 0 y Plotly lo dejaría en blanco o deformado. show() llama a drawPlots().

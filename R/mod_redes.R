@@ -640,7 +640,8 @@ margins_vs_base <- function(cuerpo, cab, vs = TRUE) {
 # Devuelve NULL si no se puede construir.
 margins_parts <- function(d, net, spec, contrast = "gw", vs = TRUE) {
   m <- tryCatch({
-    # marginsTable busca la columna «name»; con language = "es" se llama «nombre»
+    # Las versiones de netCoin anteriores a la que corrige marginsTable buscan la columna «name»;
+    # con language = "es" se llama «nombre». Se renombra en una copia (no hace daño con las nuevas).
     nm <- net$options$nodeName %||% "name"
     if (nm != "name" && nm %in% names(net$nodes)) {
       net$nodes$name <- net$nodes[[nm]]; net$nodes[[nm]] <- NULL; net$options$nodeName <- "name"

@@ -685,7 +685,8 @@ data_uri <- function(path, mime) {
 }
 
 inline_html <- function(dir) {
-  read <- function(p) paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  # leer_texto() lee los bytes tal cual: readLines() en Windows se come los 0x1A de plotly.min.js
+  read <- function(p) leer_texto(p)
   html <- read(file.path(dir, "index.html"))
   # CSS (con las fuentes incrustadas)
   for (m in regmatches(html, gregexpr('<link[^>]*href="([^"]+\\.css)"[^>]*>(</link>)?', html))[[1]]) {
