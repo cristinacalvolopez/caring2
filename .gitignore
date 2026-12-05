@@ -26,3 +26,6 @@ data-raw/
 
 # Copias de redes e informes en HTML que guarda la app (contienen datos): solo en local
 /caring/
+
+# Resultados de tests que fallan (testthat los deja aquí)
+tests/testthat/_problems/
