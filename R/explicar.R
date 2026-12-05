@@ -1,5 +1,5 @@
 # «Sobre tus datos» --------------------------------------------------------------------------------
-# Explicación del resultado que se está viendo (en Explorar y en Redes): qué variables entran y con
+# Explicación del resultado que se está viendo (en Explorar y en Analizar): qué variables entran y con
 # qué papel, cómo leer la tabla y el gráfico o la red, y qué significa cada estadístico calculado,
 # con sus valores. Se abre desde el botón «Sobre tus datos» de cada resultado.
 
@@ -197,12 +197,18 @@ explain_network <- function(d, spec, net) {
              if (identical(as.integer(spec$order %||% 2), 3L)) ex_p("Con orden 3 también se estiman asociaciones entre tres categorías a la vez.")),
       ex_sec("Los números", recuento, pasa)),
     regresion = tagList(
-      ex_sec("Qué se analiza", ex_p("Variable <strong>dependiente</strong> (la que se quiere explicar): ", ex_var(d, spec$dep), "."),
+      ex_sec("Qué se analiza", ex_p(if (length(spec$dep) > 1) "Variables <strong>dependientes</strong> (las que se quieren explicar, una ecuación para cada una): " else "Variable <strong>dependiente</strong> (la que se quiere explicar): ", ex_vars(d, spec$dep), "."),
              ex_p("Variables <strong>independientes</strong> (explicativas): ", ex_vars(d, setdiff(vars, spec$dep)), ". Cada efecto se mide manteniendo constantes las demás.", pond)),
-      ex_sec("Los nodos", ex_p("Los nodos son la variable dependiente y las categorías o variables explicativas; el <strong>color</strong> indica la variable a la que pertenece cada uno.")),
+      ex_sec("Los nodos", ex_p("Los nodos son la variable dependiente y las categorías o variables explicativas; el <strong>color</strong> indica la variable a la que pertenece cada uno."),
+             if (!isFALSE(spec$isolated)) ex_p("Los nodos que se quedan <strong>sin ningún enlace visible</strong> no se dibujan.")),
       ex_sec("Los enlaces", ex_p("Una <strong>línea</strong> indica un <strong>efecto sobre la variable dependiente</strong>", crit, ". ",
                                  "Su <strong>color</strong> depende del coeficiente (positivo: la aumenta; negativo: la reduce) y su <strong>grosor</strong>, de la evidencia ",
-                                 "del efecto (cuanto menor la p, más gruesa).")),
+                                 "del efecto (cuanto menor la p, más gruesa)."),
+             if (!isFALSE(spec$hide_neg)) ex_p("Se muestran <strong>solo los efectos positivos</strong>; para ver también los negativos, desmarca «Ocultar los efectos negativos»."),
+             if (length(spec$dep) > 1) ex_p("Cada variable dependiente tiene su propia ecuación, con las mismas variables explicativas; los casos con datos perdidos en cualquiera de ellas se excluyen de todas.")),
+      ex_sec("La tabla de efectos marginales", ex_p("Debajo de la red, cada fila es una categoría (o una variable numérica) y cada bloque, una variable dependiente. ",
+             "«Marg.» es el nivel esperado de la dependiente en esa categoría; «M.Ef.», su diferencia con la base elegida (la media ponderada o la primera categoría de la variable, «vs.»); ",
+             "«St.Er.», el error estándar y «sig.», las estrellas de significación. Pulsa el título de una columna para ordenar.")),
       ex_sec("Los números", recuento, pasa)),
     evolucion = tagList(
       ex_sec("Qué se analiza", ex_p("Cada caso (", ex_var(d, spec$name), ") es un periodo que va de ", ex_var(d, spec$start), " a ", ex_var(d, spec$end), "."),

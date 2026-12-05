@@ -71,7 +71,7 @@ mod_informes_server <- function(id, ctx) {
       if (nrow(docs())) return(NULL)
       div(class = "c-card c-empty",
         tags$h2("Todavía no hay documentos"),
-        p("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Explorar y Redes."),
+        p("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Explorar y Analizar."),
         div(class = "d-flex justify-content-center gap-2",
           actionButton(ns("new_slides2"), "Nuevas diapositivas", class = "btn-primary"),
           actionButton(ns("new_report2"), "Nuevo informe", class = "btn-light-c")))

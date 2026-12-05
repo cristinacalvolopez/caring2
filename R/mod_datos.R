@@ -374,7 +374,7 @@ mod_datos_server <- function(id, ctx) {
       tagList(
         tags$h2("Respuesta múltiple"),
         if (!length(sets)) p(class = "c-hint", "Agrupa en un conjunto las variables de una pregunta de respuesta múltiple ",
-                             "para analizarlas juntas en Explorar y en Redes."),
+                             "para analizarlas juntas en Explorar y en Analizar."),
         if (length(sets)) tags$ul(class = "list-unstyled mb-2", lapply(sets, function(s) tags$li(
           class = "d-flex justify-content-between align-items-start mb-2",
           div(tags$strong(mr_label(s)), span(class = "small-2", paste0(" · ", tipo(s$type), " · ", length(s$vars),
@@ -530,7 +530,7 @@ mod_datos_server <- function(id, ctx) {
       s$merge <- mrsets(x)[[mm$name]]$merge %||% list()          # con los nombres ya completados
       if (ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_merge") && identical(prev$name, mm$name))) {
         removeModal()
-        showNotification("Opciones juntadas. Se usan así en Explorar y en Redes.", type = "message")
+        showNotification("Opciones juntadas. Se usan así en Explorar y en Analizar.", type = "message")
       }
     })
 
@@ -592,7 +592,7 @@ mod_datos_server <- function(id, ctx) {
     })
 
     observeEvent(input$mr_create, {
-      if (ctx$add_step(mr_draft())) { removeModal(); showNotification("Conjunto creado. Ya puedes usarlo en Explorar y en Redes.", type = "message") }
+      if (ctx$add_step(mr_draft())) { removeModal(); showNotification("Conjunto creado. Ya puedes usarlo en Explorar y en Analizar.", type = "message") }
     })
 
     # Historial -------------------------------------------------------------------------

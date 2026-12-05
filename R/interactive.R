@@ -219,7 +219,19 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     rdir <- file.path(dir, "resultados")
     ok <- tryCatch({
       if (is.null(spec)) stop("sin receta")
-      if (full$kind %in% c("grafico", "tabla")) {
+      if (identical(full$kind, "tabla") && identical(spec$type, "regresion")) {
+        # tabla de efectos marginales de una regresión en red: se rehace la red y su tabla
+        if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
+        net <- suppressWarnings(suppressMessages(net_build(d, spec)))
+        tab <- margins_df(d, net, spec, tipos = spec$margins_cols, contrast = spec$margins_contrast %||% "gw",
+                         vs = !isFALSE(spec$margins_vs))
+        if (is.null(tab)) stop("sin tabla")
+        full$title <- paste0("Efectos marginales · ", spec$title %||% "")
+        full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
+        full$object$stats <- margins_note(margins_parts(d, net, spec, spec$margins_contrast %||% "gw")) %||% ""
+        full$object$spec <- spec
+        save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
+      } else if (full$kind %in% c("grafico", "tabla")) {
         x <- explore_from_spec(d, spec)
         if (!is.null(x$error)) stop(x$error)
         full$title <- x$title

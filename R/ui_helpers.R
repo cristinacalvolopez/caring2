@@ -51,7 +51,7 @@ footer_bar <- function() {
   )
 }
 
-step_defs <- c(datos = "Datos", explorar = "Explorar", redes = "Redes", informes = "Informes")
+step_defs <- c(datos = "Datos", explorar = "Explorar", redes = "Analizar", informes = "Informes")
 
 steps_nav <- function(active, input_id = "project-step") {
   items <- list()

@@ -20,7 +20,7 @@ net_types <- list(
   regresion = list(
     titulo = "Regresión en red",
     desc = "Qué variables explican otra (glmCoin)",
-    vars = "una dependiente y varias independientes", min = 1),
+    vars = "una o varias dependientes y varias independientes", min = 1),
   multiple = list(
     titulo = "Respuesta múltiple",
     desc = "Qué opciones de una o varias preguntas de respuesta múltiple se marcan juntas (allNet)",
@@ -42,7 +42,7 @@ net_options <- function(type) {
     correlaciones = c("method", "signif", "community", "bonferroni", "degree", "layout", "labels"),
     factorial = c("axes", "procrustes", "nclusters", "clusters", "maxn"),
     loglineal = c("order", "signif", "community", "degree", "layout", "labels"),
-    regresion = c("signif", "layout", "labels"),
+    regresion = c("signif", "hide_neg", "isolated", "layout", "labels"),
     multiple = c("procedure", "signif", "community", "min_freq", "degree", "layout"),
     trayectorias = c("layout", "labels"),
     character())
@@ -124,7 +124,9 @@ net_build <- function(d, spec) {
   maxL <- if (isFALSE(spec$signif)) 0.5 else 0.05
   min_need <- net_types[[type]]$min
 
-  net <- switch(type,
+  # Sin ningún enlace que cumpla los umbrales netCoin avisa («Check max and min values»); no es un error:
+  # la red sale vacía y la interfaz ya lo explica en el título. Se silencia solo ese aviso.
+  net <- withCallingHandlers(switch(type,
     coincidencias = {
       check_types(d, vars, "cat", min_need)
       do.call(netCoin::surCoin, c(compact(list(
@@ -200,14 +202,21 @@ net_build <- function(d, spec) {
         order = spec$order %||% 2, pmax = maxL, color = "variable")), common))
     },
     regresion = {
-      dep <- spec$dep
-      if (!length(dep) || !nzchar(dep)) stop("Elige la variable que quieres explicar.")
-      indep <- setdiff(vars, dep)
-      if (!length(indep)) stop("Elige al menos una variable explicativa.")
-      prep <- glm_prepare(d, dep, indep, w)
+      dep <- spec$dep[nzchar(spec$dep)]
+      if (!length(dep)) stop("Elige la variable que quieres explicar.")
+      if (!length(setdiff(vars, dep))) stop("Elige al menos una variable explicativa.")
+      prep <- glm_prepare(d, dep, vars, w)
       args <- c(list(formulas = prep$formula, data = prep$data, pmax = maxL), common)
       args$community <- NULL
       if (!is.null(w)) args$weights <- prep$weights
+      # Siempre enlaces bipolares (el color distingue el signo del efecto). Por defecto se ocultan los
+      # efectos negativos y los nodos que se quedan sin ningún enlace visible (grado 0).
+      if (!all(c("hideNegative", "hideIsolated") %in% names(formals(netCoin::glmCoin)))) {
+        stop("Esta regresión necesita una versión más reciente de netCoin (con hideNegative y hideIsolated).")
+      }
+      args$linkBipolar <- TRUE
+      args$hideNegative <- !isFALSE(spec$hide_neg)
+      args$hideIsolated <- !isFALSE(spec$isolated)
       do.call(netCoin::glmCoin, args)
     },
     multiple = {
@@ -259,7 +268,9 @@ net_build <- function(d, spec) {
       net
     },
     stop("Tipo de red desconocido")
-  )
+  ), warning = function(w) {
+    if (startsWith(conditionMessage(w), "Check max and min values")) invokeRestart("muffleWarning")
+  })
   net_readable(net, d, spec$labels %||% "legible")
 }
 
@@ -438,30 +449,39 @@ check_types <- function(d, vars, kind, min_need) {
   }
 }
 
-# Prepara datos y fórmula para glmCoin a partir de una dependiente.
+# Prepara datos y fórmulas para glmCoin: una ecuación por cada variable dependiente.
+# `indep` son las variables explicativas; una dependiente no se explica a sí misma.
+# Los casos con datos perdidos en cualquier variable se excluyen de todas las ecuaciones.
 glm_prepare <- function(d, dep, indep, w = NULL) {
-  dd <- d[c(dep, indep)]
+  dep <- unique(dep)
+  usadas <- setdiff(indep, character())
+  dd <- d[unique(c(dep, indep))]
   wt <- if (!is.null(w)) d[[w]]
-  y <- dd[[dep]]
-  if (is.numeric(y)) {
-    fam <- "gaussian"
-    yname <- dep
-  } else {
-    y <- factor(y)
-    if (nlevels(y) == 2) {
-      fam <- "binomial"
-      yname <- make.names(paste0(dep, "_", levels(y)[1]))
-      dd[[yname]] <- as.numeric(y == levels(y)[1])
-      dd[[dep]] <- NULL
+  formulas <- character()
+  for (dv in dep) {
+    x <- setdiff(indep, dv)
+    if (!length(x)) stop("Elige al menos una variable explicativa distinta de «", dv, "».")
+    y <- dd[[dv]]
+    if (is.numeric(y)) {
+      fam <- "gaussian"
+      yname <- dv
     } else {
-      fam <- "multinomial"
-      yname <- dep
+      y <- factor(y)
+      if (nlevels(y) == 2) {
+        fam <- "binomial"
+        yname <- make.names(paste0(dv, "_", levels(y)[1]))
+        dd[[yname]] <- as.numeric(y == levels(y)[1])
+        if (!dv %in% usadas) dd[[dv]] <- NULL   # si explica a otra, se conserva
+      } else {
+        fam <- "multinomial"
+        yname <- dv
+      }
     }
+    formulas <- c(formulas, paste(yname, "~", paste(x, collapse = " + "), ",", fam))
   }
-  for (v in indep) if (is.factor(dd[[v]])) dd[[v]] <- factor(dd[[v]], ordered = FALSE)
+  for (v in names(dd)) if (is.factor(dd[[v]])) dd[[v]] <- factor(dd[[v]], ordered = FALSE)
   ok <- stats::complete.cases(dd) & (if (is.null(wt)) TRUE else !is.na(wt))
-  list(data = dd[ok, , drop = FALSE], weights = if (!is.null(wt)) wt[ok],
-       formula = paste(yname, "~", paste(indep, collapse = " + "), ",", fam))
+  list(data = dd[ok, , drop = FALSE], weights = if (!is.null(wt)) wt[ok], formula = formulas)
 }
 
 # Evolución temporal ----------------------------------------------------------------------------
@@ -636,6 +656,12 @@ net_summary <- function(net) {
   if (inherits(net, "timeCoin")) return(list(nodes = nrow(net$periods), links = 0))
   n <- if (!is.null(net$nodes)) nrow(net$nodes) else NA
   l <- if (!is.null(net$links)) nrow(net$links) else 0
+  # En la regresión, glmCoin guarda todos los enlaces y nodos y marca como «hidden» los que se filtran
+  # (no significativos, negativos, sin enlaces): solo cuentan los visibles.
+  if (!is.null(net$equations)) {
+    if (!is.null(net$links$hidden)) l <- sum(!as.logical(net$links$hidden))
+    if (!is.null(net$nodes$hidden)) n <- sum(!as.logical(net$nodes$hidden))
+  }
   list(nodes = n, links = l)
 }
 

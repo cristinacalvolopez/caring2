@@ -33,7 +33,8 @@ mod_redes_ui <- function(id) {
             div(tags$h2(style = "font-size:22px", textOutput(ns("net_title"), inline = TRUE)),
                 div(class = "small-2", textOutput(ns("net_info"), inline = TRUE))),
             uiOutput(ns("net_actions"))),
-          uiOutput(ns("net_view")))
+          uiOutput(ns("net_view")),
+          uiOutput(ns("net_margins")))
       )
     )
   )
@@ -163,7 +164,9 @@ mod_redes_server <- function(id, ctx) {
               "No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas."))
         },
         regresion = tagList(
-          selectInput(ns("dep"), "Variable que quieres explicar", choices = c(cats, nums)),
+          selectizeInput(ns("dep"), "Variables que quieres explicar", choices = c(cats, nums), multiple = TRUE,
+                         selected = intersect(isolate(input$dep), c(cats, nums)),
+                         options = list(plugins = list("remove_button"), placeholder = "Una o varias; cada una tendrá su ecuación…")),
           multi(c(cats, nums), "Variables explicativas", "Pueden ser categóricas o numéricas.")),
         multiple = {
           sets <- mrsets(d)
@@ -279,6 +282,8 @@ mod_redes_server <- function(id, ctx) {
           p(class = "c-hint", style = "margin-top:-8px",
             "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")),
         if ("signif" %in% o) checkboxInput(ns("signif"), "Mostrar solo relaciones significativas (p < 0,05)", value = keep("signif", TRUE)),
+        if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
+        if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
         if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
           selected = keep("community", "louvain")),
         if ("labels" %in% o) selectInput(ns("labels"), "Nombres de los nodos", node_label_styles,
@@ -321,6 +326,8 @@ mod_redes_server <- function(id, ctx) {
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
            sep = if (t == "multiple") input$sep, cross = if (t == "multiple") input$cross,
            signif = if ("signif" %in% o) isTRUE(input$signif),
+           hide_neg = if ("hide_neg" %in% o) isTRUE(input$hide_neg),
+           isolated = if ("isolated" %in% o) isTRUE(input$isolated),
            procedure = val("procedure", input$procedure), method = val("method", input$method),
            community = val("community", input$community), layout = val("layout", input$layout),
            bonferroni = if ("bonferroni" %in% o) isTRUE(input$bonferroni),
@@ -394,7 +401,9 @@ mod_redes_server <- function(id, ctx) {
              if (!is.na(sm$nodes)) paste0(" · ", sm$nodes, " nodos"),
              " · ", sm$links, if (sm$links == 1) " enlace" else " enlaces",
              if (isTRUE(current$spec$signif)) (if (sm$links == 1) " significativo" else " significativos") else "",
-             if (sm$links == 0) ". Prueba a desmarcar «solo relaciones significativas» o a añadir variables." else "")
+             if (sm$links == 0) paste0(". Prueba a desmarcar «solo relaciones significativas»",
+               if (identical(current$spec$type, "regresion") && !isFALSE(current$spec$hide_neg)) ", «Ocultar los efectos negativos»" else "",
+               " o a añadir variables.") else "")
     })
 
     output$net_actions <- renderUI({
@@ -417,6 +426,76 @@ mod_redes_server <- function(id, ctx) {
       }
       html <- paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
       tags$iframe(class = "c-net-frame", srcdoc = html, title = current$title)
+    })
+
+    # Tabla de efectos marginales (marginsTable) debajo de la red de regresión; se ordena por columnas.
+    # Las casillas de columnas solo valen cuando ya se han dibujado (NULL antes de eso significa «todas»).
+    cols_ok <- reactiveVal(FALSE)
+    contraste <- reactive(input$margins_contrast %||% "gw")
+    con_vs <- reactive(!isFALSE(input$margins_vs))
+    tipos_actuales <- function() {
+      if (is.null(input$margins_cols) && !cols_ok()) NULL else (input$margins_cols %||% character())
+    }
+    margins <- reactive({
+      req(current$net, identical(current$spec$type, "regresion"))
+      tipos <- isolate(tipos_actuales())
+      ocultas <- if (is.null(tipos)) character() else setdiff(names(margins_tipos), tipos)
+      margins_reactable(data(), current$net, current$spec, contrast = contraste(), ocultas = ocultas, vs = con_vs())
+    })
+    output$net_margins <- renderUI({
+      req(current$net, identical(current$spec$type, "regresion"))
+      if (is.null(isolate(margins()))) return(NULL)
+      div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
+        tags$h3(style = "font-size:17px", "Efectos marginales"),
+        uiOutput(ns("margins_hint")),
+        div(class = "d-flex flex-wrap column-gap-4",
+          radioButtons(ns("margins_contrast"), "Efectos respecto a", inline = TRUE,
+            choices = c("La media (ponderada)" = "gw", "La primera categoría" = "base"), selected = isolate(contraste())),
+          conditionalPanel("input.margins_contrast == 'base'", ns = ns,
+            checkboxInput(ns("margins_vs"), "Indicar la categoría base («vs.»)", value = isolate(con_vs()))),
+          checkboxGroupInput(ns("margins_cols"), "Columnas que se muestran", inline = TRUE,
+            choices = stats::setNames(names(margins_tipos), margins_tipos), selected = names(margins_tipos))),
+        reactable::reactableOutput(ns("margins_table")),
+        div(style = "margin-top:10px", actionButton(ns("add_margins"), "+ Añadir la tabla al informe", class = "btn-primary")),
+        uiOutput(ns("margins_note")))
+    })
+    output$margins_hint <- renderUI(p(class = "c-hint",
+      if (identical(contraste(), "base"))
+        "Diferencia de cada categoría con la primera de su variable («vs.»); en las numéricas, el cambio por cada unidad. "
+      else "Cambio medio en la variable explicada al pasar de la media (ponderada, si hay pesos) a cada categoría (o por cada unidad de una numérica). ",
+      "Pulsa el título de una columna para ordenar de menor a mayor, y otra vez para el sentido contrario. * p < 0,05, ** p < 0,01, *** p < 0,001."))
+    output$margins_note <- renderUI(if (length(margins()$note)) div(class = "small-2", style = "margin-top:8px", margins()$note))
+    output$margins_table <- reactable::renderReactable(margins()$widget)
+
+    # Mostrar u ocultar tipos de columna: se hace en el navegador, sin redibujar (así se conserva el orden).
+    # Solo depende de las casillas: cada red nueva las recrea todas marcadas y eso lo vuelve a disparar.
+    observeEvent(input$margins_cols, ignoreNULL = FALSE, {
+      if (!is.null(input$margins_cols)) cols_ok(TRUE)
+      tipos <- tipos_actuales()
+      cab <- isolate(margins()$cab)
+      if (is.null(tipos) || is.null(cab)) return()
+      ocultas <- which(cab %in% names(margins_tipos) & !cab %in% tipos)
+      session$sendCustomMessage("caring-hide-columns",
+        list(id = ns("margins_table"), hidden = as.list(paste0("c", ocultas))))
+    })
+
+    # La tabla se guarda como un resultado más de tipo «tabla»: así entra en informes y presentaciones
+    observeEvent(input$add_margins, {
+      req(current$net, identical(current$spec$type, "regresion"))
+      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      tipos <- tipos_actuales()
+      sp <- c(current$spec, list(margins_cols = tipos, margins_contrast = contraste(), margins_vs = con_vs()))
+      tab <- margins_df(data(), current$net, sp, tipos = tipos, contrast = contraste(), vs = con_vs())
+      if (is.null(tab)) return(showNotification("No se ha podido preparar la tabla.", type = "error"))
+      titulo <- paste0("Efectos marginales · ", current$title)
+      png <- tempfile(fileext = ".png")
+      on.exit(unlink(png))
+      save_table_png(tab, titulo, png)
+      obj <- list(table = tab, subtitle = current$title, spec = sp,
+                  stats = margins_note(margins_parts(data(), current$net, sp, contrast = contraste())) %||% "")
+      save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
+      ctx$results_changed()
+      showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
     })
 
     observeEvent(input$about, {
@@ -451,7 +530,7 @@ mod_redes_server <- function(id, ctx) {
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
         save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
                     list(spec = current$spec, summary = net_summary(current$net)),
-                    png = r$png, html = current$html, source = "Redes")
+                    png = r$png, html = current$html, source = "Analizar")
         unlink(c(png, r$html))
       })
       ctx$results_changed()
@@ -464,7 +543,7 @@ default_net_title <- function(d, s) {
   base <- net_types[[s$type]]$titulo
   if (s$type == "evolucion") return(paste(base, "·", if (length(s$name) && s$name %in% names(d)) var_label(d, s$name) else ""))
   if (s$type == "trayectorias") return(base)
-  if (s$type == "regresion" && length(s$dep) && nzchar(s$dep)) return(paste(base, "·", var_label(d, s$dep)))
+  if (s$type == "regresion" && length(s$dep) && any(nzchar(s$dep))) return(paste(base, "·", paste(vapply(s$dep, function(v) var_label(d, v), ""), collapse = ", ")))
   vars <- s$vars
   nombre <- function(v) if (startsWith(v, "mr:")) mr_label(mrsets(d)[[sub("^mr:", "", v)]] %||% list(name = v)) else var_label(d, v)
   if (s$type == "multiple" && length(s$cross)) {
@@ -496,11 +575,13 @@ net_code <- function(s) {
   fun <- c(coincidencias = "surCoin", correlaciones = "netCorr", factorial = "surScat",
            loglineal = "logCoin", regresion = "glmCoin", multiple = "allNet")[[s$type]]
   args <- compact(list(
-    variables = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
-    dependiente = if (length(s$dep) && nzchar(s$dep)) paste0('"', s$dep, '"'),
+    vars = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
+    dep = if (length(s$dep) && any(nzchar(s$dep))) paste0("c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
     weight = if (nzchar(s$weight %||% "")) paste0('"', s$weight, '"'),
     procedures = if (s$type %in% c("coincidencias", "multiple")) paste0('"', s$procedure %||% "Haberman", '"'),
-    significativas = if (isTRUE(s$signif)) "maxL = 0.05" else "maxL = 0.5",
+    signif = if (s$type != "factorial") if (isTRUE(s$signif)) "TRUE" else "FALSE",
+    hide_neg = if (s$type == "regresion") if (isFALSE(s$hide_neg)) "FALSE" else "TRUE",
+    isolated = if (s$type == "regresion") if (isFALSE(s$isolated)) "FALSE" else "TRUE",
     community = if (nzchar(s$community %||% "")) paste0('"', s$community, '"'),
     main = if (nzchar(s$title %||% "")) paste0('"', s$title, '"'),
     language = '"es"'
@@ -526,9 +607,128 @@ net_code <- function(s) {
            if (length(s$nfactors)) paste0(", nfactors = ", s$nfactors),
            if (isFALSE(s$scale_axes)) ", scale_axes = FALSE",
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
-           if (length(s$dep) && nzchar(s$dep)) paste0(", dep = \"", s$dep, "\""),
+           if (length(s$dep) && any(nzchar(s$dep))) paste0(", dep = c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
            ", signif = ", isTRUE(s$signif),
+           if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
+           if (isFALSE(s$isolated)) ", isolated = FALSE",
            if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""), "))"),
     "plot(red)  # abre la red en el navegador") |> paste(collapse = "\n")
+}
+
+# Con la primera categoría como base, marginsTable pone una fila «ref.» por cada variable cualitativa.
+# Se quitan esas filas y cada categoría que queda se rotula «Variable: Categoría vs. Referencia».
+margins_vs_base <- function(cuerpo, cab, vs = TRUE) {
+  ef <- which(cab == "M.Ef.")
+  if (!length(ef) || !nrow(cuerpo)) return(cuerpo)
+  es_ref <- apply(cuerpo[, ef, drop = FALSE] == "ref.", 1, any)
+  et <- cuerpo[, 1]
+  refs <- et[es_ref]                                   # «Género: Mujer»
+  pref <- vapply(strsplit(refs, ": ", fixed = TRUE), `[`, "", 1)
+  cat_ref <- substring(refs, nchar(pref) + 3)
+  for (i in which(!es_ref)) {
+    k <- which(startsWith(et[i], paste0(pref, ": ")))
+    if (vs && length(k)) et[i] <- paste0(et[i], " vs. ", cat_ref[k[which.max(nchar(pref[k]))]])
+  }
+  cuerpo[, 1] <- et
+  cuerpo[!es_ref, , drop = FALSE]
+}
+
+# Efectos marginales de una regresión en red (netCoin::marginsTable), en partes: filas de datos,
+# fila de totales, pie (n y R² de cada modelo), nombres de columna y bloque (variable explicada) de
+# cada columna. marginsTable devuelve texto ya formateado («+0.9», «(0.06)», «***»).
+# Devuelve NULL si no se puede construir.
+margins_parts <- function(d, net, spec, contrast = "gw", vs = TRUE) {
+  m <- tryCatch({
+    # marginsTable busca la columna «name»; con language = "es" se llama «nombre»
+    nm <- net$options$nodeName %||% "name"
+    if (nm != "name" && nm %in% names(net$nodes)) {
+      net$nodes$name <- net$nodes[[nm]]; net$nodes[[nm]] <- NULL; net$options$nodeName <- "name"
+    }
+    netCoin::marginsTable(net, contrast = contrast)
+  }, error = function(e) NULL)
+  if (is.null(m)) return(NULL)
+  grp <- attr(m, "group"); rn <- rownames(m); m <- unclass(m); attr(m, "group") <- NULL
+  # coma decimal, como en el resto de la aplicación («ref.» se deja: margins_vs_base lo busca)
+  m[, -1] <- ifelse(m[, -1] == "ref.", m[, -1], sub(".", ",", m[, -1], fixed = TRUE))
+  cuerpo <- m[!rn %in% c("totalRow", "row"), , drop = FALSE]
+  if (identical(contrast, "base")) cuerpo <- margins_vs_base(cuerpo, colnames(m), vs)
+  if (!nrow(cuerpo)) return(NULL)
+  # nombre de cada bloque: la variable explicada (con «: categoría» si es una dicotómica)
+  etiq <- function(g) {
+    if (!nzchar(g)) return("")
+    dep <- spec$dep[nzchar(spec$dep)]
+    if (g %in% dep) return(var_label(d, g))
+    for (v in dep) if (startsWith(g, paste0(v, "_"))) return(paste0(var_label(d, v), ": ", substring(g, nchar(v) + 2)))
+    g
+  }
+  list(cuerpo = cuerpo, total = m[rn == "totalRow", , drop = FALSE], pie = m[rn == "row", , drop = FALSE],
+       cab = colnames(m), gl = vapply(grp, etiq, ""))
+}
+
+# Tipos de columna que se pueden mostrar u ocultar (nombre en marginsTable → texto del control)
+margins_tipos <- c("(n)" = "Casos (n)", "Marg." = "Nivel marginal", "M.Ef." = "Efecto",
+                   "St.Er." = "Error estándar", "sig." = "Significación")
+
+# Nota con el n y la R² de cada modelo
+margins_note <- function(pr) {
+  if (nrow(pr$pie) < 2) return(NULL)
+  nota <- vapply(unique(pr$gl[nzchar(pr$gl)]), function(g) {
+    j <- which(pr$gl == g)
+    v <- function(i) { x <- pr$pie[i, j]; x[nzchar(x)][1] }
+    paste0(g, ": n = ", v(1), ", R² = ", v(2))
+  }, "")
+  paste(nota, collapse = " · ")
+}
+
+# La misma tabla como data.frame de texto, para guardarla en los resultados e incluirla en informes
+# y presentaciones: una columna por cada medida de cada variable explicada («Variable · Marg.»).
+# `tipos` son las medidas que se muestran (columnas de margins_tipos); NULL, todas.
+margins_df <- function(d, net, spec, tipos = NULL, contrast = "gw", vs = TRUE) {
+  pr <- margins_parts(d, net, spec, contrast, vs)
+  if (is.null(pr)) return(NULL)
+  # el n y la R² de cada modelo van en la columna «Marg.»: sin ella no se pueden mostrar
+  m <- if (is.null(tipos) || "Marg." %in% tipos) rbind(pr$total, pr$cuerpo, pr$pie) else rbind(pr$total, pr$cuerpo)
+  m[m[, 1] == "R2", 1] <- "R²"
+  nombres <- ifelse(nzchar(pr$gl), paste0(pr$gl, " · ", pr$cab), pr$cab)
+  nombres[1] <- "Variable"; nombres[2] <- "n"
+  df <- as.data.frame(m, stringsAsFactors = FALSE, optional = TRUE)
+  names(df) <- make.unique(nombres, sep = " ")
+  if (!is.null(tipos)) df <- df[c(TRUE, pr$cab[-1] %in% tipos)]
+  rownames(df) <- NULL
+  df
+}
+
+# Tabla de efectos marginales como tabla ordenable (reactable). Se guarda el número que hay detrás
+# de cada celda para ordenar bien, y se muestra el texto de marginsTable.
+margins_reactable <- function(d, net, spec, contrast = "gw", ocultas = character(), vs = TRUE) {
+  pr <- margins_parts(d, net, spec, contrast, vs)
+  if (is.null(pr)) return(NULL)
+  cuerpo <- pr$cuerpo; total <- pr$total; cab <- pr$cab; gl <- pr$gl
+  num <- function(x, estrellas) {
+    if (estrellas) return(nchar(x))
+    suppressWarnings(as.numeric(gsub("[^0-9eE.+-]", "", sub(",", ".", x, fixed = TRUE))))   # vacíos quedan como NA
+  }
+  ids <- paste0("c", seq_along(cab))
+  tab <- data.frame(cuerpo[, 1], stringsAsFactors = FALSE)
+  for (j in seq_along(cab)[-1]) tab[[j]] <- num(cuerpo[, j], cab[j] == "sig.")
+  names(tab) <- ids
+  cols <- lapply(seq_along(cab), function(j) {
+    local({
+      jj <- j
+      reactable::colDef(
+        name = if (jj == 1) "Variable" else cab[jj], align = if (jj == 1) "left" else "right",
+        minWidth = if (jj == 1) 190 else 70, sortNALast = TRUE,
+        show = !cab[jj] %in% ocultas,
+        cell = function(value, index) cuerpo[index, jj],
+        footer = if (nrow(total)) total[1, jj] else NULL)
+    })
+  })
+  names(cols) <- ids
+  grupos <- lapply(unique(gl[nzchar(gl)]), function(g) reactable::colGroup(name = g, columns = ids[gl == g]))
+  widget <- reactable::reactable(tab, columns = cols, columnGroups = if (length(grupos)) grupos,
+    sortable = TRUE, pagination = FALSE, compact = TRUE, striped = TRUE, highlight = TRUE,
+    language = reactable_es(), defaultColDef = reactable::colDef(headerStyle = list(whiteSpace = "nowrap")))
+  widget <- reactable_sort_memoria(widget)
+  list(widget = widget, note = margins_note(pr), cab = cab)
 }
