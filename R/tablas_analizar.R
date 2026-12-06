@@ -347,7 +347,7 @@ rel_nota <- function(d, net, spec) {
   pr <- rel_parts(d, net, spec)
   if (is.null(pr)) return("")
   paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de categorías que coinciden más de lo esperado",
-         if (isFALSE(spec$signif)) " (criterio amplio, p < 0,5)" else " (p < 0,05)",
+         if (net_pmax(spec) >= 1) " (sin filtrar por significación)" else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
          if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ".")
 }
 
@@ -500,7 +500,7 @@ cor_nota <- function(d, net, spec) {
   pr <- cor_parts(d, net, spec)
   if (is.null(pr)) return("")
   paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de variables correlacionadas",
-         if (isFALSE(spec$signif)) " (criterio amplio, p < 0,5)" else " (p < 0,05)",
+         if (net_pmax(spec) >= 1) " (sin filtrar por significación)" else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
          if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ". ",
          "Los enlaces salen de la correlación de ", cor_metodo_nombre(attr(pr, "metodos")[1]), ". ", cor_casos_texto(d, spec))
 }
@@ -722,7 +722,8 @@ prov_loglineal <- function() list(
   ui_extra = function(ns, op) NULL,
   hint = function(op) paste0(
     "Cada fila es un enlace de la red: cuánto más frecuentes son juntas las categorías de lo que se espera ",
-    "teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal). El valor S es −log₂(p): ",
+    "teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal; negativo si se dan menos de lo esperado, ",
+    "algo que solo sale si se piden también las asociaciones negativas). El valor S es −log₂(p): ",
     "p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. ",
     "* p < 0,05, ** p < 0,01, *** p < 0,001."),
   build = function(d, net, spec, op, ocultas) {

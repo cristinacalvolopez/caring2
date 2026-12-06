@@ -35,15 +35,41 @@ net_types <- list(
     vars = "nombre, inicio y fin", min = 0)
 )
 
+# Opciones del panel «Filtros», en dos grupos y por este orden: las que afectan a las relaciones (enlaces)
+# y las que afectan a los nodos (en la nube de puntos, los puntos que se dibujan).
+filtros_relaciones <- c("pmax", "bonferroni", "hide_neg", "twotails")
+
+# Tipos cuyos enlaces salen de un contraste unilateral (la asociación es positiva): con p mayor que 0,5 solo
+# habría asociaciones negativas, que no se dibujan, así que 0,5 ya equivale a no filtrar. (El log-lineal
+# puede pasar a dos colas con la casilla «twotails»; Coincidencias y Respuesta múltiple, no.)
+tipos_unilaterales <- c("coincidencias", "multiple", "loglineal")
+
+# Máximo de p con el que se dibuja una relación. Las recetas nuevas traen spec$pmax (de 0 a 1; 1 = sin filtro).
+# Las antiguas guardaban signif: TRUE era 0,05 y FALSE el criterio amplio (0,5; sin filtro en las correlaciones).
+net_pmax <- function(spec) {
+  p <- suppressWarnings(as.numeric(spec$pmax))
+  if (length(p) != 1 || is.na(p)) {
+    p <- if (isFALSE(spec$signif)) (if (identical(spec$type, "correlaciones")) 1 else 0.5) else 0.05
+  }
+  p <- max(min(p, 1), 1e-12)
+  # En el log-lineal, con «dos colas» (spec$twotails) el contraste es bilateral y p llega hasta 1
+  if (isTRUE(spec$type %in% tipos_unilaterales) && !(identical(spec$type, "loglineal") && isTRUE(spec$twotails))) p <- min(p, 0.5)
+  p
+}
+
+# El valor de p como se escribe en los textos: 0,05
+pmax_txt <- function(p) format(p, decimal.mark = ",", scientific = FALSE, trim = TRUE)
+filtros_nodos <- c("min_freq", "degree", "isolated", "maxn")
+
 # Opciones que tienen sentido en cada tipo de análisis (las demás no se muestran).
 net_options <- function(type) {
   switch(type,
-    coincidencias = c("otros", "signif", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
-    correlaciones = c("method", "otros", "pairwise", "signif", "community", "bonferroni", "degree", "layout", "labels"),
+    coincidencias = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
+    correlaciones = c("method", "otros", "pairwise", "pmax", "community", "bonferroni", "degree", "layout", "labels"),
     factorial = c("axes", "procrustes", "nclusters", "clusters", "maxn"),
-    loglineal = c("order", "signif", "community", "degree", "layout", "labels"),
-    regresion = c("signif", "hide_neg", "isolated", "layout", "labels"),
-    multiple = c("otros", "signif", "community", "min_freq", "degree", "layout"),
+    loglineal = c("order", "pmax", "twotails", "community", "degree", "layout", "labels"),
+    regresion = c("pmax", "hide_neg", "isolated", "layout", "labels"),
+    multiple = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
     trayectorias = c("layout", "labels"),
     character())
 }
@@ -154,6 +180,30 @@ node_label_styles_var <- c(
   "Nombre de la variable · edad" = "original"
 )
 
+# En Respuesta múltiple los nodos son opciones (y categorías de las variables cruzadas): su etiqueta o su
+# nombre de variable, solos o con el conjunto (o la variable) entre paréntesis
+node_label_styles_mr <- c(
+  "Etiqueta · Usa internet" = "etiqueta",
+  "Nombre de variable · internet" = "nombre",
+  "Etiqueta (Conjunto) · Usa internet (Medios)" = "etiqueta_conjunto",
+  "Nombre de variable (Conjunto) · internet (medios)" = "nombre_conjunto"
+)
+
+# Cómo se escribe cada nodo de Respuesta múltiple. `mr` es attr(red, "mr_nodos"). Si dos nodos quedaran con el
+# mismo texto (por ejemplo, «Sí» de dos variables cruzadas), a esos se les añade el conjunto o la variable.
+mr_etiquetas <- function(mr, estilo) {
+  nombre <- startsWith(estilo, "nombre")
+  op <- if (nombre) mr$opcion_id else mr$opcion
+  gr <- if (nombre) mr$grupo_id else mr$grupo
+  con_conjunto <- grepl("_conjunto$", estilo)
+  lab <- if (con_conjunto) paste0(op, " (", gr, ")") else op
+  if (!con_conjunto) {
+    dup <- duplicated(lab) | duplicated(lab, fromLast = TRUE)
+    lab[dup] <- paste0(op[dup], " (", gr[dup], ")")
+  }
+  lab
+}
+
 layout_methods <- c(
   "Automática (fuerzas)" = "", "Fruchterman-Reingold" = "fruchterman.reingold",
   "Kamada-Kawai" = "kamada.kawai", "Círculo" = "circle", "Estrella" = "star",
@@ -184,7 +234,7 @@ net_layout <- function(x) {
   as.list(stats::setNames(x, ifelse(is.na(lab), x, lab)))
 }
 
-# spec: list(type, vars, dep, weight, signif, otros, community, layout,
+# spec: list(type, vars, dep, weight, pmax, otros, community, layout,
 #            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex,
 #            axes, procrustes)
 net_build <- function(d, spec) {
@@ -202,7 +252,7 @@ net_build <- function(d, spec) {
     degreeFilter = if (isTRUE(spec$degree > 0)) spec$degree,
     cex = if (!is.null(spec$cex) && spec$cex != 1) spec$cex
   ))
-  maxL <- if (isFALSE(spec$signif)) 0.5 else 0.05
+  maxL <- net_pmax(spec)
   min_need <- net_types[[type]]$min
 
   # Sin ningún enlace que cumpla los umbrales netCoin avisa («Check max and min values»); no es un error:
@@ -230,7 +280,7 @@ net_build <- function(d, spec) {
       do.call(netCoin::netCorr, c(compact(list(
         variables = d[vars], weight = if (!is.null(w)) d[[w]],
         method = metodos, pairwise = isTRUE(spec$pairwise), frequency = TRUE,
-        criteria = "p", maxL = if (isFALSE(spec$signif)) Inf else 0.05,
+        criteria = "p", maxL = maxL,
         Bonferroni = isTRUE(spec$bonferroni))), common))
     },
     factorial = {
@@ -288,7 +338,8 @@ net_build <- function(d, spec) {
       do.call(netCoin::logCoin, c(compact(list(
         data = d[c(vars, w)], variables = vars, weight = w,
         # logCoin llama «var» (y no «variable») a la columna con la variable de cada categoría
-        order = spec$order %||% 2, pmax = maxL, color = "var")), common))
+        # Por defecto, una cola: solo asociaciones positivas. Con twotails también las negativas (otro color)
+        order = spec$order %||% 2, pmax = maxL, twotails = isTRUE(spec$twotails), color = "var")), common))
     },
     regresion = {
       dep <- spec$dep[nzchar(spec$dep)]
@@ -326,11 +377,18 @@ net_build <- function(d, spec) {
         incidences = m, weight = if (!is.null(w)) w_all[ok],
         nodes = nodes, color = "grupo",
         procedures = net_procedures(spec), criteria = "Z", maxL = maxL, frequency = TRUE,
+        Bonferroni = isTRUE(spec$bonferroni),
         minimum = if (isTRUE(spec$min_freq > 0)) spec$min_freq)), common))
       # Cómo se llama cada nodo por dentro (variable o conjunto, opción) para las tablas del análisis
       attr(red, "mr_nodos") <- data.frame(nombre = names(m), ident = inc$ident[keep], grupo = inc$grupo[keep],
                                           grupo_id = inc$grupo_id[keep], opcion = inc$opcion[keep],
                                           opcion_id = inc$opcion_id[keep], stringsAsFactors = FALSE)
+      # Texto de los nodos (los identificadores no cambian). Las recetas antiguas, sin `labels`, se dejan como estaban.
+      if (!is.null(spec$labels)) {
+        mr <- attr(red, "mr_nodos")
+        red$nodes$etiqueta <- mr_etiquetas(mr, spec$labels)[match(as.character(red$nodes$nombre), mr$nombre)]
+        red$options$nodeLabel <- "etiqueta"
+      }
       red
     },
     evolucion = {
@@ -365,6 +423,7 @@ net_build <- function(d, spec) {
   ), warning = function(w) {
     if (startsWith(conditionMessage(w), "Check max and min values")) invokeRestart("muffleWarning")
   })
+  if (identical(type, "multiple")) return(net)         # sus nodos ya llevan su texto (mr_etiquetas)
   net_readable(net, d, spec$labels %||% "legible")
 }
 

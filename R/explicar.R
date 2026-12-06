@@ -145,8 +145,10 @@ explain_network <- function(d, spec, net) {
     n <- names(similarity_measures)[similarity_measures == m][1]
     if (is.na(n)) m else if (m == "Haberman") "Haberman (residuos ajustados)" else n
   }
-  crit <- if (isFALSE(spec$signif)) "; se dibujan con un criterio amplio (p < 0,5), para ver también las relaciones débiles"
-          else "; solo se dibujan las <strong>estadísticamente significativas</strong> (p < 0,05)"
+  pm <- net_pmax(spec)
+  crit <- if (pm >= 1) "; se dibujan todas, sin filtrar por significación"
+          else if (pm > 0.05) paste0("; se dibujan con un criterio amplio (p < ", pmax_txt(pm), "), para ver también las relaciones débiles")
+          else paste0("; solo se dibujan las <strong>estadísticamente significativas</strong> (p < ", pmax_txt(pm), ")")
   if (isTRUE(spec$bonferroni)) crit <- paste0(crit, ", con la <strong>corrección de Bonferroni</strong> (más exigente cuando hay muchas comparaciones)")
   comunidades <- if (nzchar(spec$community %||% "")) ex_p("Las <strong>comunidades</strong> (método ", spec$community, ") agrupan los nodos más conectados entre sí; ",
                                                          "se pueden ver como zonas de color en la red.")
@@ -208,7 +210,9 @@ explain_network <- function(d, spec, net) {
       ex_sec("Los nodos", ex_p("Cada <strong>nodo es una categoría</strong>; su <strong>tamaño</strong> es su estimación en el modelo (cuánto pesa esa categoría) ",
                                "y su <strong>color</strong>, la variable a la que pertenece."), comunidades, filtro_grado),
       ex_sec("Los enlaces", ex_p("Una <strong>línea une dos categorías asociadas</strong>", crit, ". Su <strong>grosor</strong> es la estimación de la asociación: ",
-                                 "más gruesa cuanto más fuerte."),
+                                 "más gruesa cuanto más fuerte. ",
+                                 if (isTRUE(spec$twotails)) "Se contrasta por <strong>los dos lados</strong>: las líneas de otro color son asociaciones <strong>negativas</strong>, categorías que se dan juntas menos de lo esperado."
+                                 else "Se contrasta por un solo lado: solo se dibujan las asociaciones <strong>positivas</strong>, las que se dan juntas más de lo esperado."),
              if (identical(as.integer(spec$order %||% 2), 3L)) ex_p("Con orden 3 también se estiman asociaciones entre tres categorías a la vez.")),
       ex_sec("Los números", recuento, pasa)),
     regresion = tagList(

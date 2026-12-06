@@ -71,7 +71,7 @@ test_that("el código reproducible incluye las disposiciones", {
 })
 
 test_that("los proveedores de tabla describen cada análisis con la misma interfaz", {
-  expect_null(tabla_proveedor("coincidencias")); expect_null(tabla_proveedor(NULL))
+  expect_null(tabla_proveedor("evolucion")); expect_null(tabla_proveedor(NULL))
   campos <- c("titulo", "resultado", "tipos", "opts", "ui_extra", "hint", "build", "df", "nota", "spec_extra", "tipos_spec", "vacio")
   d <- read_any(demo_sav())
   for (tp in c("loglineal", "regresion")) {
@@ -102,30 +102,6 @@ test_that("el proveedor de la regresión da los ids de columna de cada medida", 
   expect_equal(c(sp$margins_contrast, sp$margins_vs, sp$margins_cols), c("base", FALSE, "M.Ef."))
   expect_equal(ncol(pv$df(d, net, sp, pv$tipos_spec(sp))), 1 + 2)
 })
-
-# El módulo entero: crear la red, ver las tablas comunes y guardarlas como resultado.
-# `tablas` es una lista nombrada (clave de la tabla → medidas marcadas, o NULL para todas).
-probar_tabla_modulo <- function(entradas, tablas, dir) {
-  d <- read_any(demo_sav())
-  proj <- shiny::reactiveValues(recipe = list(), original = d, dir = dir)
-  estado <- shiny::reactiveValues(redes_preset = NULL)
-  cambios <- 0
-  html <- NULL
-  ctx <- list(data = shiny::reactive(d), proj = proj, state = estado, can_edit = shiny::reactive(TRUE),
-              results_changed = function() cambios <<- cambios + 1)
-  shiny::testServer(mod_redes_server, args = list(ctx = ctx), {
-    do.call(session$setInputs, c(entradas, list(go = 1)))
-    html <<- as.character(output$net_tabla$html)
-    for (k in names(tablas)) {
-      sel <- list(tablas[[k]]); names(sel) <- paste0("tabla_cols_", k)
-      do.call(session$setInputs, sel)
-      expect_true(nzchar(as.character(output[[paste0("tabla_hint_", k)]]$html)))
-      inp <- list(1); names(inp) <- paste0("add_tabla_", k)
-      do.call(session$setInputs, inp)
-    }
-  })
-  list(res = list_results(dir), cambios = cambios, dir = dir, html = html)
-}
 
 test_that("el módulo muestra la tabla común del log-lineal y la guarda como resultado", {
   dir <- withr::local_tempdir()

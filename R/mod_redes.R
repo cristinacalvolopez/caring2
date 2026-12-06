@@ -17,7 +17,7 @@ mod_redes_ui <- function(id) {
           uiOutput(ns("main_opts")),
           selectInput(ns("weight"), "Ponderar por", choices = c("Sin ponderar" = "")),
           bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Opciones avanzadas",
+            bslib::accordion_panel("Opciones de texto",
               textInput(ns("title"), "Título del gráfico"),
               textInput(ns("note"), "Nota al pie"),
               uiOutput(ns("adv_opts"))
@@ -231,6 +231,12 @@ mod_redes_server <- function(id, ctx) {
             p(class = "c-hint", style = "margin-top:-8px",
               "Los enlaces salen del tipo de correlación elegido arriba. Cada método marcado añade su correlación y su p a los enlaces ",
               "y a la tabla; no cambia qué enlaces salen. Kendall y Distancia no admiten pesos."))),
+        # Qué casos entran en cada correlación: no es un filtro, sino cómo se calcula
+        if ("pairwise" %in% o) tagList(
+          checkboxInput(ns("pairwise"), "Usar en cada pareja todos los casos disponibles", value = keep("pairwise", FALSE)),
+          p(class = "c-hint", style = "margin-top:-8px",
+            "Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. ",
+            "La correlación parcial siempre usa solo los casos completos.")),
         if ("otros" %in% o && !"method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
           bslib::accordion_panel("Otros estadísticos",
             checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
@@ -272,7 +278,7 @@ mod_redes_server <- function(id, ctx) {
                 div(title = "Pone cada eje con media 0 y desviación 1",
                     checkboxInput(ns("scale_axes"), "Tipificar", value = keep("scale_axes", TRUE))))))
         },
-        # Todo lo de conglomerados va junto en un panel plegado, como las «Opciones avanzadas»
+        # Todo lo de conglomerados va junto en un panel plegado, como los filtros
         if (any(c("nclusters", "clusters") %in% o)) bslib::accordion(open = FALSE, class = "mb-3",
           bslib::accordion_panel("Conglomerados",
             if ("nclusters" %in% o) tagList(
@@ -290,13 +296,42 @@ mod_redes_server <- function(id, ctx) {
               p(class = "c-hint", style = "margin-top:-8px",
                 "El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. ",
                 "Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")))),
-        if ("maxn" %in% o) tagList(
-          numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
-          p(class = "c-hint", style = "margin-top:-8px",
-            "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")),
-        if ("signif" %in% o) checkboxInput(ns("signif"), "Mostrar solo relaciones significativas (p < 0,05)", value = keep("signif", TRUE)),
-        if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
-        if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
+        # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
+        # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
+        if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
+          subtitulo <- function(txt) tags$h3(style = "font-size:14px; font-weight:600; margin:6px 0 8px", txt)
+          bslib::accordion(open = FALSE, class = "mb-3",
+            bslib::accordion_panel("Filtros",
+              if (any(filtros_relaciones %in% o)) tagList(
+                subtitulo("Relaciones"),
+                if ("pmax" %in% o) tagList(
+                  numericInput(ns("pmax"), "Mostrar solo las relaciones con p menor que", value = keep("pmax", 0.05),
+                               min = 0, max = 1, step = 0.01),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Un número entre 0 y 1: 0,05 es lo habitual y 1 significa que no se filtra nada.",
+                    if (identical(input$type, "loglineal"))
+                      " Con una cola (lo habitual) solo se dibujan asociaciones positivas y a partir de 0,5 no cambia nada."
+                    else if (isTRUE(input$type %in% tipos_unilaterales))
+                      " Aquí solo se dibujan asociaciones positivas, así que a partir de 0,5 no cambia nada.")),
+                if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
+                                                       value = keep("bonferroni", FALSE)),
+                if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
+                if ("twotails" %in% o) tagList(
+                  checkboxInput(ns("twotails"), "Incluir también las asociaciones negativas (dos colas)", value = keep("twotails", FALSE)),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Por defecto, una cola: solo se dibujan las asociaciones positivas. Con esta casilla salen también las que se dan ",
+                    "menos de lo esperado, con otro color, y el p máximo vale para los dos lados."))),
+              if (any(filtros_nodos %in% o)) tagList(
+                subtitulo("Nodos"),
+                if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
+                                                    value = keep("min_freq", 0), min = 0),
+                if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
+                if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
+                if ("maxn" %in% o) tagList(
+                  numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")))))
+        },
         # Disposiciones de los nodos, en su propio panel plegado, como los conglomerados. Cada una marcada
         # añade un plano que se elige en el gráfico; sin marcar ninguna se usa la automática (fuerzas).
         if ("layout" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
@@ -308,13 +343,7 @@ mod_redes_server <- function(id, ctx) {
               "Sin marcar ninguna, la automática (fuerzas). Cada disposición marcada añade un plano que eliges en el propio gráfico; ",
               "con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más."))),
         if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
-          selected = keep("community", "")),
-        if ("labels" %in% o) {
-          # en las redes de variables solo hay dos maneras: la etiqueta o el nombre de la variable
-          est <- if (identical(input$type, "correlaciones")) node_label_styles_var else node_label_styles
-          sel <- keep("labels", "legible")
-          selectInput(ns("labels"), "Nombres de los nodos", est, selected = if (sel %in% est) sel else "legible")
-        }
+          selected = keep("community", ""))
       )
     })
 
@@ -337,20 +366,20 @@ mod_redes_server <- function(id, ctx) {
         choiceValues = unname(ch), selected = intersect(isolate(input$otros), ch))
     })
 
+    # «Opciones de texto»: título y nota (en la interfaz fija), tamaño del texto y, al final, cómo se llaman los nodos
     output$adv_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        if ("pairwise" %in% o) tagList(
-          checkboxInput(ns("pairwise"), "Usar en cada pareja todos los casos disponibles", value = keep("pairwise", FALSE)),
-          p(class = "c-hint", style = "margin-top:-8px",
-            "Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. ",
-            "La correlación parcial siempre usa solo los casos completos.")),
-        if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
-                                               value = keep("bonferroni", FALSE)),
-        if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
-                                            value = keep("min_freq", 0), min = 0),
-        if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
-        sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1)
+        sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
+        if ("labels" %in% o) {
+          # en las redes de variables solo hay dos maneras (la etiqueta o el nombre de la variable) y en Respuesta
+          # múltiple cuatro (con o sin el conjunto), con la etiqueta por defecto
+          tp <- input$type %||% "factorial"
+          est <- switch(tp, correlaciones = node_label_styles_var, multiple = node_label_styles_mr, node_label_styles)
+          por_defecto <- if (identical(tp, "multiple")) "etiqueta" else "legible"
+          sel <- keep("labels", por_defecto)
+          selectInput(ns("labels"), "Nombres de los nodos", est, selected = if (sel %in% est) sel else por_defecto)
+        }
       )
     })
 
@@ -365,13 +394,17 @@ mod_redes_server <- function(id, ctx) {
            passive = if (t == "factorial") setdiff(input$passive, input$vars),
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
            sep = if (t == "multiple") input$sep, cross = if (t == "multiple") input$cross,
-           signif = if ("signif" %in% o) isTRUE(input$signif),
+           pmax = if ("pmax" %in% o) {
+             v <- suppressWarnings(as.numeric(input$pmax))
+             if (length(v) != 1 || is.na(v)) 0.05 else min(max(v, 0), 1)       # vacío o fuera de 0-1: lo habitual
+           },
            hide_neg = if ("hide_neg" %in% o) isTRUE(input$hide_neg),
            isolated = if ("isolated" %in% o) isTRUE(input$isolated),
            otros = val("otros", as.character(input$otros)), method = val("method", input$method),
            community = val("community", input$community), layout = val("layout", input$layout),
            bonferroni = if ("bonferroni" %in% o) isTRUE(input$bonferroni),
            pairwise = if ("pairwise" %in% o) isTRUE(input$pairwise),
+           twotails = if ("twotails" %in% o) isTRUE(input$twotails),
            min_freq = val("min_freq", input$min_freq), degree = val("degree", input$degree),
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
@@ -441,8 +474,8 @@ mod_redes_server <- function(id, ctx) {
       paste0(net_types[[current$spec$type]]$titulo,
              if (!is.na(sm$nodes)) paste0(" · ", sm$nodes, " nodos"),
              " · ", sm$links, if (sm$links == 1) " enlace" else " enlaces",
-             if (isTRUE(current$spec$signif)) (if (sm$links == 1) " significativo" else " significativos") else "",
-             if (sm$links == 0) paste0(". Prueba a desmarcar «solo relaciones significativas»",
+             if (net_pmax(current$spec) < 1 && !is.null(current$spec$pmax)) paste0(" con p < ", pmax_txt(net_pmax(current$spec))) else "",
+             if (sm$links == 0) paste0(". Prueba a subir el valor de p en «Filtros»",
                if (identical(current$spec$type, "regresion") && !isFALSE(current$spec$hide_neg)) ", «Ocultar los efectos negativos»" else "",
                " o a añadir variables.") else "")
     })
@@ -644,7 +677,8 @@ net_code <- function(s) {
       if (length(m) == 1) paste0('"', m, '"') else paste0("c(", paste0('"', m, '"', collapse = ", "), ")")
     },
     pairwise = if (s$type == "correlaciones" && isTRUE(s$pairwise)) "TRUE",
-    signif = if (s$type != "factorial") if (isTRUE(s$signif)) "TRUE" else "FALSE",
+    twotails = if (s$type == "loglineal" && isTRUE(s$twotails)) "TRUE",
+    pmax = if (s$type != "factorial") as.character(net_pmax(s)),
     hide_neg = if (s$type == "regresion") if (isFALSE(s$hide_neg)) "FALSE" else "TRUE",
     isolated = if (s$type == "regresion") if (isFALSE(s$isolated)) "FALSE" else "TRUE",
     community = if (nzchar(s$community %||% "")) paste0('"', s$community, '"'),
@@ -674,11 +708,13 @@ net_code <- function(s) {
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
            if (length(s$dep) && any(nzchar(s$dep))) paste0(", dep = c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
-           ", signif = ", isTRUE(s$signif),
+           if (s$type != "factorial") paste0(", pmax = ", as.character(net_pmax(s))),
            if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
            if (isFALSE(s$isolated)) ", isolated = FALSE",
            if (length(s$method)) paste0(", method = \"", s$method, "\""),
            if (isTRUE(s$pairwise)) ", pairwise = TRUE",
+           if (nzchar(s$labels %||% "")) paste0(", labels = \"", s$labels, "\""),
+           if (isTRUE(s$twotails)) ", twotails = TRUE",
            if (length(s$otros)) paste0(", otros = c(", paste0('"', unlist(s$otros), '"', collapse = ", "), ")"),
            if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""),
            if (length(s$layout) && any(nzchar(s$layout))) paste0(", layout = ",
