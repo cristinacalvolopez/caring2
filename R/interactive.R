@@ -219,27 +219,16 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     rdir <- file.path(dir, "resultados")
     ok <- tryCatch({
       if (is.null(spec)) stop("sin receta")
-      if (identical(full$kind, "tabla") && identical(spec$type, "regresion")) {
-        # tabla de efectos marginales de una regresión en red: se rehace la red y su tabla
+      prov <- if (identical(full$kind, "tabla")) tabla_proveedor(spec$type, spec$tabla)
+      if (!is.null(prov)) {
+        # tabla de un análisis de Analizar (efectos marginales, asociaciones…): se rehace la red y su tabla
         if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
         net <- suppressWarnings(suppressMessages(net_build(d, spec)))
-        tab <- margins_df(d, net, spec, tipos = spec$margins_cols, contrast = spec$margins_contrast %||% "gw",
-                         vs = !isFALSE(spec$margins_vs))
+        tab <- prov$df(d, net, spec, prov$tipos_spec(spec))
         if (is.null(tab)) stop("sin tabla")
-        full$title <- paste0("Efectos marginales · ", spec$title %||% "")
+        full$title <- paste0(prov$resultado, " · ", spec$title %||% "")
         full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
-        full$object$stats <- margins_note(margins_parts(d, net, spec, spec$margins_contrast %||% "gw")) %||% ""
-        full$object$spec <- spec
-        save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
-      } else if (identical(full$kind, "tabla") && identical(spec$type, "loglineal")) {
-        # tabla de asociaciones de un log-lineal: se rehace la red y su tabla
-        if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
-        net <- suppressWarnings(suppressMessages(net_build(d, spec)))
-        tab <- loglin_df(net, spec$tabla_cols)
-        if (is.null(tab)) stop("sin tabla")
-        full$title <- paste0("Asociaciones · ", spec$title %||% "")
-        full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
-        full$object$stats <- loglin_ajuste(net)
+        full$object$stats <- prov$nota(d, net, spec)
         full$object$spec <- spec
         save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
       } else if (full$kind %in% c("grafico", "tabla")) {

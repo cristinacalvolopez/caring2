@@ -34,8 +34,7 @@ mod_redes_ui <- function(id) {
                 div(class = "small-2", textOutput(ns("net_info"), inline = TRUE))),
             uiOutput(ns("net_actions"))),
           uiOutput(ns("net_view")),
-          uiOutput(ns("net_margins")),
-          uiOutput(ns("net_loglin")))
+          uiOutput(ns("net_tabla")))
       )
     )
   )
@@ -438,125 +437,89 @@ mod_redes_server <- function(id, ctx) {
       tags$iframe(class = "c-net-frame", srcdoc = html, title = current$title)
     })
 
-    # Tabla de efectos marginales (marginsTable) debajo de la red de regresión; se ordena por columnas.
-    # Las casillas de columnas solo valen cuando ya se han dibujado (NULL antes de eso significa «todas»).
-    cols_ok <- reactiveVal(FALSE)
-    contraste <- reactive(input$margins_contrast %||% "gw")
-    con_vs <- reactive(!isFALSE(input$margins_vs))
-    tipos_actuales <- function() {
-      if (is.null(input$margins_cols) && !cols_ok()) NULL else (input$margins_cols %||% character())
-    }
-    margins <- reactive({
-      req(current$net, identical(current$spec$type, "regresion"))
-      tipos <- isolate(tipos_actuales())
-      ocultas <- if (is.null(tipos)) character() else setdiff(names(margins_tipos), tipos)
-      margins_reactable(data(), current$net, current$spec, contrast = contraste(), ocultas = ocultas, vs = con_vs())
-    })
-    output$net_margins <- renderUI({
-      req(current$net, identical(current$spec$type, "regresion"))
-      if (is.null(isolate(margins()))) return(NULL)
-      div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
-        tags$h3(style = "font-size:17px", "Efectos marginales"),
-        uiOutput(ns("margins_hint")),
-        div(class = "d-flex flex-wrap column-gap-4",
-          radioButtons(ns("margins_contrast"), "Efectos respecto a", inline = TRUE,
-            choices = c("La media (ponderada)" = "gw", "La primera categoría" = "base"), selected = isolate(contraste())),
-          conditionalPanel("input.margins_contrast == 'base'", ns = ns,
-            checkboxInput(ns("margins_vs"), "Indicar la categoría base («vs.»)", value = isolate(con_vs()))),
-          checkboxGroupInput(ns("margins_cols"), "Columnas que se muestran", inline = TRUE,
-            choices = stats::setNames(names(margins_tipos), margins_tipos), selected = names(margins_tipos))),
-        reactable::reactableOutput(ns("margins_table")),
-        div(style = "margin-top:10px", actionButton(ns("add_margins"), "+ Añadir la tabla al informe", class = "btn-primary")),
-        uiOutput(ns("margins_note")))
-    })
-    output$margins_hint <- renderUI(p(class = "c-hint",
-      if (identical(contraste(), "base"))
-        "Diferencia de cada categoría con la primera de su variable («vs.»); en las numéricas, el cambio por cada unidad. "
-      else "Cambio medio en la variable explicada al pasar de la media (ponderada, si hay pesos) a cada categoría (o por cada unidad de una numérica). ",
-      "Pulsa el título de una columna para ordenar de menor a mayor, y otra vez para el sentido contrario. * p < 0,05, ** p < 0,01, *** p < 0,001."))
-    output$margins_note <- renderUI(if (length(margins()$note)) div(class = "small-2", style = "margin-top:8px", margins()$note))
-    output$margins_table <- reactable::renderReactable(margins()$widget)
+    # Tablas del análisis debajo de la red (efectos marginales y coeficientes en la regresión,
+    # asociaciones en el log-lineal…). Cada una la describe un proveedor (tabla_proveedores()); aquí solo
+    # está lo común: se ordena por columnas, las casillas muestran u ocultan columnas en el navegador
+    # (sin redibujar, así se conserva el orden) y el botón la guarda como resultado.
+    # Las casillas solo valen cuando ya se han dibujado (NULL antes de eso significa «todas»).
+    tabla_rx <- lapply(stats::setNames(nm = names(tabla_proveedores())), function(k) local({
+      k <- k
+      id <- function(x) paste0(x, "_", k)
+      prov <- reactive({
+        pv <- tabla_proveedor(current$spec$type, k)
+        if (!is.null(pv) && identical(pv$clave, k)) pv           # solo si esta tabla es de este tipo
+      })
+      ok <- reactiveVal(FALSE)
+      op <- reactive({ pv <- prov(); req(pv); pv$opts(input) })
+      sel <- function() {
+        pv <- prov(); s <- input[[id("tabla_cols")]]
+        if (is.null(pv) || (is.null(s) && !ok())) return(NULL)
+        # las casillas de otro análisis (aún sin recrear) no valen para este
+        if (length(s) && !all(s %in% names(pv$tipos))) return(NULL)
+        s %||% character()
+      }
+      tabla <- reactive({
+        req(current$net)
+        pv <- prov(); req(pv)
+        s <- isolate(sel())
+        pv$build(data(), current$net, current$spec, op(),
+                 ocultas = if (is.null(s)) character() else setdiff(names(pv$tipos), s))
+      })
+      output[[id("tabla_table")]] <- reactable::renderReactable(tabla()$widget)
+      output[[id("tabla_hint")]] <- renderUI({ pv <- prov(); req(pv); p(class = "c-hint", pv$hint(op())) })
+      output[[id("tabla_note")]] <- renderUI(if (length(tabla()$note) && nzchar(tabla()$note))
+        div(class = "small-2", style = "margin-top:8px", tabla()$note))
 
-    # Mostrar u ocultar tipos de columna: se hace en el navegador, sin redibujar (así se conserva el orden).
-    # Solo depende de las casillas: cada red nueva las recrea todas marcadas y eso lo vuelve a disparar.
-    observeEvent(input$margins_cols, ignoreNULL = FALSE, {
-      if (!is.null(input$margins_cols)) cols_ok(TRUE)
-      tipos <- tipos_actuales()
-      cab <- isolate(margins()$cab)
-      if (is.null(tipos) || is.null(cab)) return()
-      ocultas <- which(cab %in% names(margins_tipos) & !cab %in% tipos)
-      session$sendCustomMessage("caring-hide-columns",
-        list(id = ns("margins_table"), hidden = as.list(paste0("c", ocultas))))
-    })
+      # Mostrar u ocultar tipos de columna. Solo depende de las casillas: cada red nueva las recrea
+      # todas marcadas y eso lo vuelve a disparar.
+      observeEvent(input[[id("tabla_cols")]], ignoreNULL = FALSE, {
+        if (!is.null(input[[id("tabla_cols")]])) ok(TRUE)
+        s <- sel(); tb <- isolate(tabla())
+        if (is.null(s) || is.null(tb)) return()
+        ocultas <- unname(unlist(tb$ids[setdiff(names(tb$ids), s)]))
+        session$sendCustomMessage("caring-hide-columns", list(id = ns(id("tabla_table")), hidden = as.list(ocultas)))
+      })
 
-    # La tabla se guarda como un resultado más de tipo «tabla»: así entra en informes y presentaciones
-    observeEvent(input$add_margins, {
-      req(current$net, identical(current$spec$type, "regresion"))
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
-      tipos <- tipos_actuales()
-      sp <- c(current$spec, list(margins_cols = tipos, margins_contrast = contraste(), margins_vs = con_vs()))
-      tab <- margins_df(data(), current$net, sp, tipos = tipos, contrast = contraste(), vs = con_vs())
-      if (is.null(tab)) return(showNotification("No se ha podido preparar la tabla.", type = "error"))
-      titulo <- paste0("Efectos marginales · ", current$title)
-      png <- tempfile(fileext = ".png")
-      on.exit(unlink(png))
-      save_table_png(tab, titulo, png)
-      obj <- list(table = tab, subtitle = current$title, spec = sp,
-                  stats = margins_note(margins_parts(data(), current$net, sp, contrast = contraste())) %||% "")
-      save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
-      ctx$results_changed()
-      showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
-    })
+      # La tabla se guarda como un resultado más de tipo «tabla»: así entra en informes y presentaciones
+      observeEvent(input[[id("add_tabla")]], {
+        req(current$net)
+        pv <- prov(); req(pv)
+        if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+        s <- sel()
+        sp <- c(current$spec, pv$spec_extra(op(), s))
+        tab <- pv$df(data(), current$net, sp, s)
+        if (is.null(tab)) return(showNotification(pv$vacio, type = "error"))
+        titulo <- paste0(pv$resultado, " · ", current$title)
+        png <- tempfile(fileext = ".png")
+        on.exit(unlink(png))
+        save_table_png(tab, titulo, png)
+        obj <- list(table = tab, subtitle = current$title, spec = sp, stats = pv$nota(data(), current$net, sp))
+        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
+        ctx$results_changed()
+        showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+      })
+      list(prov = prov, op = op, tabla = tabla, id = id)
+    }))
 
-    # Tabla de asociaciones del log-lineal: los enlaces de la red con su efecto, error, z y p.
-    # Igual que la de márgenes: las casillas de medidas se aplican en el navegador, sin redibujar.
-    loglin_ok <- reactiveVal(FALSE)
-    loglin_sel <- function() {
-      if (is.null(input$loglin_cols) && !loglin_ok()) NULL else (input$loglin_cols %||% character())
-    }
-    loglin <- reactive({
-      req(current$net, identical(current$spec$type, "loglineal"))
-      sel <- isolate(loglin_sel())
-      loglin_reactable(current$net, ocultas = if (is.null(sel)) character() else setdiff(names(loglin_tipos), sel))
-    })
-    output$net_loglin <- renderUI({
-      req(current$net, identical(current$spec$type, "loglineal"))
-      if (is.null(isolate(loglin()))) return(NULL)
-      ajuste <- loglin_ajuste(current$net)
-      div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
-        tags$h3(style = "font-size:17px", "Asociaciones del modelo"),
-        p(class = "c-hint", "Cada fila es un enlace de la red: cuánto más frecuentes son juntas las categorías de lo que se espera ",
-          "teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal). Pulsa el título de una columna para ordenar. ",
-          "* p < 0,05, ** p < 0,01, *** p < 0,001."),
-        checkboxGroupInput(ns("loglin_cols"), "Columnas que se muestran", inline = TRUE,
-          choices = stats::setNames(names(loglin_tipos), loglin_tipos), selected = names(loglin_tipos)),
-        reactable::reactableOutput(ns("loglin_table")),
-        div(style = "margin-top:10px", actionButton(ns("add_loglin"), "+ Añadir la tabla al informe", class = "btn-primary")),
-        if (nzchar(ajuste)) div(class = "small-2", style = "margin-top:8px", ajuste))
-    })
-    output$loglin_table <- reactable::renderReactable(loglin()$widget)
-    observeEvent(input$loglin_cols, ignoreNULL = FALSE, {
-      if (!is.null(input$loglin_cols)) loglin_ok(TRUE)
-      sel <- loglin_sel(); lg <- isolate(loglin())
-      if (is.null(sel) || is.null(lg)) return()
-      session$sendCustomMessage("caring-hide-columns",
-        list(id = ns("loglin_table"), hidden = as.list(unname(lg$ids[!names(lg$ids) %in% sel]))))
-    })
-    observeEvent(input$add_loglin, {
-      req(current$net, identical(current$spec$type, "loglineal"))
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
-      sel <- loglin_sel()
-      tab <- loglin_df(current$net, sel)
-      if (is.null(tab)) return(showNotification("No hay asociaciones que mostrar: la red no tiene enlaces.", type = "error"))
-      titulo <- paste0("Asociaciones · ", current$title)
-      png <- tempfile(fileext = ".png")
-      on.exit(unlink(png))
-      save_table_png(tab, titulo, png)
-      sp <- c(current$spec, list(tabla_cols = sel))
-      obj <- list(table = tab, subtitle = current$title, spec = sp, stats = loglin_ajuste(current$net))
-      save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
-      ctx$results_changed()
-      showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+    output$net_tabla <- renderUI({
+      req(current$net)
+      claves <- names(tablas_de(current$spec$type))
+      req(length(claves))
+      secciones <- lapply(claves, function(k) {
+        rx <- tabla_rx[[k]]; pv <- rx$prov()
+        if (is.null(pv) || is.null(isolate(rx$tabla()))) return(NULL)
+        div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
+          tags$h3(style = "font-size:17px", pv$titulo),
+          uiOutput(ns(rx$id("tabla_hint"))),
+          div(class = "d-flex flex-wrap column-gap-4",
+            pv$ui_extra(ns, isolate(rx$op())),
+            checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
+              choices = stats::setNames(names(pv$tipos), pv$tipos), selected = names(pv$tipos))),
+          reactable::reactableOutput(ns(rx$id("tabla_table"))),
+          div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), "+ Añadir la tabla al informe", class = "btn-primary")),
+          uiOutput(ns(rx$id("tabla_note"))))
+      })
+      tagList(secciones)
     })
 
     observeEvent(input$about, {
@@ -795,5 +758,7 @@ margins_reactable <- function(d, net, spec, contrast = "gw", ocultas = character
     sortable = TRUE, pagination = FALSE, compact = TRUE, striped = TRUE, highlight = TRUE,
     language = reactable_es(), defaultColDef = reactable::colDef(headerStyle = list(whiteSpace = "nowrap")))
   widget <- reactable_sort_memoria(widget)
-  list(widget = widget, note = margins_note(pr), cab = cab)
+  # ids de las columnas de cada medida (una por variable explicada), para mostrarlas u ocultarlas
+  tipos <- stats::setNames(lapply(names(margins_tipos), function(t) ids[cab == t]), names(margins_tipos))
+  list(widget = widget, note = margins_note(pr), cab = cab, ids = tipos)
 }
