@@ -692,7 +692,7 @@
     list.innerHTML = "";
     var ids = Object.keys(E.assets.results || {});
     if (!ids.length) {
-      list.appendChild(h("p", { "class": "ed-hint", text: "Aún no hay resultados. Usa «+ Añadir al informe» en Explorar o en Redes." }));
+      list.appendChild(h("p", { "class": "ed-hint", text: "Aún no hay resultados. Usa «+ Añadir al informe» en Explorar o en Analizar." }));
       return;
     }
     ids.forEach(function (id) {

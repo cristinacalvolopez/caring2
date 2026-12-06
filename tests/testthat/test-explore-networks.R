@@ -46,6 +46,43 @@ test_that("todos los tipos de red se construyen", {
   expect_error(net_build(d, list(type = "regresion", vars = "edad")), "explicar")
 })
 
+test_that("Coincidencias y Respuesta múltiple admiten otros estadísticos además de Haberman", {
+  d <- read_any(demo_sav())
+  vars <- c("genero", "educacion", "internet", "prensa")
+  # Sin extras: Haberman con su significación, como siempre
+  expect_equal(net_procedures(list(type = "coincidencias", otros = character())), "Haberman")
+  expect_equal(net_procedures(list(type = "coincidencias")), "Haberman")
+  n0 <- net_build(d, list(type = "coincidencias", vars = vars, otros = character()))
+  expect_true(all(c("Haberman", "p(Z)") %in% names(n0$links)))
+  expect_false("Jaccard" %in% names(n0$links))
+  # Con extras: columnas de más, los mismos enlaces
+  n1 <- net_build(d, list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds", "coincidences")))
+  expect_true(all(c("Haberman", "Jaccard", "odds", "coincidences", "p(Z)") %in% names(n1$links)))
+  expect_equal(n1$links[c("Source", "Target")], n0$links[c("Source", "Target")])
+  expect_equal(n1$links$Haberman, n0$links$Haberman)
+  # Lo que no es un estadístico ofrecido se ignora (también «c.conditional», que no es numérico)
+  expect_equal(net_procedures(list(otros = c("Jaccard", "c.conditional", "nada"))), c("Haberman", "Jaccard"))
+  expect_false(any(c("Haberman", "c.conditional") %in% otros_estadisticos))
+  expect_true(all(names(otros_estadisticos) != ""))
+  expect_setequal(names(otros_ayuda), unname(otros_estadisticos))
+  # Respuesta múltiple (con los datos de demostración ninguna pareja es significativa: criterio amplio)
+  m <- net_build(d, list(type = "multiple", vars = "aficiones", sep = ";", otros = c("Jaccard", "Ochiai"), signif = FALSE))
+  expect_true(all(c("Haberman", "Jaccard", "Ochiai", "p(Z)") %in% names(m$links)))
+  # Informes antiguos: una sola medida en spec$procedure, se rehace igual
+  v <- net_build(d, list(type = "coincidencias", vars = vars, procedure = "Jaccard"))
+  expect_true("Jaccard" %in% names(v$links))
+  expect_false("Haberman" %in% names(v$links))
+  # Las opciones, el código y la explicación
+  expect_true("otros" %in% net_options("coincidencias") && "otros" %in% net_options("multiple"))
+  expect_false("otros" %in% net_options("loglineal"))
+  cod <- net_code(list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds"), signif = TRUE, weight = ""))
+  expect_match(paste(cod, collapse = "\n"), 'procedures = c("Haberman", "Jaccard", "odds")', fixed = TRUE)
+  expect_match(paste(cod, collapse = "\n"), 'otros = c("Jaccard", "odds")', fixed = TRUE)
+  h <- as.character(explain_network(d, list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds")), n1))
+  expect_match(h, "Jaccard")
+  expect_match(h, "Haberman")
+})
+
 test_that("la red se guarda como HTML autocontenido", {
   d <- read_any(demo_sav())
   net <- net_build(d, list(type = "coincidencias", vars = c("genero", "internet", "prensa")))
@@ -82,7 +119,7 @@ test_that("todos los tipos de gráfico de Explorar se dibujan", {
 test_that("cada tipo de red tiene sus propias opciones y las usa", {
   expect_true("order" %in% net_options("loglineal"))
   for (t in setdiff(names(net_types), "loglineal")) expect_false("order" %in% net_options(t), info = t)
-  expect_false("signif" %in% net_options("factorial"))
+  expect_false("pmax" %in% net_options("factorial"))
   expect_true(all(c("nclusters", "clusters") %in% net_options("factorial")))
   expect_true("method" %in% net_options("correlaciones"))
   d <- read_any(demo_sav())

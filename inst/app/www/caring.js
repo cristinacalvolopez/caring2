@@ -60,6 +60,11 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
+  // Oculta o muestra columnas de una tabla reactable sin volver a dibujarla (conserva el orden elegido).
+  Shiny.addCustomMessageHandler("caring-hide-columns", function (m) {
+    try { Reactable.setHiddenColumns(m.id, m.hidden || []); } catch (e) {}
+  });
+
   // Acciones con identificador (tarjetas de proyecto, historial, etc.)
   window.caringAction = function (input, id, action, ev) {
     if (ev) { ev.stopPropagation(); ev.preventDefault(); }

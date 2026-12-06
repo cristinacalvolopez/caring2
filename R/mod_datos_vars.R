@@ -238,7 +238,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         tags$h2("Grupos de variables"),
         if (edit) actionLink(ns("vg_new"), "+ Nuevo grupo")),
       if (!length(g)) p(class = "c-hint", "Reúne las variables que van juntas para filtrarlas en esta lista y elegirlas de una vez ",
-                        "en Explorar, Redes y las herramientas. Una variable puede estar en varios grupos."),
+                        "en Explorar, Analizar y las herramientas. Una variable puede estar en varios grupos."),
       if (length(g)) tags$ul(class = "list-unstyled mb-2", lapply(names(g), function(k) {
         vs <- g[[k]]$vars
         oc <- length(vs) && all(vs %in% h)

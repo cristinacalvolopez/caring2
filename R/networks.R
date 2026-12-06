@@ -5,6 +5,10 @@ net_types <- list(
     titulo = "Nube de puntos (factorial)",
     desc = "Casos en un plano: correspondencias (cualitativas) o factorial (cuantitativas), con conglomerados y variables pasivas (surScat)",
     vars = "categóricas o numéricas", min = 2),
+  multiple = list(
+    titulo = "Respuesta múltiple",
+    desc = "Qué opciones de una o varias preguntas de respuesta múltiple se marcan juntas (allNet)",
+    vars = "uno o varios conjuntos de respuesta múltiple", min = 1),
   coincidencias = list(
     titulo = "Coincidencias",
     desc = "Qué categorías aparecen juntas más de lo esperado (surCoin)",
@@ -18,32 +22,54 @@ net_types <- list(
     desc = "Asociaciones entre categorías controlando las demás (logCoin)",
     vars = "categóricas", min = 2),
   regresion = list(
-    titulo = "Regresión en red",
+    titulo = "Regresión múltiple",
     desc = "Qué variables explican otra (glmCoin)",
-    vars = "una dependiente y varias independientes", min = 1),
-  multiple = list(
-    titulo = "Respuesta múltiple",
-    desc = "Qué opciones de una o varias preguntas de respuesta múltiple se marcan juntas (allNet)",
-    vars = "uno o varios conjuntos de respuesta múltiple", min = 1),
-  evolucion = list(
-    titulo = "Evolución temporal",
-    desc = "Cada caso como un periodo (inicio y fin) en una línea de tiempo (timeCoin)",
-    vars = "nombre, inicio y fin", min = 0),
+    vars = "una o varias dependientes y varias independientes", min = 1),
   trayectorias = list(
     titulo = "Ecuaciones estructurales",
     desc = "Modelo de rutas, con variables latentes si hace falta (pathCoin con lavaan)",
-    vars = "un modelo", min = 0)
+    vars = "un modelo", min = 0),
+  evolucion = list(
+    titulo = "Evolución temporal",
+    desc = "Cada caso como un periodo (inicio y fin) en una línea de tiempo (timeCoin)",
+    vars = "nombre, inicio y fin", min = 0)
 )
+
+# Opciones del panel «Filtros», en dos grupos y por este orden: las que afectan a las relaciones (enlaces)
+# y las que afectan a los nodos (en la nube de puntos, los puntos que se dibujan).
+filtros_relaciones <- c("pmax", "bonferroni", "hide_neg", "twotails")
+
+# Tipos cuyos enlaces salen de un contraste unilateral (la asociación es positiva): con p mayor que 0,5 solo
+# habría asociaciones negativas, que no se dibujan, así que 0,5 ya equivale a no filtrar. (El log-lineal
+# puede pasar a dos colas con la casilla «twotails»; Coincidencias y Respuesta múltiple, no.)
+tipos_unilaterales <- c("coincidencias", "multiple", "loglineal")
+
+# Máximo de p con el que se dibuja una relación. Las recetas nuevas traen spec$pmax (de 0 a 1; 1 = sin filtro).
+# Las antiguas guardaban signif: TRUE era 0,05 y FALSE el criterio amplio (0,5; sin filtro en las correlaciones).
+net_pmax <- function(spec) {
+  p <- suppressWarnings(as.numeric(spec$pmax))
+  if (length(p) != 1 || is.na(p)) {
+    p <- if (isFALSE(spec$signif)) (if (identical(spec$type, "correlaciones")) 1 else 0.5) else 0.05
+  }
+  p <- max(min(p, 1), 1e-12)
+  # En el log-lineal, con «dos colas» (spec$twotails) el contraste es bilateral y p llega hasta 1
+  if (isTRUE(spec$type %in% tipos_unilaterales) && !(identical(spec$type, "loglineal") && isTRUE(spec$twotails))) p <- min(p, 0.5)
+  p
+}
+
+# El valor de p como se escribe en los textos: 0,05
+pmax_txt <- function(p) format(p, decimal.mark = ",", scientific = FALSE, trim = TRUE)
+filtros_nodos <- c("min_freq", "degree", "isolated", "maxn")
 
 # Opciones que tienen sentido en cada tipo de análisis (las demás no se muestran).
 net_options <- function(type) {
   switch(type,
-    coincidencias = c("procedure", "signif", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
-    correlaciones = c("method", "signif", "community", "bonferroni", "degree", "layout", "labels"),
+    coincidencias = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
+    correlaciones = c("method", "otros", "pairwise", "pmax", "community", "bonferroni", "degree", "layout", "labels"),
     factorial = c("axes", "procrustes", "nclusters", "clusters", "maxn"),
-    loglineal = c("order", "signif", "community", "degree", "layout", "labels"),
-    regresion = c("signif", "layout", "labels"),
-    multiple = c("procedure", "signif", "community", "min_freq", "degree", "layout"),
+    loglineal = c("order", "pmax", "twotails", "community", "degree", "layout", "labels"),
+    regresion = c("pmax", "hide_neg", "isolated", "layout", "labels"),
+    multiple = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
     trayectorias = c("layout", "labels"),
     character())
 }
@@ -55,6 +81,57 @@ similarity_measures <- c(
   "Yule" = "Yule", "Odds ratio" = "odds", "Tetracórica" = "tetrachoric",
   "Probabilidad condicional" = "c.conditional"
 )
+
+# Estadísticos que se pueden añadir a los enlaces de Coincidencias y Respuesta múltiple. Haberman (con su
+# significación) siempre está: decide qué enlaces se dibujan. Estos son columnas de más en los enlaces.
+# («c.conditional» no se ofrece: es una clasificación en categorías, no un número, y netCoin devuelve
+# en su lugar la razón de ventajas, que ya está.)
+otros_estadisticos <- similarity_measures[!similarity_measures %in% c("Haberman", "c.conditional")]
+otros_ayuda <- list(
+  coincidences = "Número de casos que tienen las dos categorías a la vez",
+  expected = "Número de coincidencias que habría si las dos fueran independientes",
+  relative = "Coincidencias entre el total de casos (Russell y Rao)",
+  Jaccard = "Coincidencias entre los casos que tienen al menos una de las dos (0 a 1)",
+  dice = "Dos veces las coincidencias entre la suma de los casos de cada una (0 a 1)",
+  Ochiai = "Coincidencias entre la raíz del producto de los casos de cada una (0 a 1)",
+  Pearson = "Correlación entre las dos categorías como variables 0/1 (phi)",
+  Yule = "Coeficiente de Yule (−1 a 1)",
+  odds = "Razón de ventajas (odds ratio): mayor que 1 si coinciden más de lo esperado",
+  tetrachoric = "Correlación tetracórica (−1 a 1)"
+)
+
+# Estadísticos que se piden a netCoin (procedures). Haberman siempre va el primero y, con él, la
+# significación (p(Z)); spec$otros añade más. Los informes antiguos guardaban una sola medida
+# (spec$procedure) y se rehacen igual que se hicieron.
+net_procedures <- function(spec) {
+  if (is.null(spec$otros) && !is.null(spec$procedure)) return(spec$procedure)
+  union("Haberman", intersect(as.character(unlist(spec$otros)), otros_estadisticos))
+}
+
+# Métodos de correlación de netCorr. El primero que se elige decide los enlaces; los demás se añaden.
+cor_metodos <- c(
+  "Pearson (relación lineal)" = "pearson",
+  "Spearman (por rangos)" = "spearman",
+  "Kendall (por rangos, muestras pequeñas)" = "kendall",
+  "Parcial (controlando las demás variables)" = "partial",
+  "Distancia (detecta también relaciones no lineales)" = "dcor")
+cor_ayuda <- list(
+  pearson = "Relación en línea recta entre dos variables numéricas",
+  spearman = "Como Pearson pero con los rangos: no le afectan los valores extremos",
+  kendall = "Por rangos, indicada para pocos casos. No admite pesos",
+  partial = "Correlación de cada pareja quitando el efecto de las demás variables; usa solo los casos completos",
+  dcor = "Correlación de distancia corregida del sesgo: cerca de 0 si no hay relación; detecta también relaciones que no son rectas. No admite pesos")
+cor_sin_pesos <- c("kendall", "dcor")
+cor_metodo_nombre <- function(m) {
+  n <- names(cor_metodos)[cor_metodos == m][1]
+  if (is.na(n)) m else sub(" \\(.*$", "", n)
+}
+
+# Métodos que se piden a netCorr: el principal y los que se añaden (sin repetir)
+cor_metodos_spec <- function(spec) {
+  unique(c(intersect(spec$method %||% "pearson", cor_metodos),
+           intersect(as.character(unlist(spec$otros)), cor_metodos)))
+}
 
 community_methods <- c(
   "Ninguno" = "", "Louvain" = "louvain", "Fast greedy" = "fast_greedy",
@@ -97,13 +174,67 @@ node_label_styles <- c(
   "Como en los datos · genero:Mujer" = "original"
 )
 
+# En las redes de variables (correlaciones) el nodo es la variable: su etiqueta o su nombre
+node_label_styles_var <- c(
+  "Etiqueta de la variable · Edad" = "legible",
+  "Nombre de la variable · edad" = "original"
+)
+
+# En Respuesta múltiple los nodos son opciones (y categorías de las variables cruzadas): su etiqueta o su
+# nombre de variable, solos o con el conjunto (o la variable) entre paréntesis
+node_label_styles_mr <- c(
+  "Etiqueta · Usa internet" = "etiqueta",
+  "Nombre de variable · internet" = "nombre",
+  "Etiqueta (Conjunto) · Usa internet (Medios)" = "etiqueta_conjunto",
+  "Nombre de variable (Conjunto) · internet (medios)" = "nombre_conjunto"
+)
+
+# Cómo se escribe cada nodo de Respuesta múltiple. `mr` es attr(red, "mr_nodos"). Si dos nodos quedaran con el
+# mismo texto (por ejemplo, «Sí» de dos variables cruzadas), a esos se les añade el conjunto o la variable.
+mr_etiquetas <- function(mr, estilo) {
+  nombre <- startsWith(estilo, "nombre")
+  op <- if (nombre) mr$opcion_id else mr$opcion
+  gr <- if (nombre) mr$grupo_id else mr$grupo
+  con_conjunto <- grepl("_conjunto$", estilo)
+  lab <- if (con_conjunto) paste0(op, " (", gr, ")") else op
+  if (!con_conjunto) {
+    dup <- duplicated(lab) | duplicated(lab, fromLast = TRUE)
+    lab[dup] <- paste0(op[dup], " (", gr[dup], ")")
+  }
+  lab
+}
+
 layout_methods <- c(
   "Automática (fuerzas)" = "", "Fruchterman-Reingold" = "fruchterman.reingold",
   "Kamada-Kawai" = "kamada.kawai", "Círculo" = "circle", "Estrella" = "star",
   "Cuadrícula" = "grid", "MDS" = "mds", "DrL" = "drl", "Force Atlas 2" = "Force-Atlas-2"
 )
 
-# spec: list(type, vars, dep, weight, signif, procedure, community, layout,
+# Disposiciones que se pueden marcar (la automática es no marcar ninguna)
+layout_planes <- layout_methods[nzchar(layout_methods)]
+
+# Ayuda de cada disposición: se muestra al acercar el ratón
+layout_help <- c(
+  fruchterman.reingold = "Fuerzas: los nodos se repelen y los enlaces los acercan",
+  kamada.kawai = "Fuerzas, con las distancias de la red: bueno en redes pequeñas",
+  circle = "Todos los nodos en un círculo", star = "Un nodo en el centro y los demás alrededor",
+  grid = "Nodos en una cuadrícula", mds = "Escalamiento multidimensional de las distancias entre nodos",
+  drl = "Fuerzas para redes grandes (más lento)", `Force-Atlas-2` = "Fuerzas con la gravedad de Force Atlas 2"
+)
+
+# Disposición que se le pasa a netCoin. spec$layout puede ser un texto (informes antiguos), vacío
+# (la automática) o varios nombres: cada uno añade un plano, que se rotula con su nombre en español.
+# Devuelve NULL (automática), un nombre, o una lista con nombre de cada plano.
+net_layout <- function(x) {
+  x <- unique(as.character(unlist(x)))
+  x <- x[!is.na(x) & nzchar(x)]
+  if (!length(x)) return(NULL)
+  if (length(x) == 1) return(x)
+  lab <- names(layout_planes)[match(x, layout_planes)]
+  as.list(stats::setNames(x, ifelse(is.na(lab), x, lab)))
+}
+
+# spec: list(type, vars, dep, weight, pmax, otros, community, layout,
 #            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex,
 #            axes, procrustes)
 net_build <- function(d, spec) {
@@ -117,19 +248,21 @@ net_build <- function(d, spec) {
     main = nz(spec$title),
     note = nz(spec$note),
     community = nz(spec$community),
-    layout = nz(spec$layout),
+    layout = net_layout(spec$layout),
     degreeFilter = if (isTRUE(spec$degree > 0)) spec$degree,
     cex = if (!is.null(spec$cex) && spec$cex != 1) spec$cex
   ))
-  maxL <- if (isFALSE(spec$signif)) 0.5 else 0.05
+  maxL <- net_pmax(spec)
   min_need <- net_types[[type]]$min
 
-  net <- switch(type,
+  # Sin ningún enlace que cumpla los umbrales netCoin avisa («Check max and min values»); no es un error:
+  # la red sale vacía y la interfaz ya lo explica en el título. Se silencia solo ese aviso.
+  net <- withCallingHandlers(switch(type,
     coincidencias = {
       check_types(d, vars, "cat", min_need)
       do.call(netCoin::surCoin, c(compact(list(
         data = d[c(vars, w)], variables = vars, weight = w,
-        procedures = spec$procedure %||% "Haberman", criteria = "Z", maxL = maxL,
+        procedures = net_procedures(spec), criteria = "Z", maxL = maxL, frequency = TRUE,
         Bonferroni = isTRUE(spec$bonferroni),
         minimum = if (isTRUE(spec$min_freq > 0)) spec$min_freq,
         color = "variable")),
@@ -137,10 +270,17 @@ net_build <- function(d, spec) {
     },
     correlaciones = {
       check_types(d, vars, "num", min_need)
+      metodos <- cor_metodos_spec(spec)
+      if (!is.null(w) && any(metodos %in% cor_sin_pesos)) {
+        stop("Con ponderación no se puede calcular ", paste(vapply(intersect(metodos, cor_sin_pesos), cor_metodo_nombre, ""), collapse = " ni "),
+             ": quita la ponderación o elige otro método.")
+      }
+      # El primer método decide qué enlaces se dibujan (valor, z y p); los demás son columnas de más.
+      # frequency = TRUE da los casos de cada variable; con pairwise cada pareja lleva además su n.
       do.call(netCoin::netCorr, c(compact(list(
         variables = d[vars], weight = if (!is.null(w)) d[[w]],
-        method = spec$method %||% "pearson",
-        criteria = "p", maxL = if (isFALSE(spec$signif)) Inf else 0.05,
+        method = metodos, pairwise = isTRUE(spec$pairwise), frequency = TRUE,
+        criteria = "p", maxL = maxL,
         Bonferroni = isTRUE(spec$bonferroni))), common))
     },
     factorial = {
@@ -197,17 +337,26 @@ net_build <- function(d, spec) {
       check_types(d, vars, "cat", min_need)
       do.call(netCoin::logCoin, c(compact(list(
         data = d[c(vars, w)], variables = vars, weight = w,
-        order = spec$order %||% 2, pmax = maxL, color = "variable")), common))
+        # logCoin llama «var» (y no «variable») a la columna con la variable de cada categoría
+        # Por defecto, una cola: solo asociaciones positivas. Con twotails también las negativas (otro color)
+        order = spec$order %||% 2, pmax = maxL, twotails = isTRUE(spec$twotails), color = "var")), common))
     },
     regresion = {
-      dep <- spec$dep
-      if (!length(dep) || !nzchar(dep)) stop("Elige la variable que quieres explicar.")
-      indep <- setdiff(vars, dep)
-      if (!length(indep)) stop("Elige al menos una variable explicativa.")
-      prep <- glm_prepare(d, dep, indep, w)
+      dep <- spec$dep[nzchar(spec$dep)]
+      if (!length(dep)) stop("Elige la variable que quieres explicar.")
+      if (!length(setdiff(vars, dep))) stop("Elige al menos una variable explicativa.")
+      prep <- glm_prepare(d, dep, vars, w)
       args <- c(list(formulas = prep$formula, data = prep$data, pmax = maxL), common)
       args$community <- NULL
       if (!is.null(w)) args$weights <- prep$weights
+      # Siempre enlaces bipolares (el color distingue el signo del efecto). Por defecto se ocultan los
+      # efectos negativos y los nodos que se quedan sin ningún enlace visible (grado 0).
+      if (!all(c("hideNegative", "hideIsolated") %in% names(formals(netCoin::glmCoin)))) {
+        stop("Esta regresión necesita una versión más reciente de netCoin (con hideNegative y hideIsolated).")
+      }
+      args$linkBipolar <- TRUE
+      args$hideNegative <- !isFALSE(spec$hide_neg)
+      args$hideIsolated <- !isFALSE(spec$isolated)
       do.call(netCoin::glmCoin, args)
     },
     multiple = {
@@ -224,11 +373,23 @@ net_build <- function(d, spec) {
       }
       m <- m[, keep, drop = FALSE]
       nodes <- data.frame(nombre = names(m), grupo = inc$grupo[keep], check.names = FALSE)
-      do.call(netCoin::allNet, c(compact(list(
+      red <- do.call(netCoin::allNet, c(compact(list(
         incidences = m, weight = if (!is.null(w)) w_all[ok],
         nodes = nodes, color = "grupo",
-        procedures = spec$procedure %||% "Haberman", criteria = "Z", maxL = maxL,
+        procedures = net_procedures(spec), criteria = "Z", maxL = maxL, frequency = TRUE,
+        Bonferroni = isTRUE(spec$bonferroni),
         minimum = if (isTRUE(spec$min_freq > 0)) spec$min_freq)), common))
+      # Cómo se llama cada nodo por dentro (variable o conjunto, opción) para las tablas del análisis
+      attr(red, "mr_nodos") <- data.frame(nombre = names(m), ident = inc$ident[keep], grupo = inc$grupo[keep],
+                                          grupo_id = inc$grupo_id[keep], opcion = inc$opcion[keep],
+                                          opcion_id = inc$opcion_id[keep], stringsAsFactors = FALSE)
+      # Texto de los nodos (los identificadores no cambian). Las recetas antiguas, sin `labels`, se dejan como estaban.
+      if (!is.null(spec$labels)) {
+        mr <- attr(red, "mr_nodos")
+        red$nodes$etiqueta <- mr_etiquetas(mr, spec$labels)[match(as.character(red$nodes$nombre), mr$nombre)]
+        red$options$nodeLabel <- "etiqueta"
+      }
+      red
     },
     evolucion = {
       p <- time_periods(d, spec)
@@ -247,7 +408,7 @@ net_build <- function(d, spec) {
     trayectorias = {
       fit <- sem_fit(d, spec$model, w)
       g <- sem_graph(fit, sem_parse(spec$model))
-      if (!nzchar(spec$layout %||% "")) common$layout <- g$layout
+      if (is.null(net_layout(spec$layout))) common$layout <- g$layout
       args <- c(list(nodes = g$nodes, links = g$links, name = "nombre", color = "tipo", shape = "tipo",
                      lwidth = "|beta|", lcolor = "beta", linkBipolar = TRUE, showArrows = TRUE,
                      ltext = "texto"), common)
@@ -259,7 +420,10 @@ net_build <- function(d, spec) {
       net
     },
     stop("Tipo de red desconocido")
-  )
+  ), warning = function(w) {
+    if (startsWith(conditionMessage(w), "Check max and min values")) invokeRestart("muffleWarning")
+  })
+  if (identical(type, "multiple")) return(net)         # sus nodos ya llevan su texto (mr_etiquetas)
   net_readable(net, d, spec$labels %||% "legible")
 }
 
@@ -317,15 +481,28 @@ mr_network_incidences <- function(d, spec) {
   if (!length(ids)) stop("Elige al menos un conjunto de respuesta múltiple.")
   sets <- mrsets(d)
   partes <- list(); grupo <- character()
+  # Además de los nombres de los nodos, cómo se llaman «por dentro» (nombre de la variable o del conjunto):
+  # ident = nodo completo, grupo_id = conjunto o variable, opcion / opcion_id = la opción (o la categoría)
+  ident <- character(); grupo_id <- character(); opcion <- character(); opcion_id <- character()
   for (id in ids) {
     s <- if (startsWith(id, "mr:")) sets[[sub("^mr:", "", id)]]
          else if (id %in% names(d)) list(name = id, label = var_label(d, id), type = "texto", vars = id, sep = spec$sep %||% ";")
     if (is.null(s)) stop("No existe el conjunto «", sub("^mr:", "", id), "».")
     m <- mr_incidences(d, s)
     if (ncol(m) < 1) stop("El conjunto «", mr_label(s), "» no tiene opciones con respuestas.")
+    op <- names(m)
+    # en las dicotomías la opción lleva el nombre de su variable (si no se ha juntado con otras)
+    op_id <- if (identical(s$type, "dicotomias")) {
+      nv <- stats::setNames(s$vars, mr_option_names(d, s$vars))
+      ifelse(op %in% names(nv), nv[op], op)
+    } else op
+    op_id <- unname(op_id)
     if (length(ids) > 1) names(m) <- paste0(mr_label(s), ": ", names(m))
     partes[[length(partes) + 1]] <- m
     grupo <- c(grupo, rep(mr_label(s), ncol(m)))
+    grupo_id <- c(grupo_id, rep(s$name, ncol(m)))
+    opcion <- c(opcion, op); opcion_id <- c(opcion_id, op_id)
+    ident <- c(ident, if (length(ids) > 1) paste0(s$name, ": ", op_id) else op_id)
   }
   for (v in unlist(spec$cross)) {
     need_var(d, v)
@@ -337,10 +514,13 @@ mr_network_incidences <- function(d, spec) {
     names(dm) <- paste0(var_label(d, v), ": ", levels(f))
     partes[[length(partes) + 1]] <- dm
     grupo <- c(grupo, rep(var_label(d, v), ncol(dm)))
+    grupo_id <- c(grupo_id, rep(v, ncol(dm)))
+    opcion <- c(opcion, levels(f)); opcion_id <- c(opcion_id, levels(f))
+    ident <- c(ident, paste0(v, ": ", levels(f)))
   }
   m <- do.call(cbind, partes)
   names(m) <- make.unique(names(m), sep = " ")
-  list(m = m, grupo = grupo)
+  list(m = m, grupo = grupo, ident = ident, grupo_id = grupo_id, opcion = opcion, opcion_id = opcion_id)
 }
 
 nz <- function(x) if (is.null(x) || length(x) == 0 || identical(x, "") || all(is.na(x))) NULL else x
@@ -438,30 +618,39 @@ check_types <- function(d, vars, kind, min_need) {
   }
 }
 
-# Prepara datos y fórmula para glmCoin a partir de una dependiente.
+# Prepara datos y fórmulas para glmCoin: una ecuación por cada variable dependiente.
+# `indep` son las variables explicativas; una dependiente no se explica a sí misma.
+# Los casos con datos perdidos en cualquier variable se excluyen de todas las ecuaciones.
 glm_prepare <- function(d, dep, indep, w = NULL) {
-  dd <- d[c(dep, indep)]
+  dep <- unique(dep)
+  usadas <- setdiff(indep, character())
+  dd <- d[unique(c(dep, indep))]
   wt <- if (!is.null(w)) d[[w]]
-  y <- dd[[dep]]
-  if (is.numeric(y)) {
-    fam <- "gaussian"
-    yname <- dep
-  } else {
-    y <- factor(y)
-    if (nlevels(y) == 2) {
-      fam <- "binomial"
-      yname <- make.names(paste0(dep, "_", levels(y)[1]))
-      dd[[yname]] <- as.numeric(y == levels(y)[1])
-      dd[[dep]] <- NULL
+  formulas <- character()
+  for (dv in dep) {
+    x <- setdiff(indep, dv)
+    if (!length(x)) stop("Elige al menos una variable explicativa distinta de «", dv, "».")
+    y <- dd[[dv]]
+    if (is.numeric(y)) {
+      fam <- "gaussian"
+      yname <- dv
     } else {
-      fam <- "multinomial"
-      yname <- dep
+      y <- factor(y)
+      if (nlevels(y) == 2) {
+        fam <- "binomial"
+        yname <- make.names(paste0(dv, "_", levels(y)[1]))
+        dd[[yname]] <- as.numeric(y == levels(y)[1])
+        if (!dv %in% usadas) dd[[dv]] <- NULL   # si explica a otra, se conserva
+      } else {
+        fam <- "multinomial"
+        yname <- dv
+      }
     }
+    formulas <- c(formulas, paste(yname, "~", paste(x, collapse = " + "), ",", fam))
   }
-  for (v in indep) if (is.factor(dd[[v]])) dd[[v]] <- factor(dd[[v]], ordered = FALSE)
+  for (v in names(dd)) if (is.factor(dd[[v]])) dd[[v]] <- factor(dd[[v]], ordered = FALSE)
   ok <- stats::complete.cases(dd) & (if (is.null(wt)) TRUE else !is.na(wt))
-  list(data = dd[ok, , drop = FALSE], weights = if (!is.null(wt)) wt[ok],
-       formula = paste(yname, "~", paste(indep, collapse = " + "), ",", fam))
+  list(data = dd[ok, , drop = FALSE], weights = if (!is.null(wt)) wt[ok], formula = formulas)
 }
 
 # Evolución temporal ----------------------------------------------------------------------------
@@ -636,6 +825,12 @@ net_summary <- function(net) {
   if (inherits(net, "timeCoin")) return(list(nodes = nrow(net$periods), links = 0))
   n <- if (!is.null(net$nodes)) nrow(net$nodes) else NA
   l <- if (!is.null(net$links)) nrow(net$links) else 0
+  # En la regresión, glmCoin guarda todos los enlaces y nodos y marca como «hidden» los que se filtran
+  # (no significativos, negativos, sin enlaces): solo cuentan los visibles.
+  if (!is.null(net$equations)) {
+    if (!is.null(net$links$hidden)) l <- sum(!as.logical(net$links$hidden))
+    if (!is.null(net$nodes$hidden)) n <- sum(!as.logical(net$nodes$hidden))
+  }
   list(nodes = n, links = l)
 }
 
@@ -659,7 +854,8 @@ data_uri <- function(path, mime) {
 }
 
 inline_html <- function(dir) {
-  read <- function(p) paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  # leer_texto() lee los bytes tal cual: readLines() en Windows se come los 0x1A de plotly.min.js
+  read <- function(p) leer_texto(p)
   html <- read(file.path(dir, "index.html"))
   # CSS (con las fuentes incrustadas)
   for (m in regmatches(html, gregexpr('<link[^>]*href="([^"]+\\.css)"[^>]*>(</link>)?', html))[[1]]) {

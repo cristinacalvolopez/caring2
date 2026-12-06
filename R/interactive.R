@@ -219,7 +219,19 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     rdir <- file.path(dir, "resultados")
     ok <- tryCatch({
       if (is.null(spec)) stop("sin receta")
-      if (full$kind %in% c("grafico", "tabla")) {
+      prov <- if (identical(full$kind, "tabla")) tabla_proveedor(spec$type, spec$tabla)
+      if (!is.null(prov)) {
+        # tabla de un análisis de Analizar (efectos marginales, asociaciones…): se rehace la red y su tabla
+        if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
+        net <- suppressWarnings(suppressMessages(net_build(d, spec)))
+        tab <- prov$df(d, net, spec, prov$tipos_spec(spec))
+        if (is.null(tab)) stop("sin tabla")
+        full$title <- paste0(prov$resultado, " · ", spec$title %||% "")
+        full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
+        full$object$stats <- prov$nota(d, net, spec)
+        full$object$spec <- spec
+        save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
+      } else if (full$kind %in% c("grafico", "tabla")) {
         x <- explore_from_spec(d, spec)
         if (!is.null(x$error)) stop(x$error)
         full$title <- x$title

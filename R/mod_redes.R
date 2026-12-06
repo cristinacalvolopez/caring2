@@ -17,7 +17,7 @@ mod_redes_ui <- function(id) {
           uiOutput(ns("main_opts")),
           selectInput(ns("weight"), "Ponderar por", choices = c("Sin ponderar" = "")),
           bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Opciones avanzadas",
+            bslib::accordion_panel("Opciones de texto",
               textInput(ns("title"), "Título del gráfico"),
               textInput(ns("note"), "Nota al pie"),
               uiOutput(ns("adv_opts"))
@@ -33,7 +33,8 @@ mod_redes_ui <- function(id) {
             div(tags$h2(style = "font-size:22px", textOutput(ns("net_title"), inline = TRUE)),
                 div(class = "small-2", textOutput(ns("net_info"), inline = TRUE))),
             uiOutput(ns("net_actions"))),
-          uiOutput(ns("net_view")))
+          uiOutput(ns("net_view")),
+          uiOutput(ns("net_tabla")))
       )
     )
   )
@@ -163,7 +164,9 @@ mod_redes_server <- function(id, ctx) {
               "No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas."))
         },
         regresion = tagList(
-          selectInput(ns("dep"), "Variable que quieres explicar", choices = c(cats, nums)),
+          selectizeInput(ns("dep"), "Variables que quieres explicar", choices = c(cats, nums), multiple = TRUE,
+                         selected = intersect(isolate(input$dep), c(cats, nums)),
+                         options = list(plugins = list("remove_button"), placeholder = "Una o varias; cada una tendrá su ecuación…")),
           multi(c(cats, nums), "Variables explicativas", "Pueden ser categóricas o numéricas.")),
         multiple = {
           sets <- mrsets(d)
@@ -215,14 +218,33 @@ mod_redes_server <- function(id, ctx) {
     output$main_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        if ("procedure" %in% o) selectInput(ns("procedure"), "Unir dos categorías cuando…",
-          stats::setNames(similarity_measures,
-            ifelse(names(similarity_measures) == "Haberman (residuos ajustados)",
-                   "coinciden más de lo esperado (Haberman)", names(similarity_measures))),
-          selected = keep("procedure", "Haberman")),
-        if ("method" %in% o) selectInput(ns("method"), "Tipo de correlación",
-          c("Pearson (relación lineal)" = "pearson", "Spearman (por rangos)" = "spearman", "Kendall (por rangos, muestras pequeñas)" = "kendall"),
+        if ("method" %in% o) selectInput(ns("method"), "Tipo de correlación", cor_metodos,
           selected = keep("method", "pearson")),
+        # Coincidencias y Respuesta múltiple: Haberman (con su significación) decide siempre qué enlaces se dibujan;
+        # los demás estadísticos son columnas de más en los enlaces. En Correlaciones, el método de arriba decide
+        # los enlaces y estos son otros métodos. Panel plegado, como las disposiciones.
+        if ("otros" %in% o && "method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Otros métodos",
+            checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
+              choiceNames = lapply(names(cor_metodos), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[cor_metodos[[n]]]])),
+              choiceValues = unname(cor_metodos), selected = keep("otros", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Los enlaces salen del tipo de correlación elegido arriba. Cada método marcado añade su correlación y su p a los enlaces ",
+              "y a la tabla; no cambia qué enlaces salen. Kendall y Distancia no admiten pesos."))),
+        # Qué casos entran en cada correlación: no es un filtro, sino cómo se calcula
+        if ("pairwise" %in% o) tagList(
+          checkboxInput(ns("pairwise"), "Usar en cada pareja todos los casos disponibles", value = keep("pairwise", FALSE)),
+          p(class = "c-hint", style = "margin-top:-8px",
+            "Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. ",
+            "La correlación parcial siempre usa solo los casos completos.")),
+        if ("otros" %in% o && !"method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Otros estadísticos",
+            checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
+              choiceNames = lapply(names(otros_estadisticos), function(n) tags$span(n, title = otros_ayuda[[otros_estadisticos[[n]]]])),
+              choiceValues = unname(otros_estadisticos), selected = keep("otros", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Se unen dos categorías cuando coinciden más de lo esperado (Haberman, con su significación). ",
+              "Cada estadístico marcado se añade a los enlaces como una columna más; no cambia qué enlaces salen."))),
         if ("order" %in% o) radioButtons(ns("order"), "Orden del modelo log-lineal",
           c("2 · asociaciones entre pares" = 2, "3 · también entre tríos" = 3), selected = keep("order", 2)),
         # Los ejes (forma de construir el plano) van en su propio panel plegado, igual que los conglomerados.
@@ -256,7 +278,7 @@ mod_redes_server <- function(id, ctx) {
                 div(title = "Pone cada eje con media 0 y desviación 1",
                     checkboxInput(ns("scale_axes"), "Tipificar", value = keep("scale_axes", TRUE))))))
         },
-        # Todo lo de conglomerados va junto en un panel plegado, como las «Opciones avanzadas»
+        # Todo lo de conglomerados va junto en un panel plegado, como los filtros
         if (any(c("nclusters", "clusters") %in% o)) bslib::accordion(open = FALSE, class = "mb-3",
           bslib::accordion_panel("Conglomerados",
             if ("nclusters" %in% o) tagList(
@@ -274,15 +296,54 @@ mod_redes_server <- function(id, ctx) {
               p(class = "c-hint", style = "margin-top:-8px",
                 "El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. ",
                 "Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")))),
-        if ("maxn" %in% o) tagList(
-          numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
-          p(class = "c-hint", style = "margin-top:-8px",
-            "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")),
-        if ("signif" %in% o) checkboxInput(ns("signif"), "Mostrar solo relaciones significativas (p < 0,05)", value = keep("signif", TRUE)),
+        # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
+        # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
+        if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
+          subtitulo <- function(txt) tags$h3(style = "font-size:14px; font-weight:600; margin:6px 0 8px", txt)
+          bslib::accordion(open = FALSE, class = "mb-3",
+            bslib::accordion_panel("Filtros",
+              if (any(filtros_relaciones %in% o)) tagList(
+                subtitulo("Relaciones"),
+                if ("pmax" %in% o) tagList(
+                  numericInput(ns("pmax"), "Mostrar solo las relaciones con p menor que", value = keep("pmax", 0.05),
+                               min = 0, max = 1, step = 0.01),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Un número entre 0 y 1: 0,05 es lo habitual y 1 significa que no se filtra nada.",
+                    if (identical(input$type, "loglineal"))
+                      " Con una cola (lo habitual) solo se dibujan asociaciones positivas y a partir de 0,5 no cambia nada."
+                    else if (isTRUE(input$type %in% tipos_unilaterales))
+                      " Aquí solo se dibujan asociaciones positivas, así que a partir de 0,5 no cambia nada.")),
+                if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
+                                                       value = keep("bonferroni", FALSE)),
+                if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
+                if ("twotails" %in% o) tagList(
+                  checkboxInput(ns("twotails"), "Incluir también las asociaciones negativas (dos colas)", value = keep("twotails", FALSE)),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Por defecto, una cola: solo se dibujan las asociaciones positivas. Con esta casilla salen también las que se dan ",
+                    "menos de lo esperado, con otro color, y el p máximo vale para los dos lados."))),
+              if (any(filtros_nodos %in% o)) tagList(
+                subtitulo("Nodos"),
+                if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
+                                                    value = keep("min_freq", 0), min = 0),
+                if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
+                if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
+                if ("maxn" %in% o) tagList(
+                  numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")))))
+        },
+        # Disposiciones de los nodos, en su propio panel plegado, como los conglomerados. Cada una marcada
+        # añade un plano que se elige en el gráfico; sin marcar ninguna se usa la automática (fuerzas).
+        if ("layout" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Disposición de los nodos",
+            checkboxGroupInput(ns("layout"), NULL, inline = TRUE,
+              choiceNames = lapply(names(layout_planes), function(n) tags$span(n, title = layout_help[[layout_planes[[n]]]])),
+              choiceValues = unname(layout_planes), selected = keep("layout", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Sin marcar ninguna, la automática (fuerzas). Cada disposición marcada añade un plano que eliges en el propio gráfico; ",
+              "con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más."))),
         if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
-          selected = keep("community", "louvain")),
-        if ("labels" %in% o) selectInput(ns("labels"), "Nombres de los nodos", node_label_styles,
-          selected = keep("labels", "legible"))
+          selected = keep("community", ""))
       )
     })
 
@@ -296,16 +357,29 @@ mod_redes_server <- function(id, ctx) {
         selected = if (!is.null(cur) && cur %in% sel) cur else "")
     })
 
+    # En Correlaciones, «Otros métodos» no repite el método principal
+    observe({
+      if (!identical(input$type, "correlaciones")) return()
+      ch <- cor_metodos[cor_metodos != (input$method %||% "pearson")]
+      updateCheckboxGroupInput(session, "otros",
+        choiceNames = lapply(names(ch), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[ch[[n]]]])),
+        choiceValues = unname(ch), selected = intersect(isolate(input$otros), ch))
+    })
+
+    # «Opciones de texto»: título y nota (en la interfaz fija), tamaño del texto y, al final, cómo se llaman los nodos
     output$adv_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
-                                               value = keep("bonferroni", FALSE)),
-        if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
-                                            value = keep("min_freq", 0), min = 0),
-        if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
-        if ("layout" %in% o) selectInput(ns("layout"), "Disposición de los nodos", layout_methods, selected = keep("layout", "")),
-        sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1)
+        sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
+        if ("labels" %in% o) {
+          # en las redes de variables solo hay dos maneras (la etiqueta o el nombre de la variable) y en Respuesta
+          # múltiple cuatro (con o sin el conjunto), con la etiqueta por defecto
+          tp <- input$type %||% "factorial"
+          est <- switch(tp, correlaciones = node_label_styles_var, multiple = node_label_styles_mr, node_label_styles)
+          por_defecto <- if (identical(tp, "multiple")) "etiqueta" else "legible"
+          sel <- keep("labels", por_defecto)
+          selectInput(ns("labels"), "Nombres de los nodos", est, selected = if (sel %in% est) sel else por_defecto)
+        }
       )
     })
 
@@ -320,10 +394,17 @@ mod_redes_server <- function(id, ctx) {
            passive = if (t == "factorial") setdiff(input$passive, input$vars),
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
            sep = if (t == "multiple") input$sep, cross = if (t == "multiple") input$cross,
-           signif = if ("signif" %in% o) isTRUE(input$signif),
-           procedure = val("procedure", input$procedure), method = val("method", input$method),
+           pmax = if ("pmax" %in% o) {
+             v <- suppressWarnings(as.numeric(input$pmax))
+             if (length(v) != 1 || is.na(v)) 0.05 else min(max(v, 0), 1)       # vacío o fuera de 0-1: lo habitual
+           },
+           hide_neg = if ("hide_neg" %in% o) isTRUE(input$hide_neg),
+           isolated = if ("isolated" %in% o) isTRUE(input$isolated),
+           otros = val("otros", as.character(input$otros)), method = val("method", input$method),
            community = val("community", input$community), layout = val("layout", input$layout),
            bonferroni = if ("bonferroni" %in% o) isTRUE(input$bonferroni),
+           pairwise = if ("pairwise" %in% o) isTRUE(input$pairwise),
+           twotails = if ("twotails" %in% o) isTRUE(input$twotails),
            min_freq = val("min_freq", input$min_freq), degree = val("degree", input$degree),
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
@@ -393,8 +474,10 @@ mod_redes_server <- function(id, ctx) {
       paste0(net_types[[current$spec$type]]$titulo,
              if (!is.na(sm$nodes)) paste0(" · ", sm$nodes, " nodos"),
              " · ", sm$links, if (sm$links == 1) " enlace" else " enlaces",
-             if (isTRUE(current$spec$signif)) (if (sm$links == 1) " significativo" else " significativos") else "",
-             if (sm$links == 0) ". Prueba a desmarcar «solo relaciones significativas» o a añadir variables." else "")
+             if (net_pmax(current$spec) < 1 && !is.null(current$spec$pmax)) paste0(" con p < ", pmax_txt(net_pmax(current$spec))) else "",
+             if (sm$links == 0) paste0(". Prueba a subir el valor de p en «Filtros»",
+               if (identical(current$spec$type, "regresion") && !isFALSE(current$spec$hide_neg)) ", «Ocultar los efectos negativos»" else "",
+               " o a añadir variables.") else "")
     })
 
     output$net_actions <- renderUI({
@@ -417,6 +500,92 @@ mod_redes_server <- function(id, ctx) {
       }
       html <- paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
       tags$iframe(class = "c-net-frame", srcdoc = html, title = current$title)
+    })
+
+    # Tablas del análisis debajo de la red (efectos marginales y coeficientes en la regresión,
+    # asociaciones en el log-lineal…). Cada una la describe un proveedor (tabla_proveedores()); aquí solo
+    # está lo común: se ordena por columnas, las casillas muestran u ocultan columnas en el navegador
+    # (sin redibujar, así se conserva el orden) y el botón la guarda como resultado.
+    # Las casillas solo valen cuando ya se han dibujado (NULL antes de eso significa «todas»).
+    tabla_rx <- lapply(stats::setNames(nm = names(tabla_proveedores())), function(k) local({
+      k <- k
+      id <- function(x) paste0(x, "_", k)
+      prov <- reactive({
+        pv <- tabla_proveedor(current$spec$type, k)
+        if (!is.null(pv) && identical(pv$clave, k)) pv           # solo si esta tabla es de este tipo
+      })
+      ok <- reactiveVal(FALSE)
+      op <- reactive({ pv <- prov(); req(pv); pv$opts(input) })
+      sel <- function() {
+        pv <- prov(); s <- input[[id("tabla_cols")]]
+        if (is.null(pv) || (is.null(s) && !ok())) return(NULL)
+        # las casillas de otro análisis (aún sin recrear) no valen para este
+        if (length(s) && !all(s %in% names(tipos_prov(pv, current$spec)))) return(NULL)
+        s %||% character()
+      }
+      tabla <- reactive({
+        req(current$net)
+        pv <- prov(); req(pv)
+        s <- isolate(sel())
+        pv$build(data(), current$net, current$spec, op(),
+                 ocultas = if (is.null(s)) character() else setdiff(names(tipos_prov(pv, current$spec)), s))
+      })
+      output[[id("tabla_table")]] <- reactable::renderReactable(tabla()$widget)
+      output[[id("tabla_hint")]] <- renderUI({ pv <- prov(); req(pv); p(class = "c-hint", pv$hint(op())) })
+      output[[id("tabla_note")]] <- renderUI(if (length(tabla()$note) && nzchar(tabla()$note))
+        div(class = "small-2", style = "margin-top:8px", tabla()$note))
+
+      # Mostrar u ocultar tipos de columna. Solo depende de las casillas: cada red nueva las recrea
+      # todas marcadas y eso lo vuelve a disparar.
+      observeEvent(input[[id("tabla_cols")]], ignoreNULL = FALSE, {
+        if (!is.null(input[[id("tabla_cols")]])) ok(TRUE)
+        s <- sel(); tb <- isolate(tabla())
+        if (is.null(s) || is.null(tb)) return()
+        ocultas <- unname(unlist(tb$ids[setdiff(names(tb$ids), s)]))
+        session$sendCustomMessage("caring-hide-columns", list(id = ns(id("tabla_table")), hidden = as.list(ocultas)))
+      })
+
+      # La tabla se guarda como un resultado más de tipo «tabla»: así entra en informes y presentaciones
+      observeEvent(input[[id("add_tabla")]], {
+        req(current$net)
+        pv <- prov(); req(pv)
+        if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+        s <- sel()
+        sp <- c(current$spec, pv$spec_extra(op(), s))
+        tab <- pv$df(data(), current$net, sp, s)
+        if (is.null(tab)) return(showNotification(pv$vacio, type = "error"))
+        titulo <- paste0(pv$resultado, " · ", current$title)
+        png <- tempfile(fileext = ".png")
+        on.exit(unlink(png))
+        save_table_png(tab, titulo, png)
+        obj <- list(table = tab, subtitle = current$title, spec = sp, stats = pv$nota(data(), current$net, sp))
+        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
+        ctx$results_changed()
+        showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+      })
+      list(prov = prov, op = op, tabla = tabla, id = id)
+    }))
+
+    output$net_tabla <- renderUI({
+      req(current$net)
+      claves <- names(tablas_de(current$spec$type))
+      req(length(claves))
+      secciones <- lapply(claves, function(k) {
+        rx <- tabla_rx[[k]]; pv <- rx$prov()
+        if (is.null(pv) || is.null(isolate(rx$tabla()))) return(NULL)
+        div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
+          tags$h3(style = "font-size:17px", pv$titulo),
+          uiOutput(ns(rx$id("tabla_hint"))),
+          div(class = "d-flex flex-wrap column-gap-4",
+            pv$ui_extra(ns, isolate(rx$op())),
+            { tp <- tipos_prov(pv, current$spec)
+              checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
+                choices = stats::setNames(names(tp), tp), selected = names(tp)) }),
+          reactable::reactableOutput(ns(rx$id("tabla_table"))),
+          div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), "+ Añadir la tabla al informe", class = "btn-primary")),
+          uiOutput(ns(rx$id("tabla_note"))))
+      })
+      tagList(secciones)
     })
 
     observeEvent(input$about, {
@@ -451,7 +620,7 @@ mod_redes_server <- function(id, ctx) {
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
         save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
                     list(spec = current$spec, summary = net_summary(current$net)),
-                    png = r$png, html = current$html, source = "Redes")
+                    png = r$png, html = current$html, source = "Analizar")
         unlink(c(png, r$html))
       })
       ctx$results_changed()
@@ -464,7 +633,7 @@ default_net_title <- function(d, s) {
   base <- net_types[[s$type]]$titulo
   if (s$type == "evolucion") return(paste(base, "·", if (length(s$name) && s$name %in% names(d)) var_label(d, s$name) else ""))
   if (s$type == "trayectorias") return(base)
-  if (s$type == "regresion" && length(s$dep) && nzchar(s$dep)) return(paste(base, "·", var_label(d, s$dep)))
+  if (s$type == "regresion" && length(s$dep) && any(nzchar(s$dep))) return(paste(base, "·", paste(vapply(s$dep, function(v) var_label(d, v), ""), collapse = ", ")))
   vars <- s$vars
   nombre <- function(v) if (startsWith(v, "mr:")) mr_label(mrsets(d)[[sub("^mr:", "", v)]] %||% list(name = v)) else var_label(d, v)
   if (s$type == "multiple" && length(s$cross)) {
@@ -496,11 +665,22 @@ net_code <- function(s) {
   fun <- c(coincidencias = "surCoin", correlaciones = "netCorr", factorial = "surScat",
            loglineal = "logCoin", regresion = "glmCoin", multiple = "allNet")[[s$type]]
   args <- compact(list(
-    variables = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
-    dependiente = if (length(s$dep) && nzchar(s$dep)) paste0('"', s$dep, '"'),
+    vars = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
+    dep = if (length(s$dep) && any(nzchar(s$dep))) paste0("c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
     weight = if (nzchar(s$weight %||% "")) paste0('"', s$weight, '"'),
-    procedures = if (s$type %in% c("coincidencias", "multiple")) paste0('"', s$procedure %||% "Haberman", '"'),
-    significativas = if (isTRUE(s$signif)) "maxL = 0.05" else "maxL = 0.5",
+    procedures = if (s$type %in% c("coincidencias", "multiple")) {
+      p <- net_procedures(s)
+      if (length(p) == 1) paste0('"', p, '"') else paste0("c(", paste0('"', p, '"', collapse = ", "), ")")
+    },
+    method = if (s$type == "correlaciones") {
+      m <- cor_metodos_spec(s)
+      if (length(m) == 1) paste0('"', m, '"') else paste0("c(", paste0('"', m, '"', collapse = ", "), ")")
+    },
+    pairwise = if (s$type == "correlaciones" && isTRUE(s$pairwise)) "TRUE",
+    twotails = if (s$type == "loglineal" && isTRUE(s$twotails)) "TRUE",
+    pmax = if (s$type != "factorial") as.character(net_pmax(s)),
+    hide_neg = if (s$type == "regresion") if (isFALSE(s$hide_neg)) "FALSE" else "TRUE",
+    isolated = if (s$type == "regresion") if (isFALSE(s$isolated)) "FALSE" else "TRUE",
     community = if (nzchar(s$community %||% "")) paste0('"', s$community, '"'),
     main = if (nzchar(s$title %||% "")) paste0('"', s$title, '"'),
     language = '"es"'
@@ -526,9 +706,139 @@ net_code <- function(s) {
            if (length(s$nfactors)) paste0(", nfactors = ", s$nfactors),
            if (isFALSE(s$scale_axes)) ", scale_axes = FALSE",
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
-           if (length(s$dep) && nzchar(s$dep)) paste0(", dep = \"", s$dep, "\""),
+           if (length(s$dep) && any(nzchar(s$dep))) paste0(", dep = c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
-           ", signif = ", isTRUE(s$signif),
-           if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""), "))"),
+           if (s$type != "factorial") paste0(", pmax = ", as.character(net_pmax(s))),
+           if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
+           if (isFALSE(s$isolated)) ", isolated = FALSE",
+           if (length(s$method)) paste0(", method = \"", s$method, "\""),
+           if (isTRUE(s$pairwise)) ", pairwise = TRUE",
+           if (nzchar(s$labels %||% "")) paste0(", labels = \"", s$labels, "\""),
+           if (isTRUE(s$twotails)) ", twotails = TRUE",
+           if (length(s$otros)) paste0(", otros = c(", paste0('"', unlist(s$otros), '"', collapse = ", "), ")"),
+           if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""),
+           if (length(s$layout) && any(nzchar(s$layout))) paste0(", layout = ",
+             if (length(s$layout) > 1) paste0("c(", paste0('"', s$layout, '"', collapse = ", "), ")") else paste0('"', s$layout, '"')),
+           "))"),
     "plot(red)  # abre la red en el navegador") |> paste(collapse = "\n")
+}
+
+# Con la primera categoría como base, marginsTable pone una fila «ref.» por cada variable cualitativa.
+# Se quitan esas filas y cada categoría que queda se rotula «Variable: Categoría vs. Referencia».
+margins_vs_base <- function(cuerpo, cab, vs = TRUE) {
+  ef <- which(cab == "M.Ef.")
+  if (!length(ef) || !nrow(cuerpo)) return(cuerpo)
+  es_ref <- apply(cuerpo[, ef, drop = FALSE] == "ref.", 1, any)
+  et <- cuerpo[, 1]
+  refs <- et[es_ref]                                   # «Género: Mujer»
+  pref <- vapply(strsplit(refs, ": ", fixed = TRUE), `[`, "", 1)
+  cat_ref <- substring(refs, nchar(pref) + 3)
+  for (i in which(!es_ref)) {
+    k <- which(startsWith(et[i], paste0(pref, ": ")))
+    if (vs && length(k)) et[i] <- paste0(et[i], " vs. ", cat_ref[k[which.max(nchar(pref[k]))]])
+  }
+  cuerpo[, 1] <- et
+  cuerpo[!es_ref, , drop = FALSE]
+}
+
+# Efectos marginales de una regresión en red (netCoin::marginsTable), en partes: filas de datos,
+# fila de totales, pie (n y R² de cada modelo), nombres de columna y bloque (variable explicada) de
+# cada columna. marginsTable devuelve texto ya formateado («+0.9», «(0.06)», «***»).
+# Devuelve NULL si no se puede construir.
+margins_parts <- function(d, net, spec, contrast = "gw", vs = TRUE) {
+  m <- tryCatch({
+    # Las versiones de netCoin anteriores a la que corrige marginsTable buscan la columna «name»;
+    # con language = "es" se llama «nombre». Se renombra en una copia (no hace daño con las nuevas).
+    nm <- net$options$nodeName %||% "name"
+    if (nm != "name" && nm %in% names(net$nodes)) {
+      net$nodes$name <- net$nodes[[nm]]; net$nodes[[nm]] <- NULL; net$options$nodeName <- "name"
+    }
+    netCoin::marginsTable(net, contrast = contrast)
+  }, error = function(e) NULL)
+  if (is.null(m)) return(NULL)
+  grp <- attr(m, "group"); rn <- rownames(m); m <- unclass(m); attr(m, "group") <- NULL
+  # coma decimal, como en el resto de la aplicación («ref.» se deja: margins_vs_base lo busca)
+  m[, -1] <- ifelse(m[, -1] == "ref.", m[, -1], sub(".", ",", m[, -1], fixed = TRUE))
+  cuerpo <- m[!rn %in% c("totalRow", "row"), , drop = FALSE]
+  if (identical(contrast, "base")) cuerpo <- margins_vs_base(cuerpo, colnames(m), vs)
+  if (!nrow(cuerpo)) return(NULL)
+  # nombre de cada bloque: la variable explicada (con «: categoría» si es una dicotómica)
+  etiq <- function(g) {
+    if (!nzchar(g)) return("")
+    dep <- spec$dep[nzchar(spec$dep)]
+    if (g %in% dep) return(var_label(d, g))
+    for (v in dep) if (startsWith(g, paste0(v, "_"))) return(paste0(var_label(d, v), ": ", substring(g, nchar(v) + 2)))
+    g
+  }
+  list(cuerpo = cuerpo, total = m[rn == "totalRow", , drop = FALSE], pie = m[rn == "row", , drop = FALSE],
+       cab = colnames(m), gl = vapply(grp, etiq, ""))
+}
+
+# Tipos de columna que se pueden mostrar u ocultar (nombre en marginsTable → texto del control)
+margins_tipos <- c("(n)" = "Casos (n)", "Marg." = "Nivel marginal", "M.Ef." = "Efecto",
+                   "St.Er." = "Error estándar", "sig." = "Significación")
+
+# Nota con el n y la R² de cada modelo
+margins_note <- function(pr) {
+  if (nrow(pr$pie) < 2) return(NULL)
+  nota <- vapply(unique(pr$gl[nzchar(pr$gl)]), function(g) {
+    j <- which(pr$gl == g)
+    v <- function(i) { x <- pr$pie[i, j]; x[nzchar(x)][1] }
+    paste0(g, ": n = ", v(1), ", R² = ", v(2))
+  }, "")
+  paste(nota, collapse = " · ")
+}
+
+# La misma tabla como data.frame de texto, para guardarla en los resultados e incluirla en informes
+# y presentaciones: una columna por cada medida de cada variable explicada («Variable · Marg.»).
+# `tipos` son las medidas que se muestran (columnas de margins_tipos); NULL, todas.
+margins_df <- function(d, net, spec, tipos = NULL, contrast = "gw", vs = TRUE) {
+  pr <- margins_parts(d, net, spec, contrast, vs)
+  if (is.null(pr)) return(NULL)
+  # el n y la R² de cada modelo van en la columna «Marg.»: sin ella no se pueden mostrar
+  m <- if (is.null(tipos) || "Marg." %in% tipos) rbind(pr$total, pr$cuerpo, pr$pie) else rbind(pr$total, pr$cuerpo)
+  m[m[, 1] == "R2", 1] <- "R²"
+  nombres <- ifelse(nzchar(pr$gl), paste0(pr$gl, " · ", pr$cab), pr$cab)
+  nombres[1] <- "Variable"; nombres[2] <- "n"
+  df <- as.data.frame(m, stringsAsFactors = FALSE, optional = TRUE)
+  names(df) <- make.unique(nombres, sep = " ")
+  if (!is.null(tipos)) df <- df[c(TRUE, pr$cab[-1] %in% tipos)]
+  rownames(df) <- NULL
+  df
+}
+
+# Tabla de efectos marginales como tabla ordenable (reactable). Se guarda el número que hay detrás
+# de cada celda para ordenar bien, y se muestra el texto de marginsTable.
+margins_reactable <- function(d, net, spec, contrast = "gw", ocultas = character(), vs = TRUE) {
+  pr <- margins_parts(d, net, spec, contrast, vs)
+  if (is.null(pr)) return(NULL)
+  cuerpo <- pr$cuerpo; total <- pr$total; cab <- pr$cab; gl <- pr$gl
+  num <- function(x, estrellas) {
+    if (estrellas) return(nchar(x))
+    suppressWarnings(as.numeric(gsub("[^0-9eE.+-]", "", sub(",", ".", x, fixed = TRUE))))   # vacíos quedan como NA
+  }
+  ids <- paste0("c", seq_along(cab))
+  tab <- data.frame(cuerpo[, 1], stringsAsFactors = FALSE)
+  for (j in seq_along(cab)[-1]) tab[[j]] <- num(cuerpo[, j], cab[j] == "sig.")
+  names(tab) <- ids
+  cols <- lapply(seq_along(cab), function(j) {
+    local({
+      jj <- j
+      reactable::colDef(
+        name = if (jj == 1) "Variable" else cab[jj], align = if (jj == 1) "left" else "right",
+        minWidth = if (jj == 1) 190 else 70, sortNALast = TRUE,
+        show = !cab[jj] %in% ocultas,
+        cell = function(value, index) cuerpo[index, jj],
+        footer = if (nrow(total)) total[1, jj] else NULL)
+    })
+  })
+  names(cols) <- ids
+  grupos <- lapply(unique(gl[nzchar(gl)]), function(g) reactable::colGroup(name = g, columns = ids[gl == g]))
+  widget <- reactable::reactable(tab, columns = cols, columnGroups = if (length(grupos)) grupos,
+    sortable = TRUE, pagination = FALSE, compact = TRUE, striped = TRUE, highlight = TRUE,
+    language = reactable_es(), defaultColDef = reactable::colDef(headerStyle = list(whiteSpace = "nowrap")))
+  widget <- reactable_sort_memoria(widget)
+  # ids de las columnas de cada medida (una por variable explicada), para mostrarlas u ocultarlas
+  tipos <- stats::setNames(lapply(names(margins_tipos), function(t) ids[cab == t]), names(margins_tipos))
+  list(widget = widget, note = margins_note(pr), cab = cab, ids = tipos)
 }

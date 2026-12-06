@@ -1,6 +1,6 @@
 Package: caring2
 Title: caring2: Coincidencias en Encuestas
-Version: 0.9.0
+Version: 0.9.1
 Authors@R: c(
     person("Cristina", "Calvo-López", role = c("aut", "cre"), email = "gas@usal.es",
            comment = c(ORCID = "0000-0001-5039-1263")),
@@ -35,7 +35,7 @@ Imports:
     haven,
     readxl,
     data.table,
-    netCoin (>= 2.1.51),
+    netCoin (>= 2.1.52),
     survey,
     magick,
     openxlsx,

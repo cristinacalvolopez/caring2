@@ -306,13 +306,13 @@ help_text <- function() {
       tags$li(tags$strong("Datos. "), "Sube tu archivo (SPSS, Stata, R, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. ",
               c2("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios.")),
       tags$li(tags$strong("Explorar. "), c2("Elige una variable para ver su distribución o dos para cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística.")),
-      tags$li(tags$strong("Redes. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
+      tags$li(tags$strong("Analizar. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
       tags$li(tags$strong("Informes. "), "Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML.")
     ),
     tags$h3(class = "c-help-h", "Organizar las variables"),
     tags$ul(
       tags$li(tags$strong("Elegir varias. "), "En la lista de Datos, marca las casillas: aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas."),
-      tags$li(tags$strong("Grupos. "), "Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Explorar, Redes y las herramientas, para elegir un grupo entero de una vez. No cambian los datos."),
+      tags$li(tags$strong("Grupos. "), "Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Explorar, Analizar y las herramientas, para elegir un grupo entero de una vez. No cambian los datos."),
       tags$li(tags$strong("Ocultar. "), "Una variable oculta sigue en los datos, pero no aparece en las listas de los análisis. No es lo mismo que eliminarla."),
       tags$li(tags$strong("Renombrar y ordenar. "), "En Herramientas: renombra muchas variables con una expresión regular (con vista previa antes de aplicar) y ordénalas arrastrándolas, de la A a la Z, por grupos…"),
       tags$li("Todo queda en el historial, se puede quitar y aparece en el script de R.")),

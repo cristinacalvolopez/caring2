@@ -1,5 +1,5 @@
 # «Sobre tus datos» --------------------------------------------------------------------------------
-# Explicación del resultado que se está viendo (en Explorar y en Redes): qué variables entran y con
+# Explicación del resultado que se está viendo (en Explorar y en Analizar): qué variables entran y con
 # qué papel, cómo leer la tabla y el gráfico o la red, y qué significa cada estadístico calculado,
 # con sus valores. Se abre desde el botón «Sobre tus datos» de cada resultado.
 
@@ -139,8 +139,16 @@ explain_network <- function(d, spec, net) {
   sm <- net_summary(net)
   pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(" Los cálculos están ponderados por ", ex_var(d, spec$weight), ".") else ""
   vars <- spec$vars %||% character()
-  crit <- if (isFALSE(spec$signif)) "; se dibujan con un criterio amplio (p < 0,5), para ver también las relaciones débiles"
-          else "; solo se dibujan las <strong>estadísticamente significativas</strong> (p < 0,05)"
+  # Estadísticos de Coincidencias y Respuesta múltiple (el primero decide los enlaces)
+  proc <- if (spec$type %in% c("coincidencias", "multiple")) net_procedures(spec) else "Haberman"
+  nombre_med <- function(m) {
+    n <- names(similarity_measures)[similarity_measures == m][1]
+    if (is.na(n)) m else if (m == "Haberman") "Haberman (residuos ajustados)" else n
+  }
+  pm <- net_pmax(spec)
+  crit <- if (pm >= 1) "; se dibujan todas, sin filtrar por significación"
+          else if (pm > 0.05) paste0("; se dibujan con un criterio amplio (p < ", pmax_txt(pm), "), para ver también las relaciones débiles")
+          else paste0("; solo se dibujan las <strong>estadísticamente significativas</strong> (p < ", pmax_txt(pm), ")")
   if (isTRUE(spec$bonferroni)) crit <- paste0(crit, ", con la <strong>corrección de Bonferroni</strong> (más exigente cuando hay muchas comparaciones)")
   comunidades <- if (nzchar(spec$community %||% "")) ex_p("Las <strong>comunidades</strong> (método ", spec$community, ") agrupan los nodos más conectados entre sí; ",
                                                          "se pueden ver como zonas de color en la red.")
@@ -175,13 +183,22 @@ explain_network <- function(d, spec, net) {
                comunidades, filtro_grado),
         ex_sec("Los enlaces", ex_p("Una <strong>línea une dos ", if (t == "multiple") "opciones" else "categorías", "</strong> que aparecen juntas en los mismos casos ",
                                    "<strong>más de lo esperado</strong> si fueran independientes", crit, ". La medida es ",
-                                   names(similarity_measures)[similarity_measures == (spec$procedure %||% "Haberman")][1] %||% spec$procedure, "."),
+                                   if (length(proc) == 1) paste0(nombre_med(proc), ".")
+                                   else paste0(nombre_med(proc[1]), ", con su significación. Cada enlace lleva además: ",
+                                               paste(vapply(proc[-1], nombre_med, ""), collapse = ", "), ".")),
                ex_p("Que no haya línea no significa que nunca coincidan, sino que no lo hacen más de lo esperado por azar.")),
         ex_sec("Los números", recuento, pasa))
     },
     correlaciones = tagList(
       ex_sec("Qué se analiza", ex_p("Variables numéricas: ", ex_vars(d, vars), ". Correlación de ",
-                                    c(pearson = "Pearson (relación en línea recta)", spearman = "Spearman (por rangos)", kendall = "Kendall (por rangos)")[[spec$method %||% "pearson"]], ".", pond)),
+                                    c(pearson = "Pearson (relación en línea recta)", spearman = "Spearman (por rangos)", kendall = "Kendall (por rangos)",
+                                      partial = "Pearson <strong>parcial</strong> (cada pareja, quitando el efecto de las demás variables)",
+                                      dcor = "<strong>distancia</strong> corregida del sesgo (cerca de 0 si no hay relación; detecta también relaciones que no son rectas)")[[cor_metodos_spec(spec)[1]]], ".",
+                                    if (length(cor_metodos_spec(spec)) > 1)
+                                      paste0(" Los enlaces salen de este método; cada enlace lleva además la correlación de: ",
+                                             paste(vapply(cor_metodos_spec(spec)[-1], cor_metodo_nombre, ""), collapse = ", "), "."),
+                                    pond),
+             ex_p(cor_casos_texto(d, spec))),
       ex_sec("Los nodos", ex_p("Cada <strong>nodo es una variable</strong>."), comunidades, filtro_grado),
       ex_sec("Los enlaces", ex_p("Una <strong>línea une dos variables correlacionadas</strong>", crit, ". Su <strong>grosor</strong> y su <strong>color</strong> dependen del valor ",
                                  "de la correlación (entre −1 y 1): positiva si aumentan juntas, negativa si una sube cuando la otra baja."),
@@ -193,16 +210,24 @@ explain_network <- function(d, spec, net) {
       ex_sec("Los nodos", ex_p("Cada <strong>nodo es una categoría</strong>; su <strong>tamaño</strong> es su estimación en el modelo (cuánto pesa esa categoría) ",
                                "y su <strong>color</strong>, la variable a la que pertenece."), comunidades, filtro_grado),
       ex_sec("Los enlaces", ex_p("Una <strong>línea une dos categorías asociadas</strong>", crit, ". Su <strong>grosor</strong> es la estimación de la asociación: ",
-                                 "más gruesa cuanto más fuerte."),
+                                 "más gruesa cuanto más fuerte. ",
+                                 if (isTRUE(spec$twotails)) "Se contrasta por <strong>los dos lados</strong>: las líneas de otro color son asociaciones <strong>negativas</strong>, categorías que se dan juntas menos de lo esperado."
+                                 else "Se contrasta por un solo lado: solo se dibujan las asociaciones <strong>positivas</strong>, las que se dan juntas más de lo esperado."),
              if (identical(as.integer(spec$order %||% 2), 3L)) ex_p("Con orden 3 también se estiman asociaciones entre tres categorías a la vez.")),
       ex_sec("Los números", recuento, pasa)),
     regresion = tagList(
-      ex_sec("Qué se analiza", ex_p("Variable <strong>dependiente</strong> (la que se quiere explicar): ", ex_var(d, spec$dep), "."),
+      ex_sec("Qué se analiza", ex_p(if (length(spec$dep) > 1) "Variables <strong>dependientes</strong> (las que se quieren explicar, una ecuación para cada una): " else "Variable <strong>dependiente</strong> (la que se quiere explicar): ", ex_vars(d, spec$dep), "."),
              ex_p("Variables <strong>independientes</strong> (explicativas): ", ex_vars(d, setdiff(vars, spec$dep)), ". Cada efecto se mide manteniendo constantes las demás.", pond)),
-      ex_sec("Los nodos", ex_p("Los nodos son la variable dependiente y las categorías o variables explicativas; el <strong>color</strong> indica la variable a la que pertenece cada uno.")),
+      ex_sec("Los nodos", ex_p("Los nodos son la variable dependiente y las categorías o variables explicativas; el <strong>color</strong> indica la variable a la que pertenece cada uno."),
+             if (!isFALSE(spec$isolated)) ex_p("Los nodos que se quedan <strong>sin ningún enlace visible</strong> no se dibujan.")),
       ex_sec("Los enlaces", ex_p("Una <strong>línea</strong> indica un <strong>efecto sobre la variable dependiente</strong>", crit, ". ",
                                  "Su <strong>color</strong> depende del coeficiente (positivo: la aumenta; negativo: la reduce) y su <strong>grosor</strong>, de la evidencia ",
-                                 "del efecto (cuanto menor la p, más gruesa).")),
+                                 "del efecto (cuanto menor la p, más gruesa)."),
+             if (!isFALSE(spec$hide_neg)) ex_p("Se muestran <strong>solo los efectos positivos</strong>; para ver también los negativos, desmarca «Ocultar los efectos negativos»."),
+             if (length(spec$dep) > 1) ex_p("Cada variable dependiente tiene su propia ecuación, con las mismas variables explicativas; los casos con datos perdidos en cualquiera de ellas se excluyen de todas.")),
+      ex_sec("La tabla de efectos marginales", ex_p("Debajo de la red, cada fila es una categoría (o una variable numérica) y cada bloque, una variable dependiente. ",
+             "«Marg.» es el nivel esperado de la dependiente en esa categoría; «M.Ef.», su diferencia con la base elegida (la media ponderada o la primera categoría de la variable, «vs.»); ",
+             "«St.Er.», el error estándar y «sig.», las estrellas de significación. Pulsa el título de una columna para ordenar.")),
       ex_sec("Los números", recuento, pasa)),
     evolucion = tagList(
       ex_sec("Qué se analiza", ex_p("Cada caso (", ex_var(d, spec$name), ") es un periodo que va de ", ex_var(d, spec$start), " a ", ex_var(d, spec$end), "."),
