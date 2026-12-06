@@ -1,3 +1,13 @@
+# Las copias HTML que guarda la app (save_html_copy) van a una carpeta temporal en todos los tests:
+# sin esto se crearía `caring/` dentro de tests/testthat y ensuciaría el repositorio.
+local({
+  dir <- tempfile("caring-html-")
+  Sys.setenv(CARING_HTML_DIR = dir)
+  e <- new.env()
+  reg.finalizer(e, function(x) unlink(dir, recursive = TRUE), onexit = TRUE)
+  assign(".caring_html_guard", e, envir = globalenv())   # vive lo que la sesión de tests
+})
+
 # Cada test usa una carpeta de almacenamiento y una base de datos temporales.
 local_storage <- function(env = parent.frame()) {
   dir <- withr::local_tempdir("caring-test-", .local_envir = env)
