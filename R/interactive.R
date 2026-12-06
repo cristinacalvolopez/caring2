@@ -231,6 +231,17 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
         full$object$stats <- margins_note(margins_parts(d, net, spec, spec$margins_contrast %||% "gw")) %||% ""
         full$object$spec <- spec
         save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
+      } else if (identical(full$kind, "tabla") && identical(spec$type, "loglineal")) {
+        # tabla de asociaciones de un log-lineal: se rehace la red y su tabla
+        if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
+        net <- suppressWarnings(suppressMessages(net_build(d, spec)))
+        tab <- loglin_df(net, spec$tabla_cols)
+        if (is.null(tab)) stop("sin tabla")
+        full$title <- paste0("Asociaciones · ", spec$title %||% "")
+        full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
+        full$object$stats <- loglin_ajuste(net)
+        full$object$spec <- spec
+        save_table_png(tab, full$title, file.path(rdir, paste0(r$id, ".png")))
       } else if (full$kind %in% c("grafico", "tabla")) {
         x <- explore_from_spec(d, spec)
         if (!is.null(x$error)) stop(x$error)

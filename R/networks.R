@@ -103,6 +103,30 @@ layout_methods <- c(
   "Cuadrícula" = "grid", "MDS" = "mds", "DrL" = "drl", "Force Atlas 2" = "Force-Atlas-2"
 )
 
+# Disposiciones que se pueden marcar (la automática es no marcar ninguna)
+layout_planes <- layout_methods[nzchar(layout_methods)]
+
+# Ayuda de cada disposición: se muestra al acercar el ratón
+layout_help <- c(
+  fruchterman.reingold = "Fuerzas: los nodos se repelen y los enlaces los acercan",
+  kamada.kawai = "Fuerzas, con las distancias de la red: bueno en redes pequeñas",
+  circle = "Todos los nodos en un círculo", star = "Un nodo en el centro y los demás alrededor",
+  grid = "Nodos en una cuadrícula", mds = "Escalamiento multidimensional de las distancias entre nodos",
+  drl = "Fuerzas para redes grandes (más lento)", `Force-Atlas-2` = "Fuerzas con la gravedad de Force Atlas 2"
+)
+
+# Disposición que se le pasa a netCoin. spec$layout puede ser un texto (informes antiguos), vacío
+# (la automática) o varios nombres: cada uno añade un plano, que se rotula con su nombre en español.
+# Devuelve NULL (automática), un nombre, o una lista con nombre de cada plano.
+net_layout <- function(x) {
+  x <- unique(as.character(unlist(x)))
+  x <- x[!is.na(x) & nzchar(x)]
+  if (!length(x)) return(NULL)
+  if (length(x) == 1) return(x)
+  lab <- names(layout_planes)[match(x, layout_planes)]
+  as.list(stats::setNames(x, ifelse(is.na(lab), x, lab)))
+}
+
 # spec: list(type, vars, dep, weight, signif, procedure, community, layout,
 #            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex,
 #            axes, procrustes)
@@ -117,7 +141,7 @@ net_build <- function(d, spec) {
     main = nz(spec$title),
     note = nz(spec$note),
     community = nz(spec$community),
-    layout = nz(spec$layout),
+    layout = net_layout(spec$layout),
     degreeFilter = if (isTRUE(spec$degree > 0)) spec$degree,
     cex = if (!is.null(spec$cex) && spec$cex != 1) spec$cex
   ))
@@ -199,7 +223,8 @@ net_build <- function(d, spec) {
       check_types(d, vars, "cat", min_need)
       do.call(netCoin::logCoin, c(compact(list(
         data = d[c(vars, w)], variables = vars, weight = w,
-        order = spec$order %||% 2, pmax = maxL, color = "variable")), common))
+        # logCoin llama «var» (y no «variable») a la columna con la variable de cada categoría
+        order = spec$order %||% 2, pmax = maxL, color = "var")), common))
     },
     regresion = {
       dep <- spec$dep[nzchar(spec$dep)]
@@ -256,7 +281,7 @@ net_build <- function(d, spec) {
     trayectorias = {
       fit <- sem_fit(d, spec$model, w)
       g <- sem_graph(fit, sem_parse(spec$model))
-      if (!nzchar(spec$layout %||% "")) common$layout <- g$layout
+      if (is.null(net_layout(spec$layout))) common$layout <- g$layout
       args <- c(list(nodes = g$nodes, links = g$links, name = "nombre", color = "tipo", shape = "tipo",
                      lwidth = "|beta|", lcolor = "beta", linkBipolar = TRUE, showArrows = TRUE,
                      ltext = "texto"), common)

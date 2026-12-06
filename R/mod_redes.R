@@ -34,7 +34,8 @@ mod_redes_ui <- function(id) {
                 div(class = "small-2", textOutput(ns("net_info"), inline = TRUE))),
             uiOutput(ns("net_actions"))),
           uiOutput(ns("net_view")),
-          uiOutput(ns("net_margins")))
+          uiOutput(ns("net_margins")),
+          uiOutput(ns("net_loglin")))
       )
     )
   )
@@ -284,8 +285,18 @@ mod_redes_server <- function(id, ctx) {
         if ("signif" %in% o) checkboxInput(ns("signif"), "Mostrar solo relaciones significativas (p < 0,05)", value = keep("signif", TRUE)),
         if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
         if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
+        # Disposiciones de los nodos, en su propio panel plegado, como los conglomerados. Cada una marcada
+        # añade un plano que se elige en el gráfico; sin marcar ninguna se usa la automática (fuerzas).
+        if ("layout" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Disposición de los nodos",
+            checkboxGroupInput(ns("layout"), NULL, inline = TRUE,
+              choiceNames = lapply(names(layout_planes), function(n) tags$span(n, title = layout_help[[layout_planes[[n]]]])),
+              choiceValues = unname(layout_planes), selected = keep("layout", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Sin marcar ninguna, la automática (fuerzas). Cada disposición marcada añade un plano que eliges en el propio gráfico; ",
+              "con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más."))),
         if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
-          selected = keep("community", "louvain")),
+          selected = keep("community", "")),
         if ("labels" %in% o) selectInput(ns("labels"), "Nombres de los nodos", node_label_styles,
           selected = keep("labels", "legible"))
       )
@@ -309,7 +320,6 @@ mod_redes_server <- function(id, ctx) {
         if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
                                             value = keep("min_freq", 0), min = 0),
         if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
-        if ("layout" %in% o) selectInput(ns("layout"), "Disposición de los nodos", layout_methods, selected = keep("layout", "")),
         sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1)
       )
     })
@@ -498,6 +508,57 @@ mod_redes_server <- function(id, ctx) {
       showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
     })
 
+    # Tabla de asociaciones del log-lineal: los enlaces de la red con su efecto, error, z y p.
+    # Igual que la de márgenes: las casillas de medidas se aplican en el navegador, sin redibujar.
+    loglin_ok <- reactiveVal(FALSE)
+    loglin_sel <- function() {
+      if (is.null(input$loglin_cols) && !loglin_ok()) NULL else (input$loglin_cols %||% character())
+    }
+    loglin <- reactive({
+      req(current$net, identical(current$spec$type, "loglineal"))
+      sel <- isolate(loglin_sel())
+      loglin_reactable(current$net, ocultas = if (is.null(sel)) character() else setdiff(names(loglin_tipos), sel))
+    })
+    output$net_loglin <- renderUI({
+      req(current$net, identical(current$spec$type, "loglineal"))
+      if (is.null(isolate(loglin()))) return(NULL)
+      ajuste <- loglin_ajuste(current$net)
+      div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
+        tags$h3(style = "font-size:17px", "Asociaciones del modelo"),
+        p(class = "c-hint", "Cada fila es un enlace de la red: cuánto más frecuentes son juntas las categorías de lo que se espera ",
+          "teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal). Pulsa el título de una columna para ordenar. ",
+          "* p < 0,05, ** p < 0,01, *** p < 0,001."),
+        checkboxGroupInput(ns("loglin_cols"), "Columnas que se muestran", inline = TRUE,
+          choices = stats::setNames(names(loglin_tipos), loglin_tipos), selected = names(loglin_tipos)),
+        reactable::reactableOutput(ns("loglin_table")),
+        div(style = "margin-top:10px", actionButton(ns("add_loglin"), "+ Añadir la tabla al informe", class = "btn-primary")),
+        if (nzchar(ajuste)) div(class = "small-2", style = "margin-top:8px", ajuste))
+    })
+    output$loglin_table <- reactable::renderReactable(loglin()$widget)
+    observeEvent(input$loglin_cols, ignoreNULL = FALSE, {
+      if (!is.null(input$loglin_cols)) loglin_ok(TRUE)
+      sel <- loglin_sel(); lg <- isolate(loglin())
+      if (is.null(sel) || is.null(lg)) return()
+      session$sendCustomMessage("caring-hide-columns",
+        list(id = ns("loglin_table"), hidden = as.list(unname(lg$ids[!names(lg$ids) %in% sel]))))
+    })
+    observeEvent(input$add_loglin, {
+      req(current$net, identical(current$spec$type, "loglineal"))
+      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      sel <- loglin_sel()
+      tab <- loglin_df(current$net, sel)
+      if (is.null(tab)) return(showNotification("No hay asociaciones que mostrar: la red no tiene enlaces.", type = "error"))
+      titulo <- paste0("Asociaciones · ", current$title)
+      png <- tempfile(fileext = ".png")
+      on.exit(unlink(png))
+      save_table_png(tab, titulo, png)
+      sp <- c(current$spec, list(tabla_cols = sel))
+      obj <- list(table = tab, subtitle = current$title, spec = sp, stats = loglin_ajuste(current$net))
+      save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
+      ctx$results_changed()
+      showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+    })
+
     observeEvent(input$about, {
       req(current$net)
       about_modal(tryCatch(explain_network(data(), current$spec, current$net),
@@ -612,7 +673,10 @@ net_code <- function(s) {
            ", signif = ", isTRUE(s$signif),
            if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
            if (isFALSE(s$isolated)) ", isolated = FALSE",
-           if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""), "))"),
+           if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""),
+           if (length(s$layout) && any(nzchar(s$layout))) paste0(", layout = ",
+             if (length(s$layout) > 1) paste0("c(", paste0('"', s$layout, '"', collapse = ", "), ")") else paste0('"', s$layout, '"')),
+           "))"),
     "plot(red)  # abre la red en el navegador") |> paste(collapse = "\n")
 }
 
