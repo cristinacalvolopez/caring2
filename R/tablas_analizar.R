@@ -228,12 +228,337 @@ coef_reactable <- function(d, net, spec, ocultas = character()) {
   tabla_medidas(tab, defs, coef_tipos, ocultas)
 }
 
+# Relaciones entre categorías y frecuencias (Coincidencias y Respuesta múltiple) -------------------
+# Las dos tablas salen de la red: los enlaces (parejas de categorías u opciones con sus estadísticos) y
+# los nodos (cuántos casos tiene cada una). Los nombres pueden ser los de las variables o las etiquetas.
+
+# Una fila por nodo, con su nombre de las dos maneras: `ident` (nombre de la variable: «genero:Hombre») y
+# `etiq` («Hombre (Género)»), y por separado la variable o el conjunto (`grupo`, `grupo_id`) y la categoría u
+# opción (`opcion`, `opcion_id`), con su frecuencia `n` y su porcentaje `pct`.
+nodos_tabla <- function(d, net, spec) {
+  nd <- net$nodes
+  if (is.null(nd) || !nrow(nd)) return(NULL)
+  id <- as.character(nd[[net$options$nodeName %||% "nombre"]] %||% rownames(nd))
+  fc <- intersect(c("frecuencia", "frequency"), names(nd))[1]          # netCoin la traduce con language = "es"
+  n <- if (!is.na(fc)) as.numeric(nd[[fc]]) else rep(NA_real_, length(id))
+  pct <- if ("%" %in% names(nd)) as.numeric(nd[["%"]]) else rep(NA_real_, length(id))
+  if (identical(spec$type, "multiple")) {
+    mr <- attr(net, "mr_nodos", exact = TRUE)
+    i <- if (is.null(mr)) rep(NA_integer_, length(id)) else match(id, mr$nombre)
+    pick <- function(k, alt) if (is.null(mr)) alt else ifelse(is.na(i), alt, mr[[k]][i])
+    grupo <- pick("grupo", if ("grupo" %in% names(nd)) as.character(nd$grupo) else rep("", length(id)))
+    opcion <- pick("opcion", id)
+    out <- data.frame(id = id, etiq = id, ident = pick("ident", id), grupo = grupo, grupo_id = pick("grupo_id", grupo),
+                      opcion = opcion, opcion_id = pick("opcion_id", opcion), stringsAsFactors = FALSE)
+  } else {
+    vars <- as.character(spec$vars)
+    v <- vapply(id, function(x) {
+      h <- vars[startsWith(x, paste0(vars, ":"))]
+      if (length(h)) h[which.max(nchar(h))] else NA_character_
+    }, "", USE.NAMES = FALSE)
+    cat <- ifelse(is.na(v), id, substring(id, nchar(ifelse(is.na(v), "", v)) + 2))
+    grupo <- vapply(v, function(x) if (is.na(x) || !x %in% names(d)) "" else var_label(d, x), "", USE.NAMES = FALSE)
+    out <- data.frame(id = id, etiq = ifelse(is.na(v), id, paste0(cat, " (", grupo, ")")), ident = id, grupo = grupo,
+                      grupo_id = ifelse(is.na(v), "", v), opcion = cat, opcion_id = cat, stringsAsFactors = FALSE)
+  }
+  out$n <- n; out$pct <- pct
+  out
+}
+
+# Columna de los enlaces de cada estadístico (netCoin llama «Russell» al relativo)
+medida_columna <- function(m) ifelse(m == "relative", "Russell", m)
+
+nombre_medida <- function(m) {
+  if (identical(m, "Haberman")) return("Haberman")
+  n <- names(similarity_measures)[similarity_measures == m][1]
+  if (is.na(n)) m else n
+}
+
+# Estadísticos que la red calculó y que están de verdad en los enlaces (los informes antiguos, con una sola medida)
+rel_medidas <- function(spec, links = NULL) {
+  m <- net_procedures(spec)
+  if (!is.null(links)) m <- m[medida_columna(m) %in% names(links)]
+  m
+}
+
+# Medidas que se pueden mostrar u ocultar: los estadísticos de esta red y después p, S y la significación
+rel_tipos <- function(spec) {
+  m <- net_procedures(spec)
+  c(stats::setNames(vapply(m, function(x) if (x == "Haberman") "Haberman (residuo ajustado)" else nombre_medida(x), ""), m),
+    p = "p (unilateral)", S = "Valor S (−log₂ p)", `Sig.` = "Significación")
+}
+
+# Decimales de cada estadístico: las coincidencias son casos (con decimales solo si hay pesos)
+med_dig <- function(m, v) switch(m, Haberman = 2, coincidences = if (all(abs(v - round(v)) < 1e-9, na.rm = TRUE)) 0 else 1, expected = 1, 3)
+
+# Una fila por enlace: las dos categorías (con `nombres` = "nombre" o "etiqueta"), cada estadístico, p y S.
+# Devuelve NULL si la red no tiene enlaces.
+rel_parts <- function(d, net, spec, nombres = "nombre") {
+  lk <- net$links
+  if (is.null(lk) || !nrow(lk) || !all(c("Source", "Target") %in% names(lk))) return(NULL)
+  nd <- nodos_tabla(d, net, spec)
+  campo <- if (identical(nombres, "etiqueta")) "etiq" else "ident"
+  nom <- function(x) { x <- as.character(x); i <- match(x, nd$id); ifelse(is.na(i), x, nd[[campo]][i]) }
+  m <- rel_medidas(spec, lk)
+  df <- data.frame(a = nom(lk$Source), b = nom(lk$Target), stringsAsFactors = FALSE)
+  for (x in m) df[[x]] <- lk[[medida_columna(x)]]
+  df$p <- if ("p(Z)" %in% names(lk)) lk[["p(Z)"]] else NA_real_
+  df$s <- s_valor(df$p)
+  if (length(m)) df <- df[order(-df[[m[1]]]), , drop = FALSE]
+  attr(df, "medidas") <- m
+  df
+}
+
+rel_df <- function(d, net, spec, tipos = NULL) {
+  pr <- rel_parts(d, net, spec, spec$tabla_nombres %||% "nombre")
+  if (is.null(pr)) return(NULL)
+  if (is.null(tipos)) tipos <- names(rel_tipos(spec))
+  df <- data.frame(`Categoría 1` = pr$a, `Categoría 2` = pr$b, check.names = FALSE, stringsAsFactors = FALSE)
+  for (m in attr(pr, "medidas")) if (m %in% tipos) df[[nombre_medida(m)]] <- fmt_num(pr[[m]], med_dig(m, pr[[m]]))
+  if ("p" %in% tipos) df$p <- fmt_p_tabla(pr$p)
+  if ("S" %in% tipos) df$S <- fmt_num(pr$s, 1)
+  if ("Sig." %in% tipos) df$`Sig.` <- stars_p(pr$p)
+  df
+}
+
+rel_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character()) {
+  pr <- rel_parts(d, net, spec, nombres)
+  if (is.null(pr)) return(NULL)
+  m <- attr(pr, "medidas")
+  tab <- data.frame(c1 = pr$a, c2 = pr$b, stringsAsFactors = FALSE)
+  defs <- list(list(id = "c1", name = "Categoría 1", align = "left", minWidth = 200),
+               list(id = "c2", name = "Categoría 2", align = "left", minWidth = 200))
+  for (k in seq_along(m)) {
+    id <- paste0("m", k); tab[[id]] <- pr[[m[k]]]
+    defs[[length(defs) + 1]] <- local({
+      dg <- med_dig(m[k], pr[[m[k]]])
+      list(id = id, name = nombre_medida(m[k]), tipo = m[k], minWidth = 90, cell = function(v) fmt_num(v, dg))
+    })
+  }
+  tab$cp <- pr$p; tab$cs <- pr$s; tab$cg <- nchar(stars_p(pr$p))
+  defs <- c(defs, list(
+    list(id = "cp", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
+    list(id = "cs", name = "S", tipo = "S", minWidth = 60, cell = function(v) fmt_num(v, 1)),
+    list(id = "cg", name = "Sig.", tipo = "Sig.", minWidth = 60, cell = function(v) strrep("*", v))))
+  tabla_medidas(tab, defs, rel_tipos(spec), ocultas, orden = if (length(m)) stats::setNames(list("desc"), "m1"))
+}
+
+rel_nota <- function(d, net, spec) {
+  pr <- rel_parts(d, net, spec)
+  if (is.null(pr)) return("")
+  paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de categorías que coinciden más de lo esperado",
+         if (isFALSE(spec$signif)) " (criterio amplio, p < 0,5)" else " (p < 0,05)",
+         if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ".")
+}
+
+frec_tipos <- c(n = "Frecuencia", pct = "Porcentaje")
+
+# Una fila por categoría u opción: variable (o conjunto), categoría (u opción), casos y porcentaje.
+# `nombres` = "etiqueta" o "nombre" (el de la variable).
+frec_parts <- function(d, net, spec, nombres = "etiqueta") {
+  nd <- nodos_tabla(d, net, spec)
+  if (is.null(nd)) return(NULL)
+  et <- !identical(nombres, "nombre")
+  data.frame(grupo = if (et) nd$grupo else nd$grupo_id, opcion = if (et) nd$opcion else nd$opcion_id,
+             n = nd$n, pct = nd$pct, stringsAsFactors = FALSE)
+}
+
+frec_cab <- function(spec) if (identical(spec$type, "multiple")) c("Conjunto o variable", "Opción") else c("Variable", "Categoría")
+
+frec_nota <- function(d, net, spec) {
+  w <- spec$weight %||% ""
+  paste0("Porcentaje sobre el total de casos",
+         if (nzchar(w) && w %in% names(d)) paste0("; frecuencias ponderadas por «", var_label(d, w), "»"), ".")
+}
+
+frec_df <- function(d, net, spec, tipos = NULL) {
+  pr <- frec_parts(d, net, spec, spec$tabla_nombres %||% "etiqueta")
+  if (is.null(pr)) return(NULL)
+  if (is.null(tipos)) tipos <- names(frec_tipos)
+  cab <- frec_cab(spec)
+  df <- data.frame(check.names = FALSE, stringsAsFactors = FALSE, a = pr$grupo, b = pr$opcion)
+  names(df) <- cab
+  if (!any(nzchar(pr$grupo))) df[[cab[1]]] <- NULL
+  if ("n" %in% tipos) df$`Casos` <- fmt_num(pr$n, if (all(abs(pr$n - round(pr$n)) < 1e-9, na.rm = TRUE)) 0 else 1)
+  if ("pct" %in% tipos) df$`%` <- fmt_num(pr$pct, 1)
+  df
+}
+
+frec_reactable <- function(d, net, spec, nombres = "etiqueta", ocultas = character()) {
+  pr <- frec_parts(d, net, spec, nombres)
+  if (is.null(pr)) return(NULL)
+  cab <- frec_cab(spec)
+  tab <- data.frame(c1 = pr$grupo, c2 = pr$opcion, c3 = pr$n, c4 = pr$pct, stringsAsFactors = FALSE)
+  dg <- if (all(abs(pr$n - round(pr$n)) < 1e-9, na.rm = TRUE)) 0 else 1
+  defs <- list(
+    list(id = "c1", name = cab[1], align = "left", minWidth = 150, show = any(nzchar(pr$grupo))),
+    list(id = "c2", name = cab[2], align = "left", minWidth = 200),
+    list(id = "c3", name = "Casos", tipo = "n", minWidth = 80, cell = function(v) fmt_num(v, dg)),
+    list(id = "c4", name = "%", tipo = "pct", minWidth = 70, cell = function(v) fmt_num(v, 1)))
+  tabla_medidas(tab, defs, frec_tipos, ocultas)
+}
+
+# Correlaciones -----------------------------------------------------------------------------------
+# Los nodos son variables y los enlaces, correlaciones: una tabla con cada pareja y otra con los
+# descriptivos de cada variable.
+
+# Casos que entran: los completos en todas las variables (por defecto) o los disponibles en cada pareja
+cor_casos <- function(d, spec) {
+  vars <- intersect(as.character(spec$vars), names(d))
+  w <- spec$weight %||% ""
+  ok <- if (nzchar(w) && w %in% names(d)) !is.na(d[[w]]) else rep(TRUE, nrow(d))
+  m <- as.matrix(!is.na(d[vars])) & ok
+  cp <- crossprod(m + 0)
+  list(total = nrow(d), completos = sum(rowSums(!m) == 0),
+       pares = if (length(vars) > 1) range(cp[upper.tri(cp)]) else c(NA, NA))
+}
+
+cor_casos_texto <- function(d, spec) {
+  pc <- cor_casos(d, spec)
+  if (isTRUE(spec$pairwise) && !identical(cor_metodos_spec(spec)[1], "partial"))
+    paste0("Cada correlación usa los casos con datos en sus dos variables (entre ", fmt_int(pc$pares[1]), " y ",
+           fmt_int(pc$pares[2]), " de ", fmt_int(pc$total), ").")
+  else if (pc$completos == pc$total) paste0("Se han usado los ", fmt_int(pc$total), " casos.")
+  else paste0("Se han usado ", fmt_int(pc$completos), " de ", fmt_int(pc$total), " casos: los que tienen datos en todas las variables.")
+}
+
+# Medidas que se pueden mostrar u ocultar: la correlación del método principal, sus z, p, S y significación,
+# el n de cada pareja (solo «por pares») y, por cada método añadido, su correlación y su p
+cor_tipos <- function(spec) {
+  m <- cor_metodos_spec(spec)
+  c(r = paste0("Correlación (", cor_metodo_nombre(m[1]), ")"),
+    if (isTRUE(spec$pairwise)) c(n = "Casos (n)"),
+    z = "z", p = "p", S = "Valor S (−log₂ p)", `Sig.` = "Significación",
+    if (length(m) > 1) stats::setNames(paste0(vapply(m[-1], cor_metodo_nombre, ""), " (correlación y p)"), m[-1]))
+}
+
+cor_nombre_var <- function(d, x, nombres) {
+  if (identical(nombres, "etiqueta")) vapply(as.character(x), function(v) if (v %in% names(d)) var_label(d, v) else v, "", USE.NAMES = FALSE)
+  else as.character(x)
+}
+
+# Una fila por enlace, de mayor a menor correlación en valor absoluto. NULL si la red no tiene enlaces.
+cor_parts <- function(d, net, spec, nombres = "nombre") {
+  lk <- net$links
+  if (is.null(lk) || !nrow(lk) || !all(c("Source", "Target", "value") %in% names(lk))) return(NULL)
+  col <- function(k) if (k %in% names(lk)) lk[[k]] else rep(NA_real_, nrow(lk))
+  df <- data.frame(a = cor_nombre_var(d, lk$Source, nombres), b = cor_nombre_var(d, lk$Target, nombres),
+                   r = lk$value, n = col("n"), z = col("z"), p = col("p"), stringsAsFactors = FALSE)
+  df$s <- s_valor(df$p)
+  m <- cor_metodos_spec(spec)
+  for (x in m[-1]) { df[[x]] <- col(x); df[[paste0("p_", x)]] <- col(paste0("p(", x, ")")) }
+  df <- df[order(-abs(df$r)), , drop = FALSE]
+  attr(df, "metodos") <- m
+  df
+}
+
+cor_df <- function(d, net, spec, tipos = NULL) {
+  pr <- cor_parts(d, net, spec, spec$tabla_nombres %||% "nombre")
+  if (is.null(pr)) return(NULL)
+  if (is.null(tipos)) tipos <- names(cor_tipos(spec))
+  m <- attr(pr, "metodos")
+  df <- data.frame(`Variable 1` = pr$a, `Variable 2` = pr$b, check.names = FALSE, stringsAsFactors = FALSE)
+  if ("r" %in% tipos) df$`Correlación` <- fmt_num(pr$r, 3)
+  if ("n" %in% tipos && any(!is.na(pr$n))) df$n <- fmt_int(pr$n)
+  if ("z" %in% tipos) df$z <- fmt_num(pr$z, 2)
+  if ("p" %in% tipos) df$p <- fmt_p_tabla(pr$p)
+  if ("S" %in% tipos) df$S <- fmt_num(pr$s, 1)
+  if ("Sig." %in% tipos) df$`Sig.` <- stars_p(pr$p)
+  for (x in m[-1]) if (x %in% tipos) {
+    df[[cor_metodo_nombre(x)]] <- fmt_num(pr[[x]], 3)
+    df[[paste0("p (", cor_metodo_nombre(x), ")")]] <- fmt_p_tabla(pr[[paste0("p_", x)]])
+  }
+  df
+}
+
+cor_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character()) {
+  pr <- cor_parts(d, net, spec, nombres)
+  if (is.null(pr)) return(NULL)
+  m <- attr(pr, "metodos")
+  tab <- data.frame(c1 = pr$a, c2 = pr$b, cr = pr$r, cn = pr$n, cz = pr$z, cp = pr$p, cs = pr$s,
+                    cg = nchar(stars_p(pr$p)), stringsAsFactors = FALSE)
+  defs <- list(
+    list(id = "c1", name = "Variable 1", align = "left", minWidth = 180),
+    list(id = "c2", name = "Variable 2", align = "left", minWidth = 180),
+    list(id = "cr", name = "Correlación", tipo = "r", minWidth = 100, cell = function(v) fmt_num(v, 3)),
+    list(id = "cn", name = "n", tipo = "n", minWidth = 60, show = any(!is.na(pr$n)), cell = function(v) fmt_int(v)),
+    list(id = "cz", name = "z", tipo = "z", minWidth = 60, cell = function(v) fmt_num(v, 2)),
+    list(id = "cp", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
+    list(id = "cs", name = "S", tipo = "S", minWidth = 60, cell = function(v) fmt_num(v, 1)),
+    list(id = "cg", name = "Sig.", tipo = "Sig.", minWidth = 60, cell = function(v) strrep("*", v)))
+  for (k in seq_along(m)[-1]) {
+    ir <- paste0("x", k); ip <- paste0("y", k)
+    tab[[ir]] <- pr[[m[k]]]; tab[[ip]] <- pr[[paste0("p_", m[k])]]
+    defs <- c(defs, list(
+      list(id = ir, name = cor_metodo_nombre(m[k]), tipo = m[k], minWidth = 90, cell = function(v) fmt_num(v, 3)),
+      list(id = ip, name = paste0("p (", cor_metodo_nombre(m[k]), ")"), tipo = m[k], minWidth = 90, cell = function(v) fmt_p_tabla(v))))
+  }
+  tabla_medidas(tab, defs, cor_tipos(spec), ocultas)
+}
+
+cor_nota <- function(d, net, spec) {
+  pr <- cor_parts(d, net, spec)
+  if (is.null(pr)) return("")
+  paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de variables correlacionadas",
+         if (isFALSE(spec$signif)) " (criterio amplio, p < 0,5)" else " (p < 0,05)",
+         if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ". ",
+         "Los enlaces salen de la correlación de ", cor_metodo_nombre(attr(pr, "metodos")[1]), ". ", cor_casos_texto(d, spec))
+}
+
+desc_tipos <- c(n = "Casos (n)", media = "Media", sd = "Desviación típica", min = "Mínimo", max = "Máximo")
+
+# Una fila por variable (nodo): casos, media, desviación típica, mínimo y máximo, como los calculó la red
+desc_parts <- function(d, net, spec, nombres = "etiqueta") {
+  nd <- net$nodes
+  if (is.null(nd) || !nrow(nd)) return(NULL)
+  id <- as.character(nd[[net$options$nodeName %||% "nombre"]] %||% rownames(nd))
+  fc <- intersect(c("frecuencia", "frequency"), names(nd))[1]
+  col <- function(k) if (!is.na(k) && k %in% names(nd)) as.numeric(nd[[k]]) else rep(NA_real_, length(id))
+  data.frame(variable = cor_nombre_var(d, id, nombres), n = col(fc), media = col("mean"), sd = col("std"),
+             min = col("min"), max = col("max"), stringsAsFactors = FALSE)
+}
+
+desc_nota <- function(d, net, spec) {
+  w <- spec$weight %||% ""
+  paste0(if (nzchar(w) && w %in% names(d)) paste0("Medias y desviaciones típicas ponderadas por «", var_label(d, w), "». "),
+         cor_casos_texto(d, spec))
+}
+
+desc_df <- function(d, net, spec, tipos = NULL) {
+  pr <- desc_parts(d, net, spec, spec$tabla_nombres %||% "etiqueta")
+  if (is.null(pr)) return(NULL)
+  if (is.null(tipos)) tipos <- names(desc_tipos)
+  df <- data.frame(Variable = pr$variable, stringsAsFactors = FALSE)
+  if ("n" %in% tipos) df$n <- fmt_num(pr$n, if (all(abs(pr$n - round(pr$n)) < 1e-9, na.rm = TRUE)) 0 else 1)
+  if ("media" %in% tipos) df$Media <- fmt_num(pr$media, 2)
+  if ("sd" %in% tipos) df$`Desv. típica` <- fmt_num(pr$sd, 2)
+  if ("min" %in% tipos) df$`Mínimo` <- fmt_num(pr$min, 2)
+  if ("max" %in% tipos) df$`Máximo` <- fmt_num(pr$max, 2)
+  df
+}
+
+desc_reactable <- function(d, net, spec, nombres = "etiqueta", ocultas = character()) {
+  pr <- desc_parts(d, net, spec, nombres)
+  if (is.null(pr)) return(NULL)
+  dg <- if (all(abs(pr$n - round(pr$n)) < 1e-9, na.rm = TRUE)) 0 else 1
+  tab <- data.frame(c1 = pr$variable, c2 = pr$n, c3 = pr$media, c4 = pr$sd, c5 = pr$min, c6 = pr$max, stringsAsFactors = FALSE)
+  defs <- list(
+    list(id = "c1", name = "Variable", align = "left", minWidth = 220),
+    list(id = "c2", name = "n", tipo = "n", minWidth = 70, cell = function(v) fmt_num(v, dg)),
+    list(id = "c3", name = "Media", tipo = "media", minWidth = 80, cell = function(v) fmt_num(v, 2)),
+    list(id = "c4", name = "Desv. típica", tipo = "sd", minWidth = 90, cell = function(v) fmt_num(v, 2)),
+    list(id = "c5", name = "Mínimo", tipo = "min", minWidth = 80, cell = function(v) fmt_num(v, 2)),
+    list(id = "c6", name = "Máximo", tipo = "max", minWidth = 80, cell = function(v) fmt_num(v, 2)))
+  tabla_medidas(tab, defs, desc_tipos, ocultas)
+}
+
 # Proveedores de tabla ---------------------------------------------------------------------
 # Cada tabla de Analizar se describe con una lista; el módulo (mod_redes.R) y refresh_results() solo
 # usan esto, así que añadir una tabla nueva es añadir un proveedor y registrarlo en tabla_proveedores():
-#   type               tipo de análisis al que acompaña (puede haber varias tablas por tipo)
+#   type               tipo o tipos de análisis a los que acompaña (puede haber varias tablas por tipo)
 #   titulo, resultado  encabezado sobre la tabla y prefijo del título del resultado guardado
-#   tipos              medidas que se pueden mostrar u ocultar (id → texto de la casilla)
+#   tipos              medidas que se pueden mostrar u ocultar (id → texto de la casilla); si depende de
+#                      la receta, una función(spec) (véase tipos_prov())
 #   opts(input)        opciones propias leídas de la interfaz (lista; vacía si no hay)
 #   ui_extra(ns, op)   controles propios (o NULL) y hint(op), el texto de ayuda
 #   build(d, net, spec, op, ocultas)  → list(widget, note, ids): la tabla ordenable, la nota
@@ -244,12 +569,17 @@ coef_reactable <- function(d, net, spec, ocultas = character()) {
 #   tipos_spec(spec)                  medidas guardadas en la receta (NULL = todas)
 #   vacio                             aviso si no hay tabla
 tabla_proveedores <- function() {
-  l <- list(margenes = prov_margenes(), coeficientes = prov_coeficientes(), asociaciones = prov_loglineal())
+  l <- list(margenes = prov_margenes(), coeficientes = prov_coeficientes(), asociaciones = prov_loglineal(),
+            relaciones = prov_relaciones(), frecuencias = prov_frecuencias(),
+            correlaciones = prov_correlaciones(), descriptivos = prov_descriptivos())
   Map(function(p, k) c(p, list(clave = k)), l, names(l))
 }
 
+# Las medidas que se pueden mostrar u ocultar en una tabla, según la receta del análisis
+tipos_prov <- function(pv, spec) if (is.function(pv$tipos)) pv$tipos(spec) else pv$tipos
+
 # Las tablas de un tipo de análisis (la primera es la de por defecto)
-tablas_de <- function(type) Filter(function(p) identical(p$type, type), tabla_proveedores())
+tablas_de <- function(type) Filter(function(p) type %in% p$type, tabla_proveedores())
 
 # La tabla `clave` de un tipo; sin clave (resultados guardados antes de que hubiera varias), la primera.
 tabla_proveedor <- function(type, clave = NULL) {
@@ -300,6 +630,90 @@ prov_coeficientes <- function() list(
   spec_extra = function(op, tipos) list(tabla = "coeficientes", tabla_cols = tipos),
   tipos_spec = function(spec) spec$tabla_cols,
   vacio = "No se han podido preparar los coeficientes: hace falta una versión más reciente de netCoin.")
+
+# Opciones comunes de las tablas de categorías o variables: nombres de las variables o etiquetas
+nombres_ui <- function(id, ns, op, label = "Nombres de las categorías") shiny::radioButtons(ns(id), label, inline = TRUE,
+  choices = c("Nombres de las variables" = "nombre", "Etiquetas" = "etiqueta"), selected = op$nombres)
+
+prov_correlaciones <- function() list(
+  type = "correlaciones",
+  titulo = "Relaciones entre variables", resultado = "Relaciones", tipos = cor_tipos,
+  opts = function(input) list(nombres = input$tabla_nombres_correlaciones %||% "nombre"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_correlaciones", ns, op, "Nombres de las variables"),
+  hint = function(op) paste0(
+    "Cada fila es un enlace de la red: la correlación entre dos variables, de mayor a menor en valor absoluto. ",
+    "La p es la probabilidad de encontrar una correlación así de grande por azar si no hubiera relación, y S = −log₂(p): ",
+    "p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. ",
+    "* p < 0,05, ** p < 0,01, *** p < 0,001."),
+  build = function(d, net, spec, op, ocultas) {
+    r <- cor_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
+    if (!is.null(r)) r$note <- cor_nota(d, net, spec)
+    r
+  },
+  df = function(d, net, spec, tipos) cor_df(d, net, spec, tipos),
+  nota = function(d, net, spec) cor_nota(d, net, spec),
+  spec_extra = function(op, tipos) list(tabla = "correlaciones", tabla_cols = tipos, tabla_nombres = op$nombres),
+  tipos_spec = function(spec) spec$tabla_cols,
+  vacio = "No hay correlaciones que mostrar: la red no tiene enlaces.")
+
+prov_descriptivos <- function() list(
+  type = "correlaciones",
+  titulo = "Descriptivos de las variables", resultado = "Descriptivos", tipos = desc_tipos,
+  opts = function(input) list(nombres = input$tabla_nombres_descriptivos %||% "etiqueta"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_descriptivos", ns, op, "Nombres de las variables"),
+  hint = function(op) paste0(
+    "Casos, media, desviación típica, mínimo y máximo de cada variable, tal como entran en las correlaciones ",
+    "(con pesos, medias y desviaciones ponderadas). Pulsa el título de una columna para ordenar."),
+  build = function(d, net, spec, op, ocultas) {
+    r <- desc_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
+    if (!is.null(r)) r$note <- desc_nota(d, net, spec)
+    r
+  },
+  df = function(d, net, spec, tipos) desc_df(d, net, spec, tipos),
+  nota = function(d, net, spec) desc_nota(d, net, spec),
+  spec_extra = function(op, tipos) list(tabla = "descriptivos", tabla_cols = tipos, tabla_nombres = op$nombres),
+  tipos_spec = function(spec) spec$tabla_cols,
+  vacio = "No hay descriptivos que mostrar.")
+
+prov_relaciones <- function() list(
+  type = c("coincidencias", "multiple"),
+  titulo = "Relaciones entre categorías", resultado = "Relaciones", tipos = rel_tipos,
+  opts = function(input) list(nombres = input$tabla_nombres_relaciones %||% "nombre"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_relaciones", ns, op),
+  hint = function(op) paste0(
+    "Cada fila es un enlace de la red: dos categorías (u opciones) que aparecen juntas más de lo esperado si fueran independientes. ",
+    "Haberman es el residuo tipificado ajustado: cuanto mayor, más coinciden de lo esperado. La p es la probabilidad ",
+    "(unilateral) de que coincidan tanto o más solo por azar, y S = −log₂(p): p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. ",
+    "Pulsa el título de una columna para ordenar. * p < 0,05, ** p < 0,01, *** p < 0,001."),
+  build = function(d, net, spec, op, ocultas) {
+    r <- rel_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
+    if (!is.null(r)) r$note <- rel_nota(d, net, spec)
+    r
+  },
+  df = function(d, net, spec, tipos) rel_df(d, net, spec, tipos),
+  nota = function(d, net, spec) rel_nota(d, net, spec),
+  spec_extra = function(op, tipos) list(tabla = "relaciones", tabla_cols = tipos, tabla_nombres = op$nombres),
+  tipos_spec = function(spec) spec$tabla_cols,
+  vacio = "No hay relaciones que mostrar: la red no tiene enlaces.")
+
+prov_frecuencias <- function() list(
+  type = c("coincidencias", "multiple"),
+  titulo = "Frecuencias", resultado = "Frecuencias", tipos = frec_tipos,
+  opts = function(input) list(nombres = input$tabla_nombres_frecuencias %||% "etiqueta"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_frecuencias", ns, op),
+  hint = function(op) paste0(
+    "Cuántos casos tienen cada categoría (o marcan cada opción) y qué porcentaje del total son. ",
+    "Con pesos, las frecuencias son ponderadas. Pulsa el título de una columna para ordenar."),
+  build = function(d, net, spec, op, ocultas) {
+    r <- frec_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
+    if (!is.null(r)) r$note <- frec_nota(d, net, spec)
+    r
+  },
+  df = function(d, net, spec, tipos) frec_df(d, net, spec, tipos),
+  nota = function(d, net, spec) frec_nota(d, net, spec),
+  spec_extra = function(op, tipos) list(tabla = "frecuencias", tabla_cols = tipos, tabla_nombres = op$nombres),
+  tipos_spec = function(spec) spec$tabla_cols,
+  vacio = "No hay frecuencias que mostrar.")
 
 prov_loglineal <- function() list(
   type = "loglineal",

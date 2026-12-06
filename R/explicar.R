@@ -139,6 +139,12 @@ explain_network <- function(d, spec, net) {
   sm <- net_summary(net)
   pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(" Los cálculos están ponderados por ", ex_var(d, spec$weight), ".") else ""
   vars <- spec$vars %||% character()
+  # Estadísticos de Coincidencias y Respuesta múltiple (el primero decide los enlaces)
+  proc <- if (spec$type %in% c("coincidencias", "multiple")) net_procedures(spec) else "Haberman"
+  nombre_med <- function(m) {
+    n <- names(similarity_measures)[similarity_measures == m][1]
+    if (is.na(n)) m else if (m == "Haberman") "Haberman (residuos ajustados)" else n
+  }
   crit <- if (isFALSE(spec$signif)) "; se dibujan con un criterio amplio (p < 0,5), para ver también las relaciones débiles"
           else "; solo se dibujan las <strong>estadísticamente significativas</strong> (p < 0,05)"
   if (isTRUE(spec$bonferroni)) crit <- paste0(crit, ", con la <strong>corrección de Bonferroni</strong> (más exigente cuando hay muchas comparaciones)")
@@ -175,13 +181,22 @@ explain_network <- function(d, spec, net) {
                comunidades, filtro_grado),
         ex_sec("Los enlaces", ex_p("Una <strong>línea une dos ", if (t == "multiple") "opciones" else "categorías", "</strong> que aparecen juntas en los mismos casos ",
                                    "<strong>más de lo esperado</strong> si fueran independientes", crit, ". La medida es ",
-                                   names(similarity_measures)[similarity_measures == (spec$procedure %||% "Haberman")][1] %||% spec$procedure, "."),
+                                   if (length(proc) == 1) paste0(nombre_med(proc), ".")
+                                   else paste0(nombre_med(proc[1]), ", con su significación. Cada enlace lleva además: ",
+                                               paste(vapply(proc[-1], nombre_med, ""), collapse = ", "), ".")),
                ex_p("Que no haya línea no significa que nunca coincidan, sino que no lo hacen más de lo esperado por azar.")),
         ex_sec("Los números", recuento, pasa))
     },
     correlaciones = tagList(
       ex_sec("Qué se analiza", ex_p("Variables numéricas: ", ex_vars(d, vars), ". Correlación de ",
-                                    c(pearson = "Pearson (relación en línea recta)", spearman = "Spearman (por rangos)", kendall = "Kendall (por rangos)")[[spec$method %||% "pearson"]], ".", pond)),
+                                    c(pearson = "Pearson (relación en línea recta)", spearman = "Spearman (por rangos)", kendall = "Kendall (por rangos)",
+                                      partial = "Pearson <strong>parcial</strong> (cada pareja, quitando el efecto de las demás variables)",
+                                      dcor = "<strong>distancia</strong> corregida del sesgo (cerca de 0 si no hay relación; detecta también relaciones que no son rectas)")[[cor_metodos_spec(spec)[1]]], ".",
+                                    if (length(cor_metodos_spec(spec)) > 1)
+                                      paste0(" Los enlaces salen de este método; cada enlace lleva además la correlación de: ",
+                                             paste(vapply(cor_metodos_spec(spec)[-1], cor_metodo_nombre, ""), collapse = ", "), "."),
+                                    pond),
+             ex_p(cor_casos_texto(d, spec))),
       ex_sec("Los nodos", ex_p("Cada <strong>nodo es una variable</strong>."), comunidades, filtro_grado),
       ex_sec("Los enlaces", ex_p("Una <strong>línea une dos variables correlacionadas</strong>", crit, ". Su <strong>grosor</strong> y su <strong>color</strong> dependen del valor ",
                                  "de la correlación (entre −1 y 1): positiva si aumentan juntas, negativa si una sube cuando la otra baja."),

@@ -218,14 +218,27 @@ mod_redes_server <- function(id, ctx) {
     output$main_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        if ("procedure" %in% o) selectInput(ns("procedure"), "Unir dos categorías cuando…",
-          stats::setNames(similarity_measures,
-            ifelse(names(similarity_measures) == "Haberman (residuos ajustados)",
-                   "coinciden más de lo esperado (Haberman)", names(similarity_measures))),
-          selected = keep("procedure", "Haberman")),
-        if ("method" %in% o) selectInput(ns("method"), "Tipo de correlación",
-          c("Pearson (relación lineal)" = "pearson", "Spearman (por rangos)" = "spearman", "Kendall (por rangos, muestras pequeñas)" = "kendall"),
+        if ("method" %in% o) selectInput(ns("method"), "Tipo de correlación", cor_metodos,
           selected = keep("method", "pearson")),
+        # Coincidencias y Respuesta múltiple: Haberman (con su significación) decide siempre qué enlaces se dibujan;
+        # los demás estadísticos son columnas de más en los enlaces. En Correlaciones, el método de arriba decide
+        # los enlaces y estos son otros métodos. Panel plegado, como las disposiciones.
+        if ("otros" %in% o && "method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Otros métodos",
+            checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
+              choiceNames = lapply(names(cor_metodos), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[cor_metodos[[n]]]])),
+              choiceValues = unname(cor_metodos), selected = keep("otros", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Los enlaces salen del tipo de correlación elegido arriba. Cada método marcado añade su correlación y su p a los enlaces ",
+              "y a la tabla; no cambia qué enlaces salen. Kendall y Distancia no admiten pesos."))),
+        if ("otros" %in% o && !"method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel("Otros estadísticos",
+            checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
+              choiceNames = lapply(names(otros_estadisticos), function(n) tags$span(n, title = otros_ayuda[[otros_estadisticos[[n]]]])),
+              choiceValues = unname(otros_estadisticos), selected = keep("otros", NULL)),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Se unen dos categorías cuando coinciden más de lo esperado (Haberman, con su significación). ",
+              "Cada estadístico marcado se añade a los enlaces como una columna más; no cambia qué enlaces salen."))),
         if ("order" %in% o) radioButtons(ns("order"), "Orden del modelo log-lineal",
           c("2 · asociaciones entre pares" = 2, "3 · también entre tríos" = 3), selected = keep("order", 2)),
         # Los ejes (forma de construir el plano) van en su propio panel plegado, igual que los conglomerados.
@@ -296,8 +309,12 @@ mod_redes_server <- function(id, ctx) {
               "con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más."))),
         if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
           selected = keep("community", "")),
-        if ("labels" %in% o) selectInput(ns("labels"), "Nombres de los nodos", node_label_styles,
-          selected = keep("labels", "legible"))
+        if ("labels" %in% o) {
+          # en las redes de variables solo hay dos maneras: la etiqueta o el nombre de la variable
+          est <- if (identical(input$type, "correlaciones")) node_label_styles_var else node_label_styles
+          sel <- keep("labels", "legible")
+          selectInput(ns("labels"), "Nombres de los nodos", est, selected = if (sel %in% est) sel else "legible")
+        }
       )
     })
 
@@ -311,9 +328,23 @@ mod_redes_server <- function(id, ctx) {
         selected = if (!is.null(cur) && cur %in% sel) cur else "")
     })
 
+    # En Correlaciones, «Otros métodos» no repite el método principal
+    observe({
+      if (!identical(input$type, "correlaciones")) return()
+      ch <- cor_metodos[cor_metodos != (input$method %||% "pearson")]
+      updateCheckboxGroupInput(session, "otros",
+        choiceNames = lapply(names(ch), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[ch[[n]]]])),
+        choiceValues = unname(ch), selected = intersect(isolate(input$otros), ch))
+    })
+
     output$adv_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
+        if ("pairwise" %in% o) tagList(
+          checkboxInput(ns("pairwise"), "Usar en cada pareja todos los casos disponibles", value = keep("pairwise", FALSE)),
+          p(class = "c-hint", style = "margin-top:-8px",
+            "Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. ",
+            "La correlación parcial siempre usa solo los casos completos.")),
         if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
                                                value = keep("bonferroni", FALSE)),
         if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
@@ -337,9 +368,10 @@ mod_redes_server <- function(id, ctx) {
            signif = if ("signif" %in% o) isTRUE(input$signif),
            hide_neg = if ("hide_neg" %in% o) isTRUE(input$hide_neg),
            isolated = if ("isolated" %in% o) isTRUE(input$isolated),
-           procedure = val("procedure", input$procedure), method = val("method", input$method),
+           otros = val("otros", as.character(input$otros)), method = val("method", input$method),
            community = val("community", input$community), layout = val("layout", input$layout),
            bonferroni = if ("bonferroni" %in% o) isTRUE(input$bonferroni),
+           pairwise = if ("pairwise" %in% o) isTRUE(input$pairwise),
            min_freq = val("min_freq", input$min_freq), degree = val("degree", input$degree),
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
@@ -455,7 +487,7 @@ mod_redes_server <- function(id, ctx) {
         pv <- prov(); s <- input[[id("tabla_cols")]]
         if (is.null(pv) || (is.null(s) && !ok())) return(NULL)
         # las casillas de otro análisis (aún sin recrear) no valen para este
-        if (length(s) && !all(s %in% names(pv$tipos))) return(NULL)
+        if (length(s) && !all(s %in% names(tipos_prov(pv, current$spec)))) return(NULL)
         s %||% character()
       }
       tabla <- reactive({
@@ -463,7 +495,7 @@ mod_redes_server <- function(id, ctx) {
         pv <- prov(); req(pv)
         s <- isolate(sel())
         pv$build(data(), current$net, current$spec, op(),
-                 ocultas = if (is.null(s)) character() else setdiff(names(pv$tipos), s))
+                 ocultas = if (is.null(s)) character() else setdiff(names(tipos_prov(pv, current$spec)), s))
       })
       output[[id("tabla_table")]] <- reactable::renderReactable(tabla()$widget)
       output[[id("tabla_hint")]] <- renderUI({ pv <- prov(); req(pv); p(class = "c-hint", pv$hint(op())) })
@@ -513,8 +545,9 @@ mod_redes_server <- function(id, ctx) {
           uiOutput(ns(rx$id("tabla_hint"))),
           div(class = "d-flex flex-wrap column-gap-4",
             pv$ui_extra(ns, isolate(rx$op())),
-            checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
-              choices = stats::setNames(names(pv$tipos), pv$tipos), selected = names(pv$tipos))),
+            { tp <- tipos_prov(pv, current$spec)
+              checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
+                choices = stats::setNames(names(tp), tp), selected = names(tp)) }),
           reactable::reactableOutput(ns(rx$id("tabla_table"))),
           div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), "+ Añadir la tabla al informe", class = "btn-primary")),
           uiOutput(ns(rx$id("tabla_note"))))
@@ -602,7 +635,15 @@ net_code <- function(s) {
     vars = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
     dep = if (length(s$dep) && any(nzchar(s$dep))) paste0("c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
     weight = if (nzchar(s$weight %||% "")) paste0('"', s$weight, '"'),
-    procedures = if (s$type %in% c("coincidencias", "multiple")) paste0('"', s$procedure %||% "Haberman", '"'),
+    procedures = if (s$type %in% c("coincidencias", "multiple")) {
+      p <- net_procedures(s)
+      if (length(p) == 1) paste0('"', p, '"') else paste0("c(", paste0('"', p, '"', collapse = ", "), ")")
+    },
+    method = if (s$type == "correlaciones") {
+      m <- cor_metodos_spec(s)
+      if (length(m) == 1) paste0('"', m, '"') else paste0("c(", paste0('"', m, '"', collapse = ", "), ")")
+    },
+    pairwise = if (s$type == "correlaciones" && isTRUE(s$pairwise)) "TRUE",
     signif = if (s$type != "factorial") if (isTRUE(s$signif)) "TRUE" else "FALSE",
     hide_neg = if (s$type == "regresion") if (isFALSE(s$hide_neg)) "FALSE" else "TRUE",
     isolated = if (s$type == "regresion") if (isFALSE(s$isolated)) "FALSE" else "TRUE",
@@ -636,6 +677,9 @@ net_code <- function(s) {
            ", signif = ", isTRUE(s$signif),
            if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
            if (isFALSE(s$isolated)) ", isolated = FALSE",
+           if (length(s$method)) paste0(", method = \"", s$method, "\""),
+           if (isTRUE(s$pairwise)) ", pairwise = TRUE",
+           if (length(s$otros)) paste0(", otros = c(", paste0('"', unlist(s$otros), '"', collapse = ", "), ")"),
            if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""),
            if (length(s$layout) && any(nzchar(s$layout))) paste0(", layout = ",
              if (length(s$layout) > 1) paste0("c(", paste0('"', s$layout, '"', collapse = ", "), ")") else paste0('"', s$layout, '"')),
