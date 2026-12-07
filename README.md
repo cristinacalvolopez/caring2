@@ -49,12 +49,21 @@ setwd("ruta/donde/esta/caring2")   # la carpeta que has descargado
 source("iniciar.R")
 ```
 
+Si prefieres instalarlo como paquete, después basta una instrucción desde cualquier carpeta:
+
+```r
+remotes::install_github("cristinacalvolopez/caring2")   # solo la primera vez
+caring2::iniciar()
+```
+
 Se abre el navegador con la página de acceso. Para probar sin registrarte, pulsa
 **Probar sin cuenta** y después **Usar datos de demostración**.
 
 ## Dónde se guardan los datos
 
-Todo se guarda en la carpeta `storage/`, que no se sube a GitHub:
+Todo se guarda en la carpeta `storage/`, que no se sube a GitHub. Con `caring2::iniciar()`,
+si la carpeta actual no tiene datos, `storage/` y `caring/` se crean en la carpeta de datos
+del usuario (`tools::R_user_dir("caring2", "data")`):
 
 | Qué | Dónde |
 |---|---|

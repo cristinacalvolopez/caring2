@@ -1,6 +1,6 @@
 Package: caring2
 Title: caring2: Coincidencias en Encuestas
-Version: 0.9.2
+Version: 0.9.3
 Authors@R: c(
     person("Cristina", "Calvo-López", role = c("aut", "cre"), email = "gas@usal.es",
            comment = c(ORCID = "0000-0001-5039-1263")),
