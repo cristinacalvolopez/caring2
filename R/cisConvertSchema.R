@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvertSchema.R, sin cambios.
+# Copiado de sortCIS 0.5.1 (Modesto Escobar, GPL-3), R/cisConvertSchema.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -31,7 +31,10 @@
                   "^estudios (de la persona entrevistada|del entrevistado)"),
   laboral     = "^situacion laboral",
   profesional = "^situacion profesional",
-  clase       = "^clase social subjetiva"
+  clase       = "^clase social subjetiva",
+  ecivil      = "^estado civil",
+  ocupacion   = "^ocupacion (de la persona entrevistada|del entrevistado)",
+  ingresos    = c("^nivel de ingresos( netos)? del hogar", "^ingresos del hogar")
 )
 
 # Frequency of attendance at religious services: needed to tell
@@ -95,12 +98,21 @@
                              Otra = 7)),
   clase       = list(lab = "Clase subjetiva",
                      val = c(`Alta/medio alta` = 1, Media = 2, Trabajador = 3,
-                             Baja = 4, Otras = 9))
+                             Baja = 4, Otras = 9)),
+  ecivil      = list(lab = "Estado civil",
+                     val = c("Casado/a" = 1, "Soltero/a" = 2,
+                             "Separado/a, divorciado/a o viudo/a" = 3)),
+  # The categories of these two are those of each study
+  ocupacion   = list(lab = "Ocupaci\u00f3n",
+                     val = setNames(numeric(0), character(0))),
+  ingresos    = list(lab = "Ingresos del hogar",
+                     val = setNames(numeric(0), character(0)))
 )
 
 # Variables with a natural order among their categories: they come out
 # as ordered factors. The others, as unordered factors.
-.CIS_ORDINAL <- c("generacion", "edad", "ideologia", "estudios", "clase")
+.CIS_ORDINAL <- c("generacion", "edad", "ideologia", "estudios", "clase",
+                  "ingresos")
 
 # Do the missing values of this variable go as explicit levels (TRUE) or
 # to NA (FALSE)? 'NAs' is what was passed to cisConvert():
@@ -117,11 +129,11 @@
   !name %in% NAs
 }
 
-# The explicit missing levels of the eight harmonized variables: always
+# The explicit missing levels of the eleven harmonized variables: always
 # both levels, even if the study has no cases in one, so that they stack.
 .CIS_MISSING_LEVELS <- c("N.S.", "N.C.")
 
-# Turns the eight schema variables into factors, with the levels in the
+# Turns the eleven schema variables into factors, with the levels in the
 # order of the codes. All the levels of the schema are set, even if the
 # study has no cases in some (G. 98 in a 2026 barometer): this way the
 # factors of two different studies are equal and stack without surprises.
@@ -129,9 +141,15 @@
 # end, according to 'reasons' (see .cis_reason); without a reason, they
 # stay NA.
 .cis_to_factors <- function(out, NAs = TRUE, reasons = list()) {
-  for (cc in names(.CIS_SCHEMA)) {
-    val <- .CIS_SCHEMA[[cc]]$val
+  for (cc in intersect(names(.CIS_SCHEMA), names(out))) {
+    # The labels of the column itself: in 'ingresos' and 'ocupacion' they
+    # depend on the study
+    val <- attr(out[[cc]], "labels")
+    if (is.null(val)) val <- .CIS_SCHEMA[[cc]]$val
     val <- val[order(val)]
+    # Income from low to high, even if code 1 is the top bracket
+    if (cc == "ingresos" && length(val) &&
+        grepl("^mas de", .cis_norm(names(val)[1]))) val <- rev(val)
     is_ord <- cc %in% .CIS_ORDINAL
     f <- factor(as.numeric(out[[cc]]), levels = unname(val),
                 labels = names(val), ordered = is_ord)
@@ -140,7 +158,7 @@
       if (is.null(m)) m <- rep(NA_character_, length(f))
       txt <- as.character(f)
       txt[is.na(txt)] <- m[is.na(txt)]
-      f <- factor(txt, levels = c(names(val), .CIS_MISSING_LEVELS),
+      f <- factor(txt, levels = unique(c(names(val), .CIS_MISSING_LEVELS)),
                   ordered = is_ord)
       attr(f, "missingLevels") <- .CIS_MISSING_LEVELS
     }
@@ -180,7 +198,8 @@
 }
 
 .CIS_OUTPUT <- c("estudio", "cues", "orden", "numentr", "genero", "generacion",
-                 "edad", "ideologia", "religion", "estudios", "actividad", "clase")
+                 "edad", "ideologia", "religion", "estudios", "actividad", "clase",
+                 "ecivil")
 
 # ---------------------------------------------------------------------
 # Fieldwork year of the studies of the series.

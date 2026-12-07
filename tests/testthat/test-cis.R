@@ -41,8 +41,9 @@ test_that("un estudio del CIS se armoniza como paso del historial", {
   expect_false(any(c("laboral", "profesional") %in% names(x)))
   expect_true(all(c("SEXO", "EDAD_ORIG", "P1") %in% names(x)))     # las originales siguen (EDAD choca con edad)
   expect_false(anyDuplicated(tolower(names(x))) > 0)               # nada choca en SPSS
-  expect_equal(names(x)[1:3], c("orden", "numentr", "genero"))
+  expect_equal(names(x)[seq_len(length(cis_armonizadas) + 2)], c("orden", "numentr", cis_armonizadas))
   expect_true(is.factor(x$genero))
+  expect_false(any(c("N.S.", "N.C.") %in% unlist(lapply(x[cis_armonizadas], levels))))
   expect_match(step_label(rec[[1]]), "CIS \\(estudio 3577\\)")
 
   # se puede seguir trabajando encima y quitar el paso si nada depende de él
@@ -81,8 +82,10 @@ test_that("con un estudio real da lo mismo que sortCIS", {
   skip_if_not_installed("sortCIS")
   x <- cis_armonizar(read_any(f), f)
   utils::capture.output(s <- sortCIS::cis_sociodem(f, salida = "completo", escribir = FALSE, avisos = FALSE,
-                                                   tabla = tempfile(fileext = ".tsv")))
-  for (v in c("genero", "generacion", "edad", "ideologia", "religion", "estudios", "actividad", "clase")) {
+                                                   tabla = tempfile(fileext = ".tsv"), NAs = TRUE))
+  s <- groupGenerations(as.data.frame(s))
+  expect_equal(names(x)[seq_along(cis_armonizadas) + 2], cis_armonizadas)
+  for (v in cis_armonizadas) {
     expect_equal(as.character(x[[v]]), as.character(s[[v]]), info = v)
   }
   expect_true(all(c("escideol", "ESCIDEOL_ORIG") %in% names(x)))

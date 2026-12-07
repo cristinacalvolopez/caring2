@@ -9,6 +9,10 @@
 
 cis_ext <- c("sav", "dta")
 
+# Las armonizadas, en el orden en que caring2 las pone en los datos
+cis_armonizadas <- c("genero", "generacion", "edad", "ecivil", "ideologia", "religion",
+                     "estudios", "actividad", "ocupacion", "ingresos", "clase")
+
 # ¿Es un estudio del CIS? Devuelve NULL o list(estudio, conceptos).
 # Lee solo las primeras filas: bastan las etiquetas. Usa los mismos patrones con
 # los que cisConvert() detecta cada concepto.
@@ -48,20 +52,23 @@ cis_choques <- function(original, recipe, archivo, estudio = NULL) {
 # memoria por archivo, porque la receta se vuelve a aplicar a menudo.
 cis_cache <- new.env(parent = emptyenv())
 
+# NAs = TRUE: en todas las armonizadas los N.S. y N.C. son valores perdidos (sortCIS,
+# por defecto, los deja como categorías en las que no tienen orden).
 cis_convertido <- function(archivo, estudio = NULL) {
   if (!file.exists(archivo)) stop("No encuentro el archivo del estudio del CIS: ", archivo)
   inf <- file.info(archivo)
   key <- paste(normalizePath(archivo), inf$size, as.numeric(inf$mtime), estudio %||% "")
   if (!is.null(cis_cache[[key]])) return(cis_cache[[key]])
   utils::capture.output(conv <- suppressWarnings(cisConvert(
-    archivo, output = "full", study = estudio, write = FALSE, verbose = FALSE)))
+    archivo, output = "full", study = estudio, write = FALSE, verbose = FALSE, NAs = TRUE)))
   ext <- file_ext(archivo)
   orig <- suppressWarnings(if (ext == "dta") haven::read_dta(archivo, n_max = 0) else read_sav_fecha(archivo, n_max = 0))
-  conv <- standardize_data(as.data.frame(conv))
+  # las generaciones antiguas con menos del 3 % se unen a la primera que llega
+  conv <- standardize_data(groupGenerations(as.data.frame(conv)))
   # nuevas: las armonizadas (siempre, aunque el archivo ya traiga una con ese
   # nombre) y las escalas y Likert convertidas, que van en minúsculas. Las
   # originales que cisConvert() renombra con _ORIG ya están en los datos.
-  harm <- intersect(c("orden", "numentr", setdiff(.CIS_OUTPUT, c("estudio", "cues"))), names(conv))
+  harm <- intersect(c("orden", "numentr", cis_armonizadas), names(conv))
   otras <- setdiff(names(conv), c(clean_names(names(orig)), harm))
   nuevas <- c(harm, otras[!grepl("_ORIG[0-9]*$", otras)])
   r <- list(datos = conv[nuevas], n = nrow(conv))
@@ -74,8 +81,11 @@ cis_convertido <- function(archivo, estudio = NULL) {
 #'
 #' Aplica cisConvert() (de sortCIS, incluida en caring2) al archivo original del
 #' estudio y añade a `datos`, delante, las variables armonizadas (genero,
-#' generacion, edad, ideologia, religion, estudios, actividad, clase),
-#' las claves orden y numentr, y las escalas y Likert convertidas.
+#' generacion, edad, ecivil, ideologia, religion, estudios, actividad, ocupacion,
+#' ingresos, clase),
+#' las claves orden y numentr, y las escalas y Likert convertidas. En las armonizadas,
+#' los N.S. y N.C. quedan como valores perdidos, y en `generacion` las generaciones
+#' antiguas con menos del 3 % de los casos se unen a la siguiente (ver groupGenerations()).
 #' @param datos data.frame leído con read_any() del mismo archivo
 #' @param archivo ruta del .sav o .dta original del CIS
 #' @param estudio número de estudio (por defecto, el que traiga el archivo)

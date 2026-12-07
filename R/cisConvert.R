@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvert.R, sin cambios.
+# Copiado de sortCIS 0.5.1 (Modesto Escobar, GPL-3), R/cisConvert.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -31,21 +31,21 @@
 #'   By default, the name of the input file with the suffix `_soc`.
 #' @param output Which columns the output file carries:
 #'   \describe{
-#'     \item{`"short"`}{The keys plus the eight recoded variables. Always the
+#'     \item{`"short"`}{The keys plus the eleven recoded variables. Always the
 #'       same columns in the same order: this is the one that guarantees
 #'       that two files stack. The default.}
 #'     \item{`"audit"`}{The above plus the raw variables each one comes
 #'       from, with the prefix `o_` (`o_sexo`, `o_escideol`...), to check
 #'       the recoding. The `o_` columns change from one study to another;
-#'       the first twelve columns do not.}
+#'       the first thirteen columns do not.}
 #'     \item{`"full"`}{The input file (without the `IA_` variables, unless
-#'       `IAs = TRUE`) plus the eight new ones at the end, together with
+#'       `IAs = TRUE`) plus the eleven new ones at the end, together with
 #'       `orden` and `numentr`. `estudio` and `cues` are not added, because
 #'       the file already has its own identifiers. If a name in the
 #'       original file clashes with a harmonized one, the original is kept
 #'       with the suffix `_ORIG`: SPSS is not case sensitive, so `ESTUDIOS`
 #'       would clash with `estudios`. What is returned in R comes in
-#'       another order: `orden` and `numentr`, the eight harmonized
+#'       another order: `orden` and `numentr`, the eleven harmonized
 #'       variables, the converted scales and Likert items (see the section
 #'       "Scales and Likert items") and then the original file. With
 #'       `factors = TRUE` the labelled variables of the original become
@@ -78,7 +78,7 @@
 #'   characters. The names set by this function always comply; with
 #'   `output = "full"` the names come from the source file and, if one is
 #'   not valid, an error names it instead of writing half a file.
-#' @param factors If `TRUE` (the default), the eight harmonized variables of
+#' @param factors If `TRUE` (the default), the eleven harmonized variables of
 #'   the returned `data.frame` are factors, with the levels in the order of
 #'   the codes: ordered `generacion`, `edad`, `ideologia`, `estudios` and
 #'   `clase`, and unordered `genero`, `religion` and
@@ -111,7 +111,7 @@
 #'       original ones (`"P5"`) are accepted. If one is not in what is
 #'       returned, a warning is given.}
 #'   }
-#'   In the eight harmonized variables the explicit levels are always
+#'   In the eleven harmonized variables the explicit levels are always
 #'   `"N.S."` and `"N.C."`, even if the study has no cases in one, so that
 #'   they stack; what is "No sabe" in the original goes to `"N.S."` and
 #'   everything else to `"N.C."`. In the other variables there is one level
@@ -185,7 +185,7 @@
 #'   `write = FALSE`).
 #'
 #' @section Output variables:
-#' With `output = "short"` the file always carries these twelve columns,
+#' With `output = "short"` the file always carries these thirteen columns,
 #' in this order:
 #'
 #' \describe{
@@ -223,6 +223,19 @@
 #'     question, all who work. Both originals show with `output = "audit"`.}
 #'   \item{`clase`}{1 Alta/media-alta, 2 Media, 3 Trabajador, 4 Baja,
 #'     9 Otras.}
+#'   \item{`ecivil`}{Marital status: 1 Casado/a, 2 Soltero/a, 3 Separado/a,
+#'     divorciado/a o viudo/a.}
+#' }
+#'
+#' With `output = "audit"` and `"full"`, `ocupacion` and `ingresos` are
+#' added. They are not in the short output because **they keep the
+#' categories and codes of each study** and cannot just be stacked.
+#' \describe{
+#'   \item{`ocupacion`}{The categories of the study and, with code 9999,
+#'     "No trabajan": whoever does not work and has no occupation because it
+#'     was not asked. Where the study records the last job, it is kept.}
+#'   \item{`ingresos`}{The brackets of the study. The factor goes from low
+#'     to high.}
 #' }
 #'
 #' "N.C." and "N.S." go to missing, and so do "Otros" in `estudios`. There is
@@ -234,7 +247,7 @@
 #' @section Scales and Likert items:
 #' With `output = "full"`, the scale and Likert questions of the file are
 #' added converted, as new columns with the name in lower case
-#' (`escideol`, `valoralideres_1`...), right after the eight harmonized
+#' (`escideol`, `valoralideres_1`...), right after the eleven harmonized
 #' variables. The originals stay at the end with their name in upper case.
 #' "N.S.", "N.C.", "No procede" and "No conoce" go to `NA`, and in those
 #' asked as factors they can also become explicit levels (see `NAs`).
@@ -383,7 +396,9 @@ cisConvert <- function(file,
         stop("'variables' asks to use '", chosen[cc], "' for ", cc,
              ", and that variable is not in the file.")
     } else {
-      chosen[cc] <- .cis_detect(d, .CIS_PATTERN[[cc]])
+      chosen[cc] <- if (cc == "ocupacion")
+        .cis_detect_job(d, .CIS_PATTERN[[cc]]) else
+        .cis_detect(d, .CIS_PATTERN[[cc]])
     }
   }
   practice <- .cis_detect(d, .CIS_PAT_PRACTICE)
@@ -422,9 +437,30 @@ cisConvert <- function(file,
   x <- g("laboral");     out$actividad <- if (is.null(x)) empty() else
                          .cis_rec_activity(x, out$laboral, out$profesional)
 
+  x <- g("ecivil");      out$ecivil    <- if (is.null(x)) empty() else .cis_rec_marital(x)
+  # 'ocupacion' and 'ingresos' bring their categories, which change with
+  # the study
+  own <- list(ocupacion = .CIS_SCHEMA$ocupacion$val,
+              ingresos = .CIS_SCHEMA$ingresos$val)
+  out$ocupacion <- empty()
+  out$ingresos  <- empty()
+  x <- g("ocupacion")
+  if (!is.null(x)) {
+    r <- .cis_rec_job(x, g("laboral"))
+    out$ocupacion <- r$x
+    own$ocupacion <- r$val
+  }
+  x <- g("ingresos")
+  if (!is.null(x)) {
+    r <- .cis_rec_income(x)
+    out$ingresos <- r$x
+    own$ingresos <- r$val
+  }
+
   # 'laboral' and 'profesional' are not output: merged in 'actividad'
   recoded <- out
-  out <- out[, .CIS_OUTPUT]
+  # 'ocupacion' and 'ingresos' are not stacked: not in the short output
+  out <- out[, c(.CIS_OUTPUT, if (!(output == "short")) c("ocupacion", "ingresos"))]
 
   # Why each missing value is missing (N.S. or N.C.), for the explicit
   # levels. 'generacion' and 'edad' both come from age; 'estudios' looks
@@ -432,7 +468,8 @@ cisConvert <- function(file,
   g_na <- function(cc) if (is.na(chosen[cc])) NULL else d_na[[chosen[cc]]]
   source_of <- c(genero = "genero", generacion = "edad", edad = "edad",
                  ideologia = "ideologia", religion = "religion",
-                 estudios = "estudios", clase = "clase")
+                 estudios = "estudios", clase = "clase", ecivil = "ecivil",
+                 ocupacion = "ocupacion", ingresos = "ingresos")
   reasons <- lapply(setNames(names(source_of), names(source_of)), function(cc) {
     sources <- list(g_na(source_of[[cc]]))
     if (cc == "estudios" && !is.null(backup_edu))
@@ -455,8 +492,9 @@ cisConvert <- function(file,
   attr(out$cues,    "label") <- "Cuestionario"
   attr(out$orden,   "label") <- "Posici\u00f3n en el fichero"
   attr(out$numentr, "label") <- "Estudio*100000+orden"
-  for (cc in names(.CIS_SCHEMA)) {
-    out[[cc]] <- labelled(as.numeric(out[[cc]]), labels = .CIS_SCHEMA[[cc]]$val,
+  for (cc in intersect(names(.CIS_SCHEMA), names(out))) {
+    val <- if (cc %in% names(own)) own[[cc]] else .CIS_SCHEMA[[cc]]$val
+    out[[cc]] <- labelled(as.numeric(out[[cc]]), labels = val,
                           label = .CIS_SCHEMA[[cc]]$lab)
   }
 
@@ -576,8 +614,9 @@ cisConvert <- function(file,
     attr(out, "converted") <- NULL
   } else if (factors) {
     out <- .cis_to_factors(out, NAs, reasons)
-    ord_exp <- .CIS_ORDINAL[vapply(.CIS_ORDINAL, .cis_na_explicit, logical(1),
-                                   ordered = TRUE, NAs = NAs)]
+    ord <- intersect(.CIS_ORDINAL, names(out))
+    ord_exp <- ord[vapply(ord, .cis_na_explicit, logical(1),
+                          ordered = TRUE, NAs = NAs)]
   } else {
     ord_exp <- character(0)
   }

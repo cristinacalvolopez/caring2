@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvertQuestions.R, sin cambios.
+# Copiado de sortCIS 0.5.1 (Modesto Escobar, GPL-3), R/cisConvertQuestions.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -205,7 +205,7 @@
   f
 }
 
-# Builds what is returned with output = "full": keys, the eight
+# Builds what is returned with output = "full": keys, the eleven
 # sociodemographic variables, the converted scales and Likert items (new
 # columns, in lower case) and then the original file.
 #
