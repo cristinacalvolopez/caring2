@@ -58,7 +58,8 @@ app_ui <- function(request) {
     tags$head(
       tags$link(rel = "stylesheet", href = "caring/fonts/roboto.css"),
       tags$link(rel = "stylesheet", href = asset_url("caring.css")),
-      tags$link(rel = "icon", href = "data:,"),
+      tags$link(rel = "icon", href = asset_url("img/caring-icono.ico"), sizes = "any"),
+      tags$link(rel = "icon", type = "image/svg+xml", href = asset_url("img/caring-icono.svg")),
       tags$script(src = asset_url("caring.js")),
       tags$script(src = asset_url("editor.js")),
       # dependencias que se usan dentro de uiOutput: se cargan desde el principio
