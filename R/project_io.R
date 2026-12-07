@@ -87,6 +87,32 @@ sanitize_tree <- function(x) {
   else sanitize_html(x)
 }
 
+# Los .caring anteriores a «actividad» pueden tener pasos que usan laboral o profesional,
+# que la armonización del CIS ya no crea. Quita esos pasos y los que dependen de ellos.
+# Devuelve list(recipe, datos, quitados), o NULL si el historial falla por otra cosa.
+recipe_sin_antiguas <- function(d, recipe, dir) {
+  perdidas <- c("laboral", "profesional")
+  usa <- function(s) {
+    refs <- c(unlist(s, use.names = FALSE), names(s$labels))
+    any(vapply(perdidas, function(v) any(grepl(paste0("(^|[^[:alnum:]_.])", v, "($|[^[:alnum:]_.])"), refs)), logical(1)))
+  }
+  hay_cis <- FALSE
+  buenos <- quitados <- list()
+  for (s in recipe) {
+    r <- tryCatch(apply_recipe(d, list(s), dir), error = function(e) e)
+    if (!inherits(r, "error")) {
+      d <- r
+      buenos <- c(buenos, list(s))
+      hay_cis <- hay_cis || identical(s$op, "cis")
+    } else if (hay_cis && usa(s)) {
+      quitados <- c(quitados, list(s))
+      perdidas <- union(perdidas, setdiff(c(s$to, s$name), names(d)))   # lo que ese paso creaba
+    } else return(NULL)
+  }
+  if (!length(quitados)) return(NULL)
+  list(recipe = buenos, datos = d, quitados = vapply(quitados, step_label, ""))
+}
+
 import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_config()$storage) {
   fail <- function(msg) list(ok = FALSE, error = msg)
   lst <- tryCatch(zip::zip_list(zip_path), error = function(e) NULL)
@@ -129,7 +155,16 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   }
   # La receta tiene que poder aplicarse a los datos
   chk <- tryCatch(apply_recipe(d, recipe, dir), error = function(e) e)
-  if (inherits(chk, "error")) return(fail(paste("El historial de cambios no se puede aplicar a los datos:", error_es(chk))))
+  nota <- NULL
+  if (inherits(chk, "error")) {
+    arreglo <- recipe_sin_antiguas(d, recipe, dir)
+    if (is.null(arreglo)) return(fail(paste("El historial de cambios no se puede aplicar a los datos:", error_es(chk))))
+    recipe <- arreglo$recipe
+    chk <- arreglo$datos
+    nota <- paste0("El proyecto usaba las variables «laboral» o «profesional», que ahora se reúnen en «actividad». ",
+                   "No se han aplicado estos cambios: ", paste(arreglo$quitados, collapse = "; "), ". ",
+                   "Vuelve a hacerlos con «actividad» y revisa los análisis e informes que dependieran de ellos.")
+  }
   write_recipe(dir, recipe)
 
   # Resultados (las redes se vuelven a dibujar)
@@ -166,5 +201,5 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
               dir_bytes(dir), now_utc(), now_utc()))
   audit(con, user$id, "proyecto_importado", id)
   ok <- TRUE
-  list(ok = TRUE, id = id)
+  list(ok = TRUE, id = id, nota = nota)
 }

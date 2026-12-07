@@ -37,7 +37,8 @@ test_that("un estudio del CIS se armoniza como paso del historial", {
   expect_equal(rec[[1]]$op, "cis")
   orig <- read_any(project_original(dir))
   x <- apply_recipe(orig, rec, dir)
-  expect_true(all(c("genero", "edad", "generacion", "ideologia", "clase") %in% names(x)))
+  expect_true(all(c("genero", "edad", "generacion", "ideologia", "actividad", "clase") %in% names(x)))
+  expect_false(any(c("laboral", "profesional") %in% names(x)))
   expect_true(all(c("SEXO", "EDAD_ORIG", "P1") %in% names(x)))     # las originales siguen (EDAD choca con edad)
   expect_false(anyDuplicated(tolower(names(x))) > 0)               # nada choca en SPSS
   expect_equal(names(x)[1:3], c("orden", "numentr", "genero"))
@@ -81,7 +82,7 @@ test_that("con un estudio real da lo mismo que sortCIS", {
   x <- cis_armonizar(read_any(f), f)
   utils::capture.output(s <- sortCIS::cis_sociodem(f, salida = "completo", escribir = FALSE, avisos = FALSE,
                                                    tabla = tempfile(fileext = ".tsv")))
-  for (v in c("genero", "generacion", "edad", "ideologia", "religion", "estudios", "laboral", "profesional", "clase")) {
+  for (v in c("genero", "generacion", "edad", "ideologia", "religion", "estudios", "actividad", "clase")) {
     expect_equal(as.character(x[[v]]), as.character(s[[v]]), info = v)
   }
   expect_true(all(c("escideol", "ESCIDEOL_ORIG") %in% names(x)))
@@ -109,4 +110,30 @@ test_that("se avisa si los cambios ya hechos usan una variable que la armonizaci
   expect_length(cis_choques(orig, list(list(op = "rename", var = "P1", to = "p_uno")), f, cis$estudio), 0)
   expect_equal(cis_choques(orig, list(list(op = "filter", expr = "edad > 30")), f, cis$estudio), "edad")
   expect_equal(cis_choques(orig, list(list(op = "missing", var = "edad", values = 99)), f, cis$estudio), "edad")
+})
+
+test_that("un .caring que usaba laboral se importa sin esos pasos y lo dice", {
+  f <- cis_falso()
+  con <- local_storage()
+  a <- get_user(con, create_user(con, "a@ejemplo.com", "A", "contraseña-segura")$id)
+  r <- create_project(con, a, f, "3577.sav", cis = es_cis(f, "3577.sav"))
+  dir <- project_path(con, r$id)
+  cis <- read_recipe(dir)
+  exportar <- function(...) {
+    write_recipe(dir, c(cis, list(...)))
+    z <- tempfile(fileext = ".caring")
+    export_project(con, r$id, z)
+    z
+  }
+  imp <- import_project(con, a, exportar(
+    list(op = "compute", to = "ocupado", expr = "laboral == \"Trabaja\""),
+    list(op = "filter", expr = "ocupado == \"Sí\""),
+    list(op = "rename", var = "P1", to = "p_uno")))
+  expect_true(imp$ok)
+  expect_match(imp$nota, "actividad")
+  expect_equal(vapply(read_recipe(project_path(con, imp$id)), `[[`, "", "op"), c("cis", "rename"))
+
+  # un fallo por otra causa se sigue rechazando
+  mal <- import_project(con, a, exportar(list(op = "rename", var = "no_existe", to = "x")))
+  expect_false(mal$ok)
 })

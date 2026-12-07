@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1 (Modesto Escobar, GPL-3), R/cisConvertSchema.R, sin cambios.
+# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvertSchema.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -88,12 +88,11 @@
   estudios    = list(lab = "Estudios",
                      val = c(`Sin estudios` = 100, `Primaria y secundaria elemental` = 200,
                              `Secundaria superior` = 300, Universitarios = 500)),
-  laboral     = list(lab = "Situaci\u00f3n laboral",
-                     val = c(Trabaja = 1, Pensionista = 2, Parado = 3,
-                             Estudiante = 4, `Domestico` = 5)),
-  profesional = list(lab = "Situaci\u00f3n profesional",
-                     val = c(`N.P.` = 0, `Asalariado/a por cuenta ajena` = 1,
-                             `Empresario/autonomo` = 2, `Otra situacion` = 6)),
+  actividad   = list(lab = "Relaci\u00f3n con la actividad",
+                     val = c(`Trabaja: empresario/autonomo` = 1,
+                             `Trabaja: asalariado` = 2, Pensionista = 3,
+                             Parado = 4, Estudiante = 5, Domestico = 6,
+                             Otra = 7)),
   clase       = list(lab = "Clase subjetiva",
                      val = c(`Alta/medio alta` = 1, Media = 2, Trabajador = 3,
                              Baja = 4, Otras = 9))
@@ -118,11 +117,11 @@
   !name %in% NAs
 }
 
-# The explicit missing levels of the nine harmonized variables: always
+# The explicit missing levels of the eight harmonized variables: always
 # both levels, even if the study has no cases in one, so that they stack.
 .CIS_MISSING_LEVELS <- c("N.S.", "N.C.")
 
-# Turns the nine schema variables into factors, with the levels in the
+# Turns the eight schema variables into factors, with the levels in the
 # order of the codes. All the levels of the schema are set, even if the
 # study has no cases in some (G. 98 in a 2026 barometer): this way the
 # factors of two different studies are equal and stack without surprises.
@@ -181,8 +180,7 @@
 }
 
 .CIS_OUTPUT <- c("estudio", "cues", "orden", "numentr", "genero", "generacion",
-                 "edad", "ideologia", "religion", "estudios", "laboral",
-                 "profesional", "clase")
+                 "edad", "ideologia", "religion", "estudios", "actividad", "clase")
 
 # ---------------------------------------------------------------------
 # Fieldwork year of the studies of the series.

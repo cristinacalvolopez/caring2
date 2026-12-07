@@ -514,8 +514,8 @@ step_code <- function(s) {
                     ")")),
     hidden = c("# Variables ocultas: siguen en los datos, pero no se ofrecen en los análisis",
                paste0("ocultas <- ", if (length(s$vars)) qv(unlist(s$vars)) else "character()")),
-    cis = c("# Añade las armonizadas (genero, generacion, edad, ideologia, religion, estudios, laboral,",
-            "# profesional, clase) y las escalas y Likert convertidas. Usa cisConvert() de sortCIS,",
+    cis = c("# Añade las armonizadas (genero, generacion, edad, ideologia, religion, estudios, actividad,",
+            "# clase) y las escalas y Likert convertidas. Usa cisConvert() de sortCIS,",
             "# incluida en caring2, sobre el archivo original del estudio.",
             paste0("datos <- caring2::cis_armonizar(datos, ", q(s$archivo %||% "datos.sav"), ", estudio = ", s$estudio, ")")),
     paste("#", s$op)

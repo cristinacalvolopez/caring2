@@ -74,7 +74,7 @@ cis_convertido <- function(archivo, estudio = NULL) {
 #'
 #' Aplica cisConvert() (de sortCIS, incluida en caring2) al archivo original del
 #' estudio y añade a `datos`, delante, las variables armonizadas (genero,
-#' generacion, edad, ideologia, religion, estudios, laboral, profesional, clase),
+#' generacion, edad, ideologia, religion, estudios, actividad, clase),
 #' las claves orden y numentr, y las escalas y Likert convertidas.
 #' @param datos data.frame leído con read_any() del mismo archivo
 #' @param archivo ruta del .sav o .dta original del CIS

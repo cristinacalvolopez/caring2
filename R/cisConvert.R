@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1 (Modesto Escobar, GPL-3), R/cisConvert.R, sin cambios.
+# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvert.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -31,7 +31,7 @@
 #'   By default, the name of the input file with the suffix `_soc`.
 #' @param output Which columns the output file carries:
 #'   \describe{
-#'     \item{`"short"`}{The keys plus the nine recoded variables. Always the
+#'     \item{`"short"`}{The keys plus the eight recoded variables. Always the
 #'       same columns in the same order: this is the one that guarantees
 #'       that two files stack. The default.}
 #'     \item{`"audit"`}{The above plus the raw variables each one comes
@@ -39,13 +39,13 @@
 #'       the recoding. The `o_` columns change from one study to another;
 #'       the first twelve columns do not.}
 #'     \item{`"full"`}{The input file (without the `IA_` variables, unless
-#'       `IAs = TRUE`) plus the nine new ones at the end, together with
+#'       `IAs = TRUE`) plus the eight new ones at the end, together with
 #'       `orden` and `numentr`. `estudio` and `cues` are not added, because
 #'       the file already has its own identifiers. If a name in the
 #'       original file clashes with a harmonized one, the original is kept
 #'       with the suffix `_ORIG`: SPSS is not case sensitive, so `ESTUDIOS`
 #'       would clash with `estudios`. What is returned in R comes in
-#'       another order: `orden` and `numentr`, the nine harmonized
+#'       another order: `orden` and `numentr`, the eight harmonized
 #'       variables, the converted scales and Likert items (see the section
 #'       "Scales and Likert items") and then the original file. With
 #'       `factors = TRUE` the labelled variables of the original become
@@ -58,7 +58,7 @@
 #'   variable `E103` (or `IA_E1_ANYO`) of the file itself and, failing
 #'   that, from an internal table with the 36 studies of the series. If it
 #'   is not found, a warning is printed and `generacion` is left missing;
-#'   the other eight variables are not affected.
+#'   the other variables are not affected.
 #' @param variables Named character vector that overrides the automatic
 #'   detection: the names are concepts (`"genero"`, `"edad"`,
 #'   `"ideologia"`, `"religion"`, `"estudios"`, `"laboral"`,
@@ -78,11 +78,11 @@
 #'   characters. The names set by this function always comply; with
 #'   `output = "full"` the names come from the source file and, if one is
 #'   not valid, an error names it instead of writing half a file.
-#' @param factors If `TRUE` (the default), the nine harmonized variables of
+#' @param factors If `TRUE` (the default), the eight harmonized variables of
 #'   the returned `data.frame` are factors, with the levels in the order of
 #'   the codes: ordered `generacion`, `edad`, `ideologia`, `estudios` and
-#'   `clase`, and unordered `genero`, `religion`, `laboral` and
-#'   `profesional`. They always carry all the levels of the schema, even if
+#'   `clase`, and unordered `genero`, `religion` and
+#'   `actividad`. They always carry all the levels of the schema, even if
 #'   the study has no cases in some, so that those of two studies match
 #'   when stacked. If `FALSE`, they are returned labelled
 #'   (`haven_labelled`), with the codes of the common schema.
@@ -91,7 +91,7 @@
 #'   always written labelled and with the codes of the common schema.
 #'
 #'   Beware: `as.numeric()` on a factor gives the position of the level,
-#'   not the code. In `estudios` (100-500), `profesional` (0, 1, 2, 6) and
+#'   not the code. In `estudios` (100-500) and
 #'   `clase` (9 Otras) they differ; for the codes, use `factors = FALSE`.
 #' @param NAs What to do with the missing values ("N.S.", "N.C.", "No
 #'   conoce"...) in what is returned as a factor: either they stay `NA`, or
@@ -111,7 +111,7 @@
 #'       original ones (`"P5"`) are accepted. If one is not in what is
 #'       returned, a warning is given.}
 #'   }
-#'   In the nine harmonized variables the explicit levels are always
+#'   In the eight harmonized variables the explicit levels are always
 #'   `"N.S."` and `"N.C."`, even if the study has no cases in one, so that
 #'   they stack; what is "No sabe" in the original goes to `"N.S."` and
 #'   everything else to `"N.C."`. In the other variables there is one level
@@ -122,8 +122,7 @@
 #'   What is not a missing answer but a question that was not asked always
 #'   goes to `NA`: the "No procede" of a filter, whether it has a code or is
 #'   blank, a variable that is not in the study, or `generacion` without a
-#'   fieldwork year. (In `profesional`, "N.P." is a category of the schema:
-#'   those who do not work.)
+#'   fieldwork year.
 #'
 #'   It only affects what is returned in R: in the written files the
 #'   missing values of the harmonized variables stay blank.
@@ -186,7 +185,7 @@
 #'   `write = FALSE`).
 #'
 #' @section Output variables:
-#' With `output = "short"` the file always carries these thirteen columns,
+#' With `output = "short"` the file always carries these twelve columns,
 #' in this order:
 #'
 #' \describe{
@@ -213,24 +212,21 @@
 #'   \item{`estudios`}{100 Sin estudios, 200 Primaria y secundaria
 #'     elemental, 300 Secundaria superior (including all vocational
 #'     training), 500 Universitarios.}
-#'   \item{`laboral`}{1 Trabaja, 2 Pensionista, 3 Parado, 4 Estudiante,
-#'     5 Doméstico.}
-#'   \item{`profesional`}{0 N.P., 1 Asalariado por cuenta ajena,
-#'     2 Empresario o autónomo, 6 Otra situación. It is the **current**
-#'     occupational status: whoever does not work, according to `laboral`,
-#'     is 0 N.P. The CIS changed the question: up to 2798 it was asked to
-#'     everybody, about the current or last job, and from 3557 on only to
-#'     those who work. With the filter, the studies say the same; the last
-#'     job of those not employed in the older studies remains in the raw
-#'     variable (`output = "audit"`).}
+#'   \item{`actividad`}{Relationship with activity: 1 Trabaja: empresario or
+#'     autónomo, 2 Trabaja: asalariado, 3 Pensionista, 4 Parado,
+#'     5 Estudiante, 6 Doméstico, 7 Otra ("Otra situación" in the employment
+#'     question, and those who work as family help, in a cooperative or in
+#'     another situation). It merges the employment and occupational status
+#'     questions; the latter only counts for those who work, because up to
+#'     2798 it was asked to everybody, about the current or last job. Whoever
+#'     works without an answer to it is missing; in a study without that
+#'     question, all who work. Both originals show with `output = "audit"`.}
 #'   \item{`clase`}{1 Alta/media-alta, 2 Media, 3 Trabajador, 4 Baja,
 #'     9 Otras.}
 #' }
 #'
-#' "N.C." and "N.S." go to missing, and so do "Otros" in `estudios` and
-#' "Otra situación" in `laboral`. There are two exceptions, which reproduce
-#' what the common schema does: in `profesional`, "Otra situación"
-#' (together with family help and cooperatives) goes to 6, and in `clase`,
+#' "N.C." and "N.S." go to missing, and so do "Otros" in `estudios`. There is
+#' one exception, which reproduces what the common schema does: in `clase`,
 #' "Otras", "No sabe" and the answers that do not name a class go to 9. A
 #' concept that does not exist in the study is created as an empty column,
 #' so that the file can still be stacked.
@@ -238,7 +234,7 @@
 #' @section Scales and Likert items:
 #' With `output = "full"`, the scale and Likert questions of the file are
 #' added converted, as new columns with the name in lower case
-#' (`escideol`, `valoralideres_1`...), right after the nine harmonized
+#' (`escideol`, `valoralideres_1`...), right after the eight harmonized
 #' variables. The originals stay at the end with their name in upper case.
 #' "N.S.", "N.C.", "No procede" and "No conoce" go to `NA`, and in those
 #' asked as factors they can also become explicit levels (see `NAs`).
@@ -423,7 +419,11 @@ cisConvert <- function(file,
   x <- g("profesional"); out$profesional <- if (is.null(x)) empty() else
                          .cis_rec_occupation(x, g("laboral"))
   x <- g("clase");       out$clase     <- if (is.null(x)) empty() else .cis_rec_class(x)
+  x <- g("laboral");     out$actividad <- if (is.null(x)) empty() else
+                         .cis_rec_activity(x, out$laboral, out$profesional)
 
+  # 'laboral' and 'profesional' are not output: merged in 'actividad'
+  recoded <- out
   out <- out[, .CIS_OUTPUT]
 
   # Why each missing value is missing (N.S. or N.C.), for the explicit
@@ -432,8 +432,7 @@ cisConvert <- function(file,
   g_na <- function(cc) if (is.na(chosen[cc])) NULL else d_na[[chosen[cc]]]
   source_of <- c(genero = "genero", generacion = "edad", edad = "edad",
                  ideologia = "ideologia", religion = "religion",
-                 estudios = "estudios", laboral = "laboral",
-                 profesional = "profesional", clase = "clase")
+                 estudios = "estudios", clase = "clase")
   reasons <- lapply(setNames(names(source_of), names(source_of)), function(cc) {
     sources <- list(g_na(source_of[[cc]]))
     if (cc == "estudios" && !is.null(backup_edu))
@@ -441,6 +440,12 @@ cisConvert <- function(file,
                                                chosen["estudios"])[1]]]))
     .cis_reason(out[[cc]], sources)
   })
+  # In 'actividad', 'laboral' rules, except for those who work, who are
+  # missing because of 'profesional'
+  reasons$actividad <- .cis_reason(out$actividad, list(g_na("laboral")))
+  works <- recoded$laboral %in% 1
+  reasons$actividad[works] <-
+    .cis_reason(out$actividad, list(g_na("profesional")))[works]
   # Without a fieldwork year there is no generacion for anybody, whether
   # they gave their age or not
   if (is.na(year)) reasons$generacion[] <- NA_character_
@@ -507,7 +512,7 @@ cisConvert <- function(file,
       if (is.na(v)) {
         cat(sprintf("  %-12s --  NOT IN THE FILE -> empty column\n", cc))
       } else {
-        cov <- 100 * mean(!is.na(out[[cc]]))
+        cov <- 100 * mean(!is.na(if (cc %in% names(recoded)) recoded[[cc]] else out[[cc]]))
         cat(sprintf("  %-12s %-14s %5.1f%% valid   [%s] %s\n", cc, v, cov,
                     origin[cc], substr(.cis_label(d[[v]]), 1, 44)))
       }

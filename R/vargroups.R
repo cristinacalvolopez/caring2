@@ -170,7 +170,7 @@ vgroup_suggest <- function(d, recipe = list(), dir = NULL) {
   }
   paso <- Filter(function(s) identical(s$op, "cis"), recipe)
   if (length(paso) && !is.null(dir)) {
-    harm <- c("genero", "generacion", "edad", "ideologia", "religion", "estudios", "laboral", "profesional", "clase")
+    harm <- c("genero", "generacion", "edad", "ideologia", "religion", "estudios", "actividad", "clase")
     add("Sociodemográficas armonizadas (CIS)", harm)
     conv <- tryCatch(names(cis_convertido(project_original(dir), paso[[1]]$estudio)$datos), error = function(e) NULL)
     add("Escalas y Likert convertidas (CIS)", setdiff(conv, c(harm, "orden", "numentr")))

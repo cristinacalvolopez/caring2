@@ -97,6 +97,7 @@ mod_projects_server <- function(id, con, state, on_open) {
       if (!r$ok) { showNotification(r$error, type = "error", duration = 10); return() }
       if (!is.null(r$aviso)) showNotification(paste(r$aviso, "El proyecto se ha creado con los datos tal cual."),
                                               type = "warning", duration = 12)
+      if (!is.null(r$nota)) showNotification(r$nota, type = "warning", duration = NULL)
       removeModal()
       refresh(refresh() + 1)
       on_open(r$id)
@@ -115,7 +116,7 @@ mod_projects_server <- function(id, con, state, on_open) {
         title = paste0("Estudio del CIS n.º ", cis$estudio), easyClose = FALSE, size = "m",
         p("Este archivo parece un estudio del Centro de Investigaciones Sociológicas. ",
           c2("caring2 puede añadir las variables sociodemográficas armonizadas con el resto de estudios del CIS "),
-          "(género, generación, edad, ideología, religión, estudios, situación laboral, situación profesional y clase subjetiva) ",
+          "(género, generación, edad, ideología, religión, estudios, relación con la actividad y clase subjetiva) ",
           "y convertir las escalas y las preguntas de tipo Likert."),
         p("Las variables originales se conservan. Se han reconocido: ",
           tags$strong(paste(cis$conceptos, collapse = ", ")), "."),

@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.4.1 (Modesto Escobar, GPL-3), R/cisConvertRecode.R, sin cambios.
+# Copiado de sortCIS 0.4.1.9000 (Modesto Escobar, GPL-3), R/cisConvertRecode.R, sin cambios.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------
@@ -250,6 +250,22 @@
   txt <- et[as.character(as.numeric(zap_missing(employment)))]
   not_working <- !is.na(txt) & !grepl("^trabaja", txt) & !grepl(.CIS_MISSING, txt)
   out[not_working] <- 0
+  out
+}
+
+# 'actividad' merges the two above, already recoded: those who work are
+# split by 'profesional' (1 employer or self-employed, 2 employee, 7 the
+# rest) and those who do not, by 'laboral' (3 to 6). 'x' is the raw
+# 'laboral', to recover "Otra situacion", which is missing in 'laboral'
+# and 7 here. Whoever works without 'profesional' (no answer, or the study
+# does not ask it) is missing, as is whoever does not answer 'laboral'.
+.cis_rec_activity <- function(x, employment, occupation) {
+  out <- c(NA, 3, 4, 5, 6)[employment]
+  works <- employment %in% 1
+  out[works & occupation %in% 2] <- 1
+  out[works & occupation %in% 1] <- 2
+  out[works & occupation %in% 6] <- 7
+  out[.cis_by_label(x, c("^otra situacion" = 7)) %in% 7] <- 7
   out
 }
 
