@@ -77,7 +77,9 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
   if (is.null(num_cols)) num_cols <- names(df)[-1]
   tags$table(class = "c-table",
-    tags$thead(tags$tr(lapply(names(df), function(n) tags$th(class = if (n %in% num_cols) "num", n)))),
+    tags$thead(tags$tr(lapply(names(df), function(n) tags$th(class = if (n %in% num_cols) "num",
+      # las cabeceras de varias líneas (grupos de la nube de puntos) llevan saltos también en los informes
+      utils::head(unlist(lapply(strsplit(n, "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1))))),
     tags$tbody(lapply(seq_len(nrow(df)), function(i) {
       tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
               lapply(names(df), function(n) {

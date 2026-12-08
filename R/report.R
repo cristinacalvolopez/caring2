@@ -558,7 +558,7 @@ export_tables_xlsx <- function(dir, doc, file) {
   wb <- openxlsx::createWorkbook()
   tit <- openxlsx::createStyle(textDecoration = "bold", fontSize = 13)
   sub <- openxlsx::createStyle(fontColour = "#555555", fontSize = 10, wrapText = FALSE)
-  hs_de <- function(pal) { tc <- table_colors(pal); openxlsx::createStyle(textDecoration = "bold", fgFill = tc$head, fontColour = tc$head_text, border = "bottom") }
+  hs_de <- function(pal) { tc <- table_colors(pal); openxlsx::createStyle(textDecoration = "bold", fgFill = tc$head, fontColour = tc$head_text, border = "bottom", wrapText = TRUE) }
   tot <- openxlsx::createStyle(textDecoration = "bold", border = "top")
   usados <- character()
   for (i in seq_along(tabs)) {

@@ -570,10 +570,11 @@ mod_redes_server <- function(id, ctx) {
       req(current$net)
       claves <- names(tablas_de(current$spec$type))
       req(length(claves))
+      factorial <- identical(current$spec$type, "factorial")
       secciones <- lapply(claves, function(k) {
         rx <- tabla_rx[[k]]; pv <- rx$prov()
         if (is.null(pv) || is.null(isolate(rx$tabla()))) return(NULL)
-        div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
+        seccion <- div(class = "c-margins", style = "padding:16px 20px 20px; border-top:1px solid #E3E3E3",
           tags$h3(style = "font-size:17px", pv$titulo),
           uiOutput(ns(rx$id("tabla_hint"))),
           div(class = "d-flex flex-wrap column-gap-4",
@@ -581,11 +582,26 @@ mod_redes_server <- function(id, ctx) {
             { tp <- tipos_prov(pv, current$spec)
               checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
                 choices = stats::setNames(names(tp), tp), selected = names(tp)) }),
+          # las tablas largas se pueden limitar a algunas variables
+          if (!is.null(pv$filtro)) { ch <- pv$filtro(data(), current$net, current$spec)
+            div(class = "c-tags", checkboxGroupInput(ns(rx$id("tabla_filtro")), "Variables (sin marcar ninguna, todas)",
+              choices = ch, inline = TRUE, selected = intersect(isolate(input[[rx$id("tabla_filtro")]]), ch))) },
+          # volver al orden con el que sale la tabla, sin redibujarla
+          div(class = "text-end", tags$a(href = "#", class = "small-2", title = "Quitar la ordenación por columnas",
+            onclick = sprintf("var t = Reactable.getInstance('%s'); t.setSortBy((t.initialState && t.initialState.sortBy) || []); return false;",
+                              ns(rx$id("tabla_table"))), "↺ Orden inicial")),
           reactable::reactableOutput(ns(rx$id("tabla_table"))),
           div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), "+ Añadir la tabla al informe", class = "btn-primary")),
           uiOutput(ns(rx$id("tabla_note"))))
+        # en la nube de puntos cada tabla se ve en su vista (factores o grupos) y las adicionales si se marcan
+        cond <- if (factorial) scat_condicion(k, length(scat_agrupaciones(current$net)) > 0)
+        if (is.null(cond)) seccion else conditionalPanel(cond, ns = ns, seccion)
       })
-      tagList(secciones)
+      # En la nube de puntos, encima de las tablas, qué solución y agrupación describen
+      controles <- if (factorial) scat_controles(ns, current$net, current$spec, isolate(list(
+        vista = input$scat_vista, sol = input$scat_sol, grupo = input$scat_grupo, con = input$scat_con,
+        extra = c(input$scat_extra_f, input$scat_extra_g))))
+      tagList(controles, secciones)
     })
 
     observeEvent(input$about, {

@@ -112,6 +112,14 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-seg .radio-inline span { display: inline-block; padding: 6px 14px; border-radius: 3px; cursor: pointer; }
 .c-seg .control-label { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* Etiquetas para filtrar: casillas con aspecto de botón, en horizontal */
+.c-tags .shiny-options-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.c-tags .form-check, .c-tags .checkbox-inline { position: relative; margin: 0; padding: 0 !important; }
+.c-tags input[type="checkbox"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.c-tags .form-check-label, .c-tags .checkbox-inline span { display: inline-block; padding: 3px 12px; border: 1px solid var(--c-border); border-radius: 14px; background: #fff; font-size: 13px; cursor: pointer; }
+.c-tags input:checked + span, .c-tags input:checked + .form-check-label { background: var(--c-blue); border-color: var(--c-blue); color: #fff; }
+.c-tags input:focus-visible + span, .c-tags input:focus-visible + .form-check-label { box-shadow: 0 0 0 3px rgba(35,108,219,.4); }
+
 /* Tablas */
 .c-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .c-table th { background: var(--c-bg); font-weight: 700; padding: 8px 12px; text-align: left; }

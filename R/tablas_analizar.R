@@ -19,7 +19,8 @@ fmt_p_tabla <- function(p) ifelse(is.na(p), "", ifelse(p < .001, "< 0,001", fmt_
 tabla_medidas <- function(tab, defs, tipos, ocultas = character(), orden = NULL, pagina = 50) {
   cols <- lapply(defs, function(df) reactable::colDef(
     name = df$name, align = df$align %||% "right", minWidth = df$minWidth %||% 80, sortNALast = TRUE,
-    show = isTRUE(df$show %||% TRUE) && !(df$tipo %||% "") %in% ocultas, cell = df$cell))
+    show = isTRUE(df$show %||% TRUE) && !(df$tipo %||% "") %in% ocultas, cell = df$cell,
+    headerStyle = if (grepl("\n", df$name, fixed = TRUE)) list(whiteSpace = "pre-line")))
   names(cols) <- vapply(defs, `[[`, "", "id")
   widget <- reactable::reactable(tab, columns = cols, defaultSorted = orden,
     sortable = TRUE, pagination = nrow(tab) > pagina, defaultPageSize = pagina, compact = TRUE, striped = TRUE,
@@ -572,6 +573,7 @@ tabla_proveedores <- function() {
   l <- list(margenes = prov_margenes(), coeficientes = prov_coeficientes(), asociaciones = prov_loglineal(),
             relaciones = prov_relaciones(), frecuencias = prov_frecuencias(),
             correlaciones = prov_correlaciones(), descriptivos = prov_descriptivos())
+  l <- c(l, proveedores_scat())
   Map(function(p, k) c(p, list(clave = k)), l, names(l))
 }
 
