@@ -29,3 +29,7 @@ data-raw/
 
 # Resultados de tests que fallan (testthat los deja aquí)
 tests/testthat/_problems/
+
+# Gráficos que dibujan los tests y las pruebas sin ventana abierta
+temp/
+Rplots*.pdf

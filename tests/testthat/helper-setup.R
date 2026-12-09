@@ -8,6 +8,16 @@ local({
   assign(".caring_html_guard", e, envir = globalenv())   # vive lo que la sesión de tests
 })
 
+# Los gráficos que dibujen los tests sin ventana abierta van a temp/ (en .gitignore), no a un
+# Rplots.pdf en la carpeta de trabajo. Si temp/ no se puede crear (p. ej. en R CMD check),
+# van a la carpeta temporal de la sesión.
+local({
+  dir <- testthat::test_path("..", "..", "temp")
+  if (!dir.exists(dir) && !dir.create(dir, showWarnings = FALSE)) dir <- tempdir()
+  dir <- normalizePath(dir)
+  options(device = function(file = file.path(dir, "Rplots%03d.pdf"), ...) grDevices::pdf(file = file, ...))
+})
+
 # Cada test usa una carpeta de almacenamiento y una base de datos temporales.
 local_storage <- function(env = parent.frame()) {
   dir <- withr::local_tempdir("caring-test-", .local_envir = env)
