@@ -53,6 +53,8 @@ Imports:
     base64enc,
     webshot2,
     htmltools,
+    httpuv,
+    remotes,
     tools,
     stats,
     utils
