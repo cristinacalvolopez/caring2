@@ -20,6 +20,7 @@ docs/
 diseno/
 referencia/
 old/
+admin/
 
 # Scripts internos que generan los datos de demostración y la plantilla (solo en local)
 data-raw/
