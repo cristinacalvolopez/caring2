@@ -26,10 +26,25 @@ run_app <- function(port = getOption("shiny.port"), launch.browser = interactive
   shiny::runApp(caring_app(), port = port, launch.browser = launch.browser, host = host, ...)
 }
 
+# Al arrancar: una CARING_BASE_URL mal escrita es un error (mejor que enviar enlaces rotos); y con
+# correo por SMTP y sin ella, un aviso.
+check_base_url <- function(cfg, raw = Sys.getenv("CARING_BASE_URL", "")) {
+  raw <- trimws(raw)
+  if (nzchar(raw) && !nzchar(cfg$base_url)) {
+    stop("CARING_BASE_URL no es una dirección válida: ", raw, " (debe ser como https://caring.usal.es/).", call. = FALSE)
+  }
+  if (identical(cfg$mail, "smtp") && !nzchar(cfg$base_url)) {
+    warning("CARING_MAIL=smtp sin CARING_BASE_URL: los enlaces de los correos se escribirán con la dirección que ",
+            "diga el navegador, que puede falsificarse. Define CARING_BASE_URL (p. ej. https://caring.usal.es/).", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 caring_app <- function() {
   # Mensajes de R en español cuando R tiene la traducción (el resto los traduce error_es()).
   Sys.setenv(LANGUAGE = "es")
   cfg <- caring_config()
+  check_base_url(cfg)
   dir.create(cfg$storage, recursive = TRUE, showWarnings = FALSE)
   shiny::addResourcePath("caring", app_file("www"))
   con <- get_con()
@@ -72,17 +87,22 @@ app_ui <- function(request) {
   )
 }
 
+# Dirección base de los enlaces de los correos (recuperar contraseña, verificar, invitar) y de los
+# enlaces públicos. Si el administrador ha fijado CARING_BASE_URL se usa siempre esa; si no, la que
+# dice el navegador (session$clientData), que un cliente websocket puede falsificar.
+resolve_base_url <- function(fija, cd) {
+  if (nzchar(fija %||% "")) return(fija)
+  port <- if (nzchar(cd$url_port %||% "") && !cd$url_port %in% c("80", "443")) paste0(":", cd$url_port) else ""
+  paste0(cd$url_protocol, "//", cd$url_hostname, port, cd$url_pathname)
+}
+
 app_server <- function(input, output, session) {
   con <- get_con()
   state <- reactiveValues(user = NULL, token = NULL, page = "loading", project = NULL, step = "datos",
                           notice = NULL, reset_token = NULL, share_project = NULL, projects_version = 0,
                           login_version = 0, open_new_modal = FALSE)
 
-  base_url <- reactive({
-    cd <- session$clientData
-    port <- if (nzchar(cd$url_port %||% "") && !cd$url_port %in% c("80", "443")) paste0(":", cd$url_port) else ""
-    paste0(cd$url_protocol, "//", cd$url_hostname, port, cd$url_pathname)
-  })
+  base_url <- reactive(resolve_base_url(caring_config()$base_url, session$clientData))
 
   # Limpieza periódica de invitados (como mucho una vez por hora)
   if (is.null(.caring$last_cleanup) || difftime(Sys.time(), .caring$last_cleanup, units = "mins") > 60) {
@@ -257,15 +277,20 @@ app_server <- function(input, output, session) {
       span(m$nombre[i], span(class = "small-2", paste0(" · ", m$email[i], " · ", m$permiso[i]))),
       tags$a(href = "#", onclick = sprintf("caringAction('share_remove', '%s', 'remove', event)", m$id[i]), "quitar"))))
   })
+  share_owner <- function() {
+    pid <- session$userData$share_pid
+    req(pid, identical(project_access(con, state$user$id, pid), "propietario"))
+    pid
+  }
   observeEvent(input$share_add, {
-    r <- share_project(con, session$userData$share_pid, input$share_email, input$share_perm)
+    r <- share_project(con, share_owner(), input$share_email, input$share_perm)
     if (!r$ok) return(showNotification(r$error, type = "error"))
     audit(con, state$user$id, "proyecto_compartido", input$share_email)
     updateTextInput(session, "share_email", value = "")
     share_v(share_v() + 1)
   })
   observeEvent(input$share_remove, {
-    unshare_project(con, session$userData$share_pid, input$share_remove$id)
+    unshare_project(con, share_owner(), input$share_remove$id)
     share_v(share_v() + 1)
   })
 

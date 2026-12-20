@@ -87,6 +87,7 @@ invitado se borran solos a las 24 horas.
 | `CARING_DB` | archivo de la base de datos | `<storage>/caring.sqlite` |
 | `CARING_MAX_MB` | tamaño máximo por archivo (MB) hasta que se cambie en Administración | `200` |
 | `CARING_SECURE` | `true` si se sirve por https | `false` |
+| `CARING_BASE_URL` | dirección pública de la app (p. ej. `https://caring.usal.es/`). Con ella se escriben los enlaces de los correos (recuperar contraseña, verificar correo, invitaciones) y los enlaces públicos. **Ponla en cualquier servidor con correo**: sin ella se usa la dirección que dice el navegador, que un cliente malintencionado puede falsificar | — |
 | `CARING_HTML_DIR` | carpeta donde se guarda una copia de cada red y de cada informe HTML (nunca se borra ni se sobrescribe nada); vacía = no guardar | `./caring` |
 | `CARING_MAIL` | `console` guarda los correos en archivos; `smtp` los envía | `console` |
 | `CARING_SMTP_SERVER` | servidor SMTP, p. ej. `smtps://smtp.usal.es:465` | — |

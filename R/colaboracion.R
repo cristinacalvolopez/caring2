@@ -88,10 +88,11 @@ list_comments <- function(con, project_id) {
                WHERE c.project_id = ? ORDER BY c.creado", list(project_id))
 }
 
-# Cada persona borra sus comentarios; el propietario del proyecto, cualquiera.
-delete_comment <- function(con, comment_id, user_id, is_owner = FALSE) {
-  if (is_owner) db_run(con, "DELETE FROM comments WHERE id = ?", list(comment_id))
-  else db_run(con, "DELETE FROM comments WHERE id = ? AND user_id = ?", list(comment_id, user_id))
+# Cada persona borra sus comentarios; el propietario del proyecto, cualquiera de ese proyecto
+# (nunca los de otro: el id del comentario lo manda el cliente).
+delete_comment <- function(con, project_id, comment_id, user_id, is_owner = FALSE) {
+  if (is_owner) db_run(con, "DELETE FROM comments WHERE id = ? AND project_id = ?", list(comment_id, project_id))
+  else db_run(con, "DELETE FROM comments WHERE id = ? AND project_id = ? AND user_id = ?", list(comment_id, project_id, user_id))
 }
 
 mark_comments_read <- function(con, project_id, user_id) {

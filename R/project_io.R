@@ -2,13 +2,31 @@
 # Archivo .caring (un zip) con: datos originales, archivos unidos, historial de cambios,
 # resultados, informes e imágenes. Al importar se trata como un archivo de fuera:
 #   - solo se aceptan nombres de archivo esperados, sin rutas, y con tamaño limitado;
-#   - nunca se usa readRDS(): el historial y los resultados van en JSON y solo se
-#     aceptan si contienen datos (texto, números, listas), nunca código;
+#   - nunca se usa readRDS() ni load() con lo que llega: el historial y los resultados van en JSON y
+#     solo se aceptan si contienen datos (texto, números, listas), nunca código; y los datos
+#     (originales y anexos) no pueden estar en formato R (.rds, .RData, .rda), porque leerlos
+#     ejecuta lo que lleven. Al exportar, los datos en formato R se pasan a .sav;
 #   - las páginas HTML de las redes no se importan: se vuelven a generar con netCoin;
-#   - las imágenes solo pueden ser PNG, JPG, GIF o WebP (no SVG), y del texto de los
-#     informes se quitan scripts y atributos de eventos.
+#   - las imágenes solo pueden ser PNG, JPG, GIF o WebP (no SVG);
+#   - los informes se reconstruyen con clean_document() (report.R): solo valores válidos. El texto
+#     se conserva como texto y se escapa al exportar; no se «limpia» con expresiones regulares.
 
 project_format <- "caring2-proyecto"
+
+# Datos en formato R: readRDS()/load() deserializan objetos de R arbitrarios (y R ha tenido CVE
+# por ello). No entran en un .caring; los demás formatos de datos sí.
+formatos_r <- c("rds", "rdata", "rda")
+formatos_proyecto <- setdiff(names(formatos_admitidos), formatos_r)
+
+# Datos de un proyecto en formato R → .sav, para que el .caring se pueda importar. Conserva nombres
+# (aunque lleven ñ o acentos), etiquetas y tipos; los pasos del historial siguen valiendo.
+datos_r_a_sav <- function(path, destino) {
+  d <- read_any(path)
+  tryCatch(haven::write_sav(datos_a_haven(d, ascii = FALSE), destino),
+           error = function(e) stop("No se pueden exportar los datos de este proyecto, que están en formato R: ", conditionMessage(e),
+                                    " Conviértelos a .sav o .csv.", call. = FALSE))
+  invisible(destino)
+}
 
 # JSON con tipos de R exactos (jsonlite::serializeJSON) y comprobación de que solo hay datos.
 to_json_data <- function(x) jsonlite::serializeJSON(x, digits = NA)
@@ -37,12 +55,25 @@ export_project <- function(con, project_id, file) {
                                    exportado = now_utc()), auto_unbox = TRUE, pretty = TRUE),
              file.path(tmp, "proyecto.json"), useBytes = TRUE)
   orig <- project_original(dir)
-  file.copy(orig, file.path(tmp, basename(orig)))
-  writeLines(to_json_data(read_recipe(dir)), file.path(tmp, "receta.json"), useBytes = TRUE)
+  if (file_ext(orig) %in% formatos_r) datos_r_a_sav(orig, file.path(tmp, "original.sav"))
+  else file.copy(orig, file.path(tmp, basename(orig)))
+  recipe <- read_recipe(dir)
   if (dir.exists(annex_dir(dir))) {
     dir.create(file.path(tmp, "anexos"))
-    file.copy(list.files(annex_dir(dir), full.names = TRUE), file.path(tmp, "anexos"))
+    renombrados <- list()                    # anexo en formato R → el mismo con .sav (y los pasos que lo usan)
+    for (a in list.files(annex_dir(dir), full.names = TRUE)) {
+      if (file_ext(a) %in% formatos_r) {
+        nuevo <- paste0(tools::file_path_sans_ext(basename(a)), ".sav")
+        datos_r_a_sav(a, file.path(tmp, "anexos", nuevo))
+        renombrados[[basename(a)]] <- nuevo
+      } else file.copy(a, file.path(tmp, "anexos"))
+    }
+    recipe <- lapply(recipe, function(s) {
+      if (is.character(s$file) && !is.null(renombrados[[s$file]])) s$file <- renombrados[[s$file]]
+      s
+    })
   }
+  writeLines(to_json_data(recipe), file.path(tmp, "receta.json"), useBytes = TRUE)
   dir.create(file.path(tmp, "resultados"))
   for (f in list.files(file.path(dir, "resultados"), pattern = "\\.rds$", full.names = TRUE)) {
     r <- readRDS(f)                              # archivo propio del servidor: es de confianza
@@ -67,25 +98,13 @@ export_project <- function(con, project_id, file) {
 # Nombres de archivo que se aceptan dentro de un .caring
 import_patterns <- c(
   "^proyecto\\.json$",
-  paste0("^original\\.(", paste(names(formatos_admitidos), collapse = "|"), ")$"),
+  paste0("^original\\.(", paste(formatos_proyecto, collapse = "|"), ")$"),
   "^receta\\.json$",
-  "^anexos/[a-f0-9]{8,40}\\.[a-z0-9]{1,6}$",
+  paste0("^anexos/[a-f0-9]{8,40}\\.(", paste(formatos_proyecto, collapse = "|"), ")$"),
   "^resultados/[a-f0-9]{6,40}\\.(json|png)$",
   "^informes/[a-f0-9]{1,64}\\.json$",
   "^informes/img/[A-Za-z0-9_.-]{1,100}\\.(png|jpe?g|gif|webp)$"
 )
-
-sanitize_html <- function(x) {
-  if (!is.character(x)) return(x)
-  x <- gsub("<\\s*/?\\s*(script|iframe|object|embed|link|meta|style|base|form)[^>]*>", "", x, ignore.case = TRUE, perl = TRUE)
-  x <- gsub("\\s+on[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", "", x, ignore.case = TRUE, perl = TRUE)
-  gsub("(href|src)\\s*=\\s*([\"'])\\s*javascript:[^\"']*\\2", "\\1=\\2#\\2", x, ignore.case = TRUE, perl = TRUE)
-}
-
-sanitize_tree <- function(x) {
-  if (is.list(x)) { for (k in seq_along(x)) if (!is.null(x[[k]])) x[[k]] <- sanitize_tree(x[[k]]); x }
-  else sanitize_html(x)
-}
 
 # Los .caring anteriores a «actividad» pueden tener pasos que usan laboral o profesional,
 # que la armonización del CIS ya no crea. Quita esos pasos y los que dependen de ellos.
@@ -119,6 +138,10 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   if (is.null(lst) || !nrow(lst)) return(fail("El archivo no es un proyecto de caring2 (.caring)."))
   lst <- data.frame(Name = lst$filename, Length = lst$uncompressed_size, stringsAsFactors = FALSE)
   lst <- lst[!grepl("/$", lst$Name), , drop = FALSE]                   # carpetas
+  en_r <- lst$Name[grepl("^(original|anexos/[^/]+)\\.(rds|rdata|rda)$", lst$Name, ignore.case = TRUE)]
+  if (length(en_r)) return(fail(paste0("Este proyecto lleva datos en formato R (", paste(utils::head(en_r, 3), collapse = ", "), "). ",
+    "Por seguridad no se importan los archivos .rds, .RData ni .rda. Vuelve a exportar el proyecto con una versión actualizada ",
+    "de caring2, o convierte esos datos a .sav o .csv.")))
   bad <- lst$Name[!vapply(lst$Name, function(n) any(vapply(import_patterns, grepl, logical(1), n, perl = TRUE)), logical(1))]
   if (length(bad)) return(fail(paste0("El proyecto contiene archivos no admitidos: ", paste(utils::head(bad, 3), collapse = ", "), ".")))
   if (!"proyecto.json" %in% lst$Name || !any(grepl("^original\\.", lst$Name))) return(fail("Al proyecto le faltan los datos originales."))
@@ -172,7 +195,7 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
     r <- tryCatch(from_json_data(paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")), error = function(e) NULL)
     rid <- tools::file_path_sans_ext(basename(f))
     if (!is.list(r) || !identical(r$id, rid)) next
-    r$title <- sanitize_html(as.character(r$title %||% ""))
+    r$title <- clean_title(r$title)
     r$html <- NULL
     png <- file.path(tmp, "resultados", paste0(rid, ".png"))
     if (identical(r$kind, "red") && !is.null(r$object$spec)) {
@@ -185,9 +208,10 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   }
   # Informes e imágenes
   for (f in list.files(file.path(tmp, "informes"), pattern = "\\.json$", full.names = TRUE)) {
-    doc <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
-    if (is.null(doc)) next
-    writeLines(jsonlite::toJSON(sanitize_tree(doc), auto_unbox = TRUE, null = "null", digits = NA),
+    # clean_document() reconstruye el documento solo con valores válidos (colores, números, listas cerradas…)
+    doc <- tryCatch(clean_document(jsonlite::fromJSON(f, simplifyVector = FALSE)), error = function(e) NULL)
+    if (is.null(doc) || !identical(doc$id, tools::file_path_sans_ext(basename(f)))) next
+    writeLines(jsonlite::toJSON(doc, auto_unbox = TRUE, null = "null", digits = NA),
                file.path(dir, "informes", basename(f)), useBytes = TRUE)
   }
   imgs <- list.files(file.path(tmp, "informes", "img"), full.names = TRUE)

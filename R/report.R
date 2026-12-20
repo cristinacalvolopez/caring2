@@ -25,6 +25,82 @@ new_document <- function(title, type = "slides", theme = "clasico") {
        page_numbers = TRUE, created = now_utc(), modified = now_utc(), pages = pages)
 }
 
+# Validación del documento ---------------------------------------------------------------------
+# El JSON del documento lo manda el cliente (o viene dentro de un .caring), así que no se fía de
+# nada: clean_document() lo reconstruye campo a campo con valores válidos (colores #RRGGBB, números
+# acotados, listas cerradas, ids hexadecimales) y descarta el resto. Se aplica al guardar, al leer
+# y al exportar; limpiar un documento ya limpio no lo cambia.
+doc_kinds <- c("text", "shape", "image", "result")
+doc_aligns <- c("left", "center", "right", "justify")
+doc_image_re <- "^[a-f0-9]+\\.(png|jpg|jpeg|gif|svg|webp)$"
+
+v_num <- function(x, lo = -1e4, hi = 1e4) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x)) return(NULL)
+  min(max(x, lo), hi)
+}
+v_text <- function(x, max = 1e6) if (is.character(x) && length(x) == 1 && !is.na(x)) substr(x, 1, max)
+v_flag <- function(x) if (is.logical(x) && length(x) == 1 && !is.na(x)) x
+v_choice <- function(x, ok) if (is.character(x) && length(x) == 1 && !is.na(x) && x %in% ok) x
+v_hex <- function(x, max = 64) if (is.character(x) && length(x) == 1 && !is.na(x) && nchar(x) <= max && grepl("^[a-f0-9]+$", x)) x
+v_rgb <- function(x) if (is.character(x) && length(x) == 1 && !is.na(x) && grepl("^#[0-9A-Fa-f]{6}$", x)) x
+v_color <- function(x) if (is.character(x) && length(x) == 1 && !is.na(x) && (grepl("^#[0-9A-Fa-f]{6}$", x) || identical(x, "transparent"))) x
+
+# Título de un resultado: texto sin caracteres de control (se escapa al mostrarlo y al exportarlo).
+clean_title <- function(x, max = 300) {
+  x <- if (is.character(x) && length(x) == 1 && !is.na(x)) x else ""
+  substr(gsub("[[:cntrl:]]", "", x), 1, max)
+}
+
+clean_style <- function(s) {
+  if (!is.list(s)) return(NULL)
+  compact(list(
+    size = v_num(s$size, 1, 1000), bold = v_flag(s$bold), italic = v_flag(s$italic),
+    color = v_color(s$color), align = v_choice(s$align, doc_aligns), bg = v_color(s$bg),
+    shape = v_choice(s$shape, c("rect", "elipse", names(shape_points))),
+    radius = v_num(s$radius, 0, 1000),
+    palette = v_choice(s$palette, names(chart_palettes))))
+}
+
+clean_runs <- function(runs) {
+  if (!is.list(runs)) return(NULL)
+  runs <- lapply(runs, function(r) if (is.list(r)) list(t = v_text(r$t) %||% "", m = v_rgb(r$m)))
+  unname(Filter(Negate(is.null), runs))
+}
+
+clean_element <- function(e) {
+  if (!is.list(e)) return(NULL)
+  kind <- v_choice(e$kind, doc_kinds)
+  if (is.null(kind)) return(NULL)
+  role <- v_text(e$role, 40)
+  src <- v_text(e$src, 100)
+  compact(list(
+    id = v_hex(e$id, 32) %||% substr(gsub("-", "", new_id()), 1, 10), kind = kind,
+    role = if (!is.null(role) && grepl("^[A-Za-z_]+$", role)) role, pinned = v_flag(e$pinned),
+    x = v_num(e$x) %||% 0, y = v_num(e$y) %||% 0, w = v_num(e$w, 0) %||% 0, h = v_num(e$h, 0) %||% 0,
+    text = v_text(e$text), runs = clean_runs(e$runs), style = clean_style(e$style),
+    ref = v_hex(e$ref), src = if (!is.null(src) && grepl(doc_image_re, src)) src))
+}
+
+clean_page <- function(p) {
+  if (!is.list(p)) return(NULL)
+  kind <- v_text(p$kind, 30)
+  els <- if (is.list(p$elements)) unname(Filter(Negate(is.null), lapply(p$elements, clean_element))) else list()
+  compact(list(id = v_hex(p$id, 32) %||% substr(gsub("-", "", new_id()), 1, 10),
+               kind = if (!is.null(kind) && grepl("^[a-z_]+$", kind)) kind,
+               bg = v_color(p$bg), elements = els))
+}
+
+clean_document <- function(doc) {
+  id <- if (is.list(doc)) v_hex(doc$id)
+  type <- if (is.list(doc)) v_choice(doc$type, c("slides", "report"))
+  if (is.null(id) || is.null(type) || !is.list(doc$pages)) stop("Documento no válido")
+  compact(list(
+    id = id, title = v_text(doc$title, 500) %||% "", type = type,
+    mode = v_choice(doc$mode, c("free", "blocks")) %||% "free", theme = v_choice(doc$theme, names(caring_themes)),
+    page_numbers = v_flag(doc$page_numbers), created = v_text(doc$created, 40), modified = v_text(doc$modified, 40),
+    pages = unname(Filter(Negate(is.null), lapply(doc$pages, clean_page)))))
+}
+
 doc_path <- function(dir, id) {
   if (!grepl("^[a-f0-9]+$", id)) stop("Documento no válido")
   file.path(dir, "informes", paste0(id, ".json"))
@@ -32,22 +108,28 @@ doc_path <- function(dir, id) {
 
 save_document <- function(dir, doc) {
   dir.create(file.path(dir, "informes"), showWarnings = FALSE)
+  doc <- clean_document(doc)
   doc$modified <- now_utc()
   jsonlite::write_json(doc, doc_path(dir, doc$id), auto_unbox = TRUE, null = "null", digits = NA, pretty = FALSE)
   invisible(doc$id)
 }
 
 load_document <- function(dir, id) {
-  jsonlite::read_json(doc_path(dir, id), simplifyVector = FALSE)
+  clean_document(jsonlite::read_json(doc_path(dir, id), simplifyVector = FALSE))
 }
 
 list_documents <- function(dir) {
   f <- list.files(file.path(dir, "informes"), pattern = "\\.json$", full.names = TRUE)
-  if (!length(f)) return(data.frame(id = character(), title = character(), type = character(), modified = character()))
+  vacio <- data.frame(id = character(), title = character(), type = character(), modified = character())
+  if (!length(f)) return(vacio)
   r <- lapply(f, function(x) {
-    d <- jsonlite::read_json(x, simplifyVector = FALSE)
-    data.frame(id = d$id, title = d$title, type = d$type, modified = d$modified %||% "")
+    d <- tryCatch(jsonlite::read_json(x, simplifyVector = FALSE), error = function(e) NULL)
+    id <- v_hex(d$id); type <- v_choice(d$type, c("slides", "report"))
+    if (is.null(id) || is.null(type)) return(NULL)
+    data.frame(id = id, title = v_text(d$title, 500) %||% "", type = type, modified = v_text(d$modified, 40) %||% "")
   })
+  r <- Filter(Negate(is.null), r)
+  if (!length(r)) return(vacio)
   r <- do.call(rbind, r)
   r[order(r$modified, decreasing = TRUE), ]
 }
@@ -104,7 +186,8 @@ editor_assets <- function(dir, results) {
 
 # Exportación ---------------------------------------------------------------------------
 
-css_color <- function(x, default = "#000000") if (is.null(x) || !nzchar(x)) default else x
+# Solo #RRGGBB o «transparent»: cualquier otra cosa (p. ej. un intento de salirse del atributo) da el valor por defecto.
+css_color <- function(x, default = "#000000") v_color(x) %||% default
 
 # HTML autocontenido. Las redes se incluyen interactivas.
 # Lee un fichero de texto tal cual (en bytes) como UTF-8. En Windows, readLines() se come los bytes
@@ -117,24 +200,26 @@ leer_texto <- function(f) {
 }
 
 export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interactive = present) {
+  doc <- clean_document(doc)           # segunda barrera: el documento puede venir de un .caring o del cliente
   sz <- page_size(doc$type)
   nets <- list()
   figs <- list()                     # gráficos interactivos (solo en el modo Presentar)
   slides <- doc$type == "slides"
   page_html <- function(p, i) {
     els <- lapply(p$elements, function(e) {
-      st <- sprintf("left:%spx;top:%spx;width:%spx;height:%spx;", e$x, e$y, e$w, e$h)
+      st <- sprintf("left:%spx;top:%spx;width:%spx;height:%spx;",
+                    v_num(e$x) %||% 0, v_num(e$y) %||% 0, v_num(e$w, 0) %||% 0, v_num(e$h, 0) %||% 0)
       inner <- switch(e$kind,
         text = {
           s <- e$style %||% list()
           sprintf('<div class="t" style="font-size:%spx;font-weight:%s;font-style:%s;color:%s;text-align:%s;%s">%s</div>',
-                  s$size %||% 18, if (isTRUE(s$bold)) 700 else 400, if (isTRUE(s$italic)) "italic" else "normal",
-                  css_color(s$color), s$align %||% "left",
-                  if (!is.null(s$bg)) paste0("background:", s$bg, ";") else "",
+                  v_num(s$size, 1, 1000) %||% 18, if (isTRUE(s$bold)) 700 else 400, if (isTRUE(s$italic)) "italic" else "normal",
+                  css_color(s$color), v_choice(s$align, doc_aligns) %||% "left",
+                  if (!is.null(v_color(s$bg))) paste0("background:", s$bg, ";") else "",
                   text_html(e))
         },
         shape = sprintf('<div style="width:100%%;height:100%%;background:%s;%s"></div>',
-                        css_color(e$style$bg, "#236CDB"), shape_css(e$style$shape, e$style$radius)),
+                        css_color(e$style$bg, "#236CDB"), shape_css(v_choice(e$style$shape, c("rect", "elipse", names(shape_points))), v_num(e$style$radius, 0, 1000))),
         image = {
           f <- image_file(dir, e$src)
           if (is.null(f)) "" else sprintf('<img src="%s" style="width:100%%;height:100%%;object-fit:contain">', data_uri(f, mime_of(f)))
@@ -150,22 +235,23 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
               paste0(img, sprintf('<button class="net-open" onclick="openNet(\'%s\', event)">Ver red interactiva</button>', r$id))
             } else img
           } else if (identical(r$kind, "tabla")) {
-            tc <- table_colors(e$style$palette)
+            tc <- table_colors(v_choice(e$style$palette, names(chart_palettes)))
             paste0('<div class="tbl" style="--th:', tc$head, ';--thc:', tc$head_text, '">', as.character(html_table(r$object$table)), "</div>")
           } else if (interactive && !static && is.character(r$object$fig) && nzchar(r$object$fig)) {
-            pal <- e$style$palette
+            pal <- v_choice(e$style$palette, names(chart_palettes))
             fg <- if (!is.null(pal) && is.character(r$object$figs[[pal]]) && nzchar(r$object$figs[[pal]])) r$object$figs[[pal]] else r$object$fig
             key <- paste0(r$id, "_", pal %||% "netcoin")
             figs[[key]] <<- fg
-            sprintf('<div class="plt" data-fig="%s" role="img" aria-label="%s"></div>', key, htmltools::htmlEscape(r$title))
+            sprintf('<div class="plt" data-fig="%s" role="img" aria-label="%s"></div>',
+                    htmltools::htmlEscape(key, attribute = TRUE), htmltools::htmlEscape(r$title, attribute = TRUE))
           } else {
-            png <- palette_png(dir, r$id, e$style$palette)
+            png <- palette_png(dir, r$id, v_choice(e$style$palette, names(chart_palettes)))
             if (file.exists(png)) sprintf('<img src="%s" style="width:100%%;height:100%%;object-fit:contain">', data_uri(png, "image/png")) else ""
           }
         }, "")
-      if (identical(e$kind, "result") && !is.null(e$style$bg)) {
+      if (identical(e$kind, "result") && !is.null(v_color(e$style$bg))) {
         st <- paste0(st, sprintf("background:%s;border-radius:%spx;padding:8px;box-sizing:border-box;",
-                                 e$style$bg, e$style$radius %||% 0))
+                                 e$style$bg, v_num(e$style$radius, 0, 1000) %||% 0))
       }
       sprintf('<div class="el" style="%s">%s</div>', st, inner)
     })
@@ -227,7 +313,10 @@ addEventListener("resize",fit);fit();show(0);
     loc <- system.file("htmlwidgets/lib/plotlyjs/locales/es.js", package = "plotly")
     paste0('<script>', gsub("</script", "<\\/script", leer_texto(lib), fixed = TRUE), '</script>',
            if (nzchar(loc)) paste0('<script>', leer_texto(loc), '</script>') else "",
-           '<script>var FIGS={', paste0('"', names(figs), '":', unlist(figs), collapse = ","), '};',
+           # las figuras llevan texto de los datos (etiquetas): «</» se escribe «<\/» para que nada cierre el <script>
+           '<script>var FIGS={', gsub("</", "<\\/", paste0(vapply(seq_along(figs), function(i) {
+             paste0(jsonlite::toJSON(names(figs)[i], auto_unbox = TRUE), ":", figs[[i]])
+           }, ""), collapse = ","), fixed = TRUE), '};',
            # Cada gráfico se dibuja cuando su página está a la vista: en una diapositiva oculta
            # mide 0 × 0 y Plotly lo dejaría en blanco o deformado. show() llama a drawPlots().
            'function drawPlots(root){(root||document).querySelectorAll(".plt:not([data-drawn])").forEach(function(d){',
@@ -248,20 +337,28 @@ export_pdf <- function(dir, doc, file) {
   on.exit(unlink(tmp))
   export_html(dir, doc, tmp, static = TRUE)
   sz <- page_size(doc$type)
-  ok <- tryCatch({
-    b <- chromote::ChromoteSession$new()
-    on.exit(b$close(), add = TRUE)
-    loaded <- b$Page$loadEventFired(wait_ = FALSE, timeout_ = 60)
-    b$Page$navigate(paste0("file://", normalizePath(tmp)), wait_ = FALSE)
-    b$wait_for(loaded)
-    Sys.sleep(2)
-    r <- b$Page$printToPDF(printBackground = TRUE, preferCSSPageSize = TRUE,
-                           paperWidth = sz[["w"]] / 72, paperHeight = sz[["h"]] / 72,
-                           marginTop = 0, marginBottom = 0, marginLeft = 0, marginRight = 0)
-    writeBin(base64enc::base64decode(r$data), file)
-    TRUE
-  }, error = function(e) { message("PDF: ", conditionMessage(e)); FALSE })
+  ok <- tryCatch({ html_to_pdf(leer_texto(tmp), file, sz[["w"]], sz[["h"]]); TRUE },
+                 error = function(e) { message("PDF: ", conditionMessage(e)); FALSE })
   if (!ok) stop("No se ha podido generar el PDF (hace falta Google Chrome o Chromium).")
+  invisible(file)
+}
+
+# HTML → PDF con Chrome. El HTML se escribe en una página en blanco (origen about:blank) y con los
+# scripts desactivados; no se abre como file://. Así, aunque el documento llevara algo hostil, no podría
+# incrustar archivos del equipo (<iframe src="file://…">) ni ejecutar código. El HTML estático de los
+# documentos no necesita JavaScript.
+html_to_pdf <- function(html, file, w, h) {
+  b <- chromote::ChromoteSession$new()
+  on.exit(b$close(), add = TRUE)
+  b$Emulation$setScriptExecutionDisabled(value = TRUE)
+  b$Page$setDocumentContent(b$Page$getFrameTree()$frameTree$frame$id, html)
+  # espera a las tipografías y a las imágenes (todas van incrustadas)
+  b$Runtime$evaluate("Promise.all([document.fonts.ready].concat(Array.from(document.images).map(function(i){return i.decode().catch(function(){})})))",
+                     awaitPromise = TRUE, timeout_ = 60)
+  r <- b$Page$printToPDF(printBackground = TRUE, preferCSSPageSize = TRUE,
+                         paperWidth = w / 72, paperHeight = h / 72,
+                         marginTop = 0, marginBottom = 0, marginLeft = 0, marginRight = 0)
+  writeBin(base64enc::base64decode(r$data), file)
   invisible(file)
 }
 

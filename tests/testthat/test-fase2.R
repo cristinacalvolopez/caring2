@@ -126,8 +126,9 @@ test_that("exportar e importar un proyecto completo", {
   dd <- apply_recipe(read_any(project_original(dir)), rec, dir)
   res <- explore_two(dd, "genero", "educ2")
   save_result(dir, "tabla", res$title, list(table = res$table, spec = list(mode = "two", v1 = "genero", v2 = "educ2")))
-  doc <- new_document("Informe", "informe")
-  doc$pages[[1]]$elements <- list(list(kind = "text", html = "<p onclick=\"alert(1)\">Hola</p><script>alert(2)</script>"))
+  doc <- new_document("Informe", "report")
+  doc$pages[[1]]$elements <- list(list(id = "e1", kind = "text", x = 0, y = 0, w = 100, h = 20,
+                                       text = "<p onclick=\"alert(1)\">Hola</p><script>alert(2)</script>"))
   save_document(dir, doc)
 
   f <- withr::local_tempfile(fileext = ".caring")
@@ -150,9 +151,12 @@ test_that("exportar e importar un proyecto completo", {
   expect_length(rs, 1)
   expect_equal(load_result(dir2, rs[[1]]$id)$object$table, res$table)
   doc2 <- load_document(dir2, doc$id)
-  txt <- doc2$pages[[1]]$elements[[1]]$html
-  expect_false(grepl("script|onclick", txt))
-  expect_match(txt, "Hola")
+  txt <- doc2$pages[[1]]$elements[[1]]$text
+  expect_match(txt, "Hola")                          # el texto se conserva como texto…
+  h <- withr::local_tempfile(fileext = ".html"); export_html(dir2, doc2, h)
+  html <- paste(readLines(h, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  expect_false(grepl("<script>alert", html, fixed = TRUE))    # …y al exportarlo sale escapado, nunca como HTML
+  expect_false(grepl("<p onclick", html, fixed = TRUE))
 })
 
 test_that("un proyecto manipulado no se importa", {
@@ -179,7 +183,6 @@ test_that("un proyecto manipulado no se importa", {
   expect_match(import_project(con, a, hacer(receta = rara))$error, "no se puede aplicar")
   f <- tempfile(fileext = ".caring"); writeLines("no es un zip", f)
   expect_match(import_project(con, a, f)$error, "no es un proyecto")
-  expect_equal(sanitize_html("<a href=\"javascript:alert(1)\">x</a>"), "<a href=\"#\">x</a>")
 })
 
 test_that("los códigos etiquetados «No sé» se proponen como no-respuesta", {

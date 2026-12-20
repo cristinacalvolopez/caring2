@@ -52,12 +52,27 @@
   });
 
   // Abre un HTML (red o presentación) en una pestaña nueva sin pasar por el servidor.
+  // El HTML lleva código (y texto de los datos del proyecto), así que NO se abre como blob: (que
+  // comparte origen con la aplicación y podría leer la sesión). La pestaña lleva solo un marco con
+  // sandbox y sin allow-same-origin: el documento se ejecuta aislado, con origen propio.
   Shiny.addCustomMessageHandler("caring-open-html", function (m) {
-    var blob = new Blob([m.html], { type: "text/html" });
-    var url = URL.createObjectURL(blob);
-    var w = window.open(url, "_blank");
-    if (!w) alert("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para caring2.");
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    var w = window.open("", "_blank");
+    if (!w) { alert("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para caring2."); return; }
+    try { w.opener = null; } catch (e) {}
+    var d = w.document;
+    d.open();
+    d.write("<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>caring2</title>" +
+            "<style>html,body{margin:0;height:100%;background:#000}iframe{display:block;border:0;width:100%;height:100%;background:#fff}</style>" +
+            "</head><body></body></html>");
+    d.close();
+    if (m.title) d.title = m.title;
+    var f = d.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts allow-downloads");
+    f.setAttribute("title", m.title || "caring2");
+    f.srcdoc = m.html;
+    // las teclas (flechas de la presentación) llegan al marco solo si tiene el foco
+    f.addEventListener("load", function () { try { f.focus(); f.contentWindow.focus(); } catch (e) {} });
+    d.body.appendChild(f);
   });
 
   // Oculta o muestra columnas de una tabla reactable sin volver a dibujarla (conserva el orden elegido).

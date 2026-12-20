@@ -173,7 +173,8 @@ mod_projects_server <- function(id, con, state, on_open) {
           })
         },
         share = {
-          session$userData$target <- pid
+          # el propietario se comprueba en el observador de state$share_project (app.R); aquí no se
+          # guarda `target`, que rename_ok y delete_ok usan para renombrar o borrar
           state$share_project <- list(id = pid, t = Sys.time())
         },
         delete = {
@@ -194,7 +195,10 @@ mod_projects_server <- function(id, con, state, on_open) {
     observeEvent(input$rename_ok, {
       nm <- trimws(input$rename_value %||% "")
       if (!nzchar(nm)) return()
-      rename_project(con, session$userData$target, nm)
+      pid <- session$userData$target
+      # se vuelve a comprobar aquí: el valor de `target` no basta como prueba de que sea el propietario
+      if (is.null(pid) || !identical(project_access(con, state$user$id, pid), "propietario")) return(removeModal())
+      rename_project(con, pid, nm)
       removeModal()
       refresh(refresh() + 1)
     })

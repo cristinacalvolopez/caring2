@@ -198,7 +198,8 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
     })
     observeEvent(input$comment_act, {
       req(project_access(con, state$user$id, proj$id))
-      delete_comment(con, input$comment_act$id, state$user$id, is_owner = identical(proj$permiso, "propietario"))
+      req(input$comment_act$id)
+      delete_comment(con, proj$id, input$comment_act$id, state$user$id, is_owner = identical(proj$permiso, "propietario"))
       comments_modal()
     })
 
@@ -259,24 +260,27 @@ ascii_names <- function(x) {
 }
 
 # Exporta los datos de trabajo en el formato pedido conservando etiquetas.
-write_any <- function(d, file, format = "sav") {
-  to_haven <- function(d) {
-    for (v in names(d)) {
-      x <- d[[v]]
-      lab <- attr(x, "label", exact = TRUE)
-      if (is.factor(x)) {
-        codes <- as.integer(x)
-        x <- haven::labelled(codes, labels = stats::setNames(seq_along(levels(x)), levels(x)))
-      }
-      if (!is.null(lab)) attr(x, "label") <- lab
-      d[[v]] <- x
+# Los factores pasan a variables con etiquetas de valor (lo que entienden SPSS y Stata). Con ascii = TRUE
+# los nombres de variable se pasan a ASCII (para programas que no admiten otros); con FALSE se conservan.
+datos_a_haven <- function(d, ascii = TRUE) {
+  for (v in names(d)) {
+    x <- d[[v]]
+    lab <- attr(x, "label", exact = TRUE)
+    if (is.factor(x)) {
+      codes <- as.integer(x)
+      x <- haven::labelled(codes, labels = stats::setNames(seq_along(levels(x)), levels(x)))
     }
-    names(d) <- ascii_names(names(d))
-    d
+    if (!is.null(lab)) attr(x, "label") <- lab
+    d[[v]] <- x
   }
+  if (ascii) names(d) <- ascii_names(names(d))
+  d
+}
+
+write_any <- function(d, file, format = "sav") {
   switch(format,
-    sav = haven::write_sav(to_haven(d), file),
-    dta = haven::write_dta(to_haven(d), file),
+    sav = haven::write_sav(datos_a_haven(d), file),
+    dta = haven::write_dta(datos_a_haven(d), file),
     rds = saveRDS(d, file),
     csv = utils::write.csv(d, file, row.names = FALSE, fileEncoding = "UTF-8", na = ""),
     stop("Formato no admitido"))

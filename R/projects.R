@@ -145,6 +145,8 @@ duplicate_project <- function(con, project_id, user) {
 }
 
 share_project <- function(con, project_id, email, permiso = "lector") {
+  # el permiso lo manda el cliente: solo dos valores; «propietario» no se concede nunca
+  if (!isTRUE(permiso %in% c("lector", "editor"))) return(list(ok = FALSE, error = "Permiso no válido."))
   u <- get_user_by_email(con, email)
   if (is.null(u) || u$rol == "invitado") {
     return(list(ok = FALSE, error = "No hay ninguna cuenta con ese correo. La persona debe registrarse primero."))

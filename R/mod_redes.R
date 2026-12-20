@@ -499,7 +499,8 @@ mod_redes_server <- function(id, ctx) {
                    p("Aquí aparecerá la red interactiva.")))
       }
       html <- paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-      tags$iframe(class = "c-net-frame", srcdoc = html, title = current$title)
+      # aislado de la aplicación (sin allow-same-origin): el HTML de la red no puede leer nada de la página que lo contiene
+      tags$iframe(class = "c-net-frame", srcdoc = html, title = current$title, sandbox = "allow-scripts allow-downloads")
     })
 
     # Tablas del análisis debajo de la red (efectos marginales y coeficientes en la regresión,
@@ -613,7 +614,7 @@ mod_redes_server <- function(id, ctx) {
     observeEvent(input$fullscreen, {
       req(current$html)
       session$sendCustomMessage("caring-open-html",
-        list(html = paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")))
+        list(html = paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n"), title = current$title))
     })
 
     output$dl_html <- downloadHandler(

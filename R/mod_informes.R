@@ -141,8 +141,9 @@ mod_informes_server <- function(id, ctx) {
 
     observeEvent(input$doc_json, {
       if (!ctx$can_edit()) return()
-      doc <- tryCatch(jsonlite::fromJSON(input$doc_json, simplifyVector = FALSE), error = function(e) NULL)
-      if (is.null(doc) || is.null(doc$id) || !grepl("^[a-f0-9]+$", doc$id) || !is.list(doc$pages)) return()
+      # el JSON lo manda el cliente: se reconstruye con valores válidos (si no es un documento, se ignora)
+      doc <- tryCatch(clean_document(jsonlite::fromJSON(input$doc_json, simplifyVector = FALSE)), error = function(e) NULL)
+      if (is.null(doc)) return()
       # un documento que está en la papelera no se vuelve a guardar (el editor puede enviar su última copia)
       if (file.exists(file.path(doc_trash_dir(proj$dir), paste0(doc$id, ".json")))) return()
       th <- pending_theme()
@@ -213,11 +214,14 @@ mod_informes_server <- function(id, ctx) {
 
     observeEvent(input$rename_doc, {
       req(current())
+      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
       showModal(modalDialog(title = "Renombrar documento", easyClose = TRUE,
         textInput(ns("doc_title"), "Título", value = current()$title),
         footer = tagList(modalButton("Cancelar"), actionButton(ns("rename_ok"), "Guardar", class = "btn-primary"))))
     })
     observeEvent(input$rename_ok, {
+      if (!ctx$can_edit()) return(removeModal())
+      req(current())
       session$sendCustomMessage("caring-editor-flush", list())
       doc <- load_document(proj$dir, current()$id)
       doc$title <- trimws(input$doc_title)
@@ -321,6 +325,7 @@ mod_informes_server <- function(id, ctx) {
     })
 
     observeEvent(input$img_upload, {
+      req(ctx$can_edit())
       f <- input$img_upload
       safely({
         src <- save_image(proj$dir, f$datapath, f$name)
@@ -330,12 +335,14 @@ mod_informes_server <- function(id, ctx) {
     })
 
     observeEvent(input$del_result, {
+      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
       session$userData$del_result <- input$del_result$id
       showModal(modalDialog(title = "Borrar resultado", easyClose = TRUE,
         p("El resultado desaparecerá de la lista y de los documentos donde lo hayas usado."),
         footer = tagList(modalButton("Cancelar"), actionButton(ns("del_result_ok"), "Borrar", class = "btn-danger-c"))))
     })
     observeEvent(input$del_result_ok, {
+      if (!ctx$can_edit()) return(removeModal())
       delete_result(proj$dir, session$userData$del_result)
       removeModal()
       ctx$results_changed()
@@ -375,7 +382,8 @@ mod_informes_server <- function(id, ctx) {
       doc <- latest()
       export_html(proj$dir, doc, f, present = TRUE)
       save_html_copy(f, paste(doc$title, "(presentación)"))
-      session$sendCustomMessage("caring-open-html", list(html = paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")))
+      session$sendCustomMessage("caring-open-html", list(html = paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+                                                          title = doc$title))
     })
   })
 }

@@ -64,9 +64,9 @@ test_that("comentarios en proyectos compartidos", {
   expect_equal(unread_comments(con, r$id, u$a$id), 1)
   cs <- list_comments(con, r$id)
   expect_equal(cs$autor, c("Ana", "Berta"))
-  delete_comment(con, c1$id, u$b$id, is_owner = FALSE)                # no puede borrar el de otra persona
+  delete_comment(con, r$id, c1$id, u$b$id, is_owner = FALSE)          # no puede borrar el de otra persona
   expect_equal(nrow(list_comments(con, r$id)), 2)
-  delete_comment(con, c2$id, u$a$id, is_owner = TRUE)                 # la propietaria sí
+  delete_comment(con, r$id, c2$id, u$a$id, is_owner = TRUE)           # la propietaria sí
   expect_equal(list_comments(con, r$id)$texto, "He recodificado la edad.")
 })
 

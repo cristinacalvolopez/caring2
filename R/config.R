@@ -9,6 +9,10 @@
 #   CARING_MAX_MB    tamaño máximo de subida en MB mientras no se cambie desde
 #                    Administración (por defecto 200)
 #   CARING_SECURE    "true" si la app se sirve por https (cookies Secure)
+#   CARING_BASE_URL  dirección pública de la app (p. ej. https://caring.usal.es/). Con ella se
+#                    escriben los enlaces de los correos y los enlaces públicos; sin ella se usa la
+#                    que dice el navegador, que un cliente malintencionado puede falsificar. En un
+#                    servidor con correo (CARING_MAIL=smtp) hay que ponerla.
 #   CARING_HTML_DIR  carpeta donde se guarda una copia de cada red y de cada informe
 #                    en HTML (por defecto ./caring). Vacía = no guardar copias.
 
@@ -20,8 +24,17 @@ caring_config <- function() {
     mail = Sys.getenv("CARING_MAIL", "console"),
     max_mb = as.numeric(Sys.getenv("CARING_MAX_MB", "200")),
     secure_cookies = identical(tolower(Sys.getenv("CARING_SECURE", "false")), "true"),
+    base_url = clean_base_url(Sys.getenv("CARING_BASE_URL", "")) %||% "",
     html_dir = Sys.getenv("CARING_HTML_DIR", file.path(getwd(), "caring"))
   )
+}
+
+# Normaliza CARING_BASE_URL: http(s)://servidor[:puerto][/ruta], sin parámetros, y con «/» final.
+# Devuelve NULL si no es una dirección válida (una URL vacía también).
+clean_base_url <- function(x) {
+  x <- trimws(x %||% "")
+  if (!grepl("^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?$", x)) return(NULL)
+  paste0(sub("/+$", "", x), "/")
 }
 
 # Ajustes que el administrador puede cambiar desde la app (tabla settings).
