@@ -94,8 +94,9 @@ app_server <- function(input, output, session) {
   # Enlace público de un informe o presentación (?ver=…): se muestra sin pedir cuenta ni cookie
   observe({
     q <- parseQueryString(session$clientData$url_search %||% "")
-    if (is.null(q$ver)) return()
-    pub <- tryCatch(resolve_public_link(con, q$ver), error = function(e) NULL)
+    # q[["ver"]], no q$ver: «$» admite coincidencia parcial y «?verificar=…» se leería como «ver»
+    if (is.null(q[["ver"]])) return()
+    pub <- tryCatch(resolve_public_link(con, q[["ver"]]), error = function(e) NULL)
     isolate({
       state$public <- pub %||% list(error = TRUE)
       state$page <- "public"
@@ -120,7 +121,7 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$auth_token, {
     q <- parseQueryString(session$clientData$url_search)
-    if (!is.null(q$ver) || identical(state$page, "public")) return()
+    if (!is.null(q[["ver"]]) || identical(state$page, "public")) return()
     if (!is.null(q$verificar)) {
       ok <- verify_email(con, q$verificar)
       state$notice <- list(ok = ok, text = if (ok) "Correo confirmado. Ya puedes iniciar sesión." else "El enlace de confirmación no es válido o ya se usó.")
