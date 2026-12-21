@@ -33,6 +33,11 @@ client_ip <- function(request) {
 
 is_loopback <- function(ip) ip %in% c("127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost")
 
+# ¿Es una IP de cliente utilizable como clave del límite?
+ip_identificada <- function(ip) {
+  !is.null(ip) && length(ip) == 1 && !is.na(ip) && nzchar(ip) && !is_loopback(ip) && !identical(ip, "desconocida")
+}
+
 client_ip_session <- function(session) {
   tryCatch(client_ip(session$request), error = function(e) "desconocida")
 }
@@ -46,7 +51,9 @@ rate_keys <- function(accion, ip = NULL, correo = NULL, admin = NULL) {
                                   max = spec[[tipo]][1], ventana = spec[[tipo]][2])
     }
   }
-  add("ip", ip)
+  # Si no se ha podido saber la IP real (todo llega con la del proxy, 127.0.0.1) no se limita por IP:
+  # agruparía a todos los usuarios en una sola clave y bloquearía a todos a la vez.
+  add("ip", if (ip_identificada(ip)) ip)
   if (!is.null(correo)) add("correo", substr(hash_token(normalize_email(correo)), 1, 24))
   add("admin", admin)
   k

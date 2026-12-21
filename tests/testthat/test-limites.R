@@ -29,6 +29,20 @@ test_that("rate_try bloquea al agotar el límite por IP y por correo, y cuenta c
   expect_true(rate_try(con, "recuperar", ip = "1.1.1.1", correo = "x@ejemplo.com"))
 })
 
+test_that("sin IP real (proxy local o desconocida) no se limita por IP, pero sí por correo", {
+  con <- local_storage()
+  for (ip in c("127.0.0.1", "::1", "desconocida", NA_character_, "")) {
+    for (i in 1:30) expect_true(rate_try(con, "invitado", ip = ip))
+  }
+  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 0)
+  for (i in 1:3) expect_true(rate_try(con, "registro", ip = "127.0.0.1", correo = "a@ejemplo.com"))
+  expect_false(rate_try(con, "registro", ip = "127.0.0.1", correo = "a@ejemplo.com"))
+  # los fallos de login tampoco bloquean a todos a la vez
+  create_user(con, "b@ejemplo.com", "B", "contraseña-segura")
+  for (i in 1:25) login_user(con, paste0("n", i, "@ejemplo.com"), "mal", ip = "127.0.0.1")
+  expect_true(login_user(con, "b@ejemplo.com", "contraseña-segura", ip = "127.0.0.1")$ok)
+})
+
 test_that("los intentos fuera de la ventana no cuentan y se purgan", {
   con <- local_storage()
   for (i in 1:3) rate_record(con, "invitado", ip = "1.1.1.1")
