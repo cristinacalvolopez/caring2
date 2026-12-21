@@ -38,6 +38,23 @@ ip_identificada <- function(ip) {
   !is.null(ip) && length(ip) == 1 && !is.na(ip) && nzchar(ip) && !is_loopback(ip) && !identical(ip, "desconocida")
 }
 
+# Diagnóstico (solo con CARING_DEBUG_HEADERS definida): escribe en el registro de Shiny Server los
+# nombres de las cabeceras que llegan a la app y el valor de las que sirven para saber la IP real.
+# No escribe cookies ni otras cabeceras con datos. Sirve para averiguar dónde se pierde la IP detrás
+# de Apache y Shiny Server; quitar la variable cuando ya no haga falta.
+log_cabeceras <- function(request) {
+  nombres <- sort(tryCatch(ls(request, all.names = TRUE), error = function(e) names(request)))
+  valores <- c("REMOTE_ADDR", "HTTP_X_FORWARDED_FOR", "HTTP_X_FORWARDED_HOST", "HTTP_X_FORWARDED_PROTO",
+               "HTTP_X_REAL_IP", "HTTP_FORWARDED", "HTTP_X_CARING_CLIENT_IP")
+  v <- vapply(valores, function(n) {
+    x <- tryCatch(get0(n, envir = as.environment(request), inherits = FALSE), error = function(e) NULL)
+    if (is.null(x)) "(no llega)" else substr(paste(as.character(x), collapse = ","), 1, 100)
+  }, character(1))
+  message("[cabeceras] ", paste0(valores, "=", v, collapse = " | "))
+  message("[cabeceras] nombres: ", paste(nombres, collapse = " "))
+  invisible(TRUE)
+}
+
 client_ip_session <- function(session) {
   tryCatch(client_ip(session$request), error = function(e) "desconocida")
 }

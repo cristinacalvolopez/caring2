@@ -15,6 +15,18 @@ test_that("client_ip: detrás del proxy local usa la última IP no local de X-Fo
   expect_equal(client_ip(list(REMOTE_ADDR = "no es una ip")), "desconocida")
 })
 
+test_that("log_cabeceras escribe la IP y los nombres, pero no el valor de las cookies", {
+  req <- list2env(list(REMOTE_ADDR = "127.0.0.1", HTTP_X_FORWARDED_FOR = "150.214.1.2",
+                       HTTP_COOKIE = "caring_token=SECRETO", HTTP_HOST = "caring.usal.es"))
+  msgs <- testthat::capture_messages(log_cabeceras(req))
+  txt <- paste(msgs, collapse = "")
+  expect_match(txt, "REMOTE_ADDR=127.0.0.1", fixed = TRUE)
+  expect_match(txt, "HTTP_X_FORWARDED_FOR=150.214.1.2", fixed = TRUE)
+  expect_match(txt, "HTTP_X_REAL_IP=(no llega)", fixed = TRUE)
+  expect_match(txt, "HTTP_COOKIE", fixed = TRUE)      # el nombre sí
+  expect_false(grepl("SECRETO", txt, fixed = TRUE))   # el valor no
+})
+
 test_that("rate_try bloquea al agotar el límite por IP y por correo, y cuenta cada clave aparte", {
   con <- local_storage()
   for (i in 1:5) expect_true(rate_try(con, "registro", ip = "1.1.1.1", correo = paste0("a", i, "@ejemplo.com")))

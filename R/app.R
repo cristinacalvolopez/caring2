@@ -104,6 +104,8 @@ app_server <- function(input, output, session) {
 
   base_url <- reactive(resolve_base_url(caring_config()$base_url, session$clientData))
 
+  if (nzchar(Sys.getenv("CARING_DEBUG_HEADERS"))) try(log_cabeceras(session$request), silent = TRUE)
+
   # Limpieza periódica de invitados (como mucho una vez por hora)
   if (is.null(.caring$last_cleanup) || difftime(Sys.time(), .caring$last_cleanup, units = "mins") > 60) {
     .caring$last_cleanup <- Sys.time()
