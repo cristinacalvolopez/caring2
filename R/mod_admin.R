@@ -116,12 +116,21 @@ mod_admin_server <- function(id, con, state, base_url) {
     })
     observeEvent(input$inv_ok, {
       req(is_admin())
+      if (!rate_try(con, "invitar", admin = state$user$id)) {
+        return(showNotification("Has enviado demasiadas invitaciones en la última hora. Prueba de nuevo más tarde.", type = "error"))
+      }
       r <- create_user(con, input$inv_email, input$inv_name, random_token(), rol = input$inv_rol)
       if (!r$ok) return(showNotification(r$error, type = "error"))
       tk <- create_token(con, r$id, "recuperar", hours = 48)
-      send_mail(normalize_email(input$inv_email), "Te han invitado a caring2",
+      enviado <- isTRUE(send_mail(normalize_email(input$inv_email), "Te han invitado a caring2",
                 paste0("Hola ", input$inv_name, ",\n\nTe han creado una cuenta en caring2. Elige tu contraseña aquí (caduca en 48 horas):\n",
-                       base_url(), "?recuperar=", tk, "\n"))
+                       base_url(), "?recuperar=", tk, "\n")))
+      if (!enviado) {
+        # Se deshace el alta para que se pueda repetir la invitación con el mismo correo.
+        delete_user(con, r$id)
+        return(showNotification("No se ha podido enviar el correo, así que la invitación no se ha creado. Revisa la configuración del correo (ver la consola del servidor) e inténtalo otra vez.",
+                                type = "error", duration = 15))
+      }
       audit(con, state$user$id, "admin_invitacion", input$inv_email)
       removeModal(); v(v() + 1)
       showNotification("Invitación enviada.", type = "message")

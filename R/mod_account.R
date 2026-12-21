@@ -34,13 +34,13 @@ mod_account_ui <- function(id, user) {
       div(class = "c-card c-card-pad",
         tags$h2(style = "color:#B3261E", "Borrar la cuenta"),
         p(class = "c-hint", "Se borrarán tu cuenta y todos tus proyectos. Los proyectos que otras personas compartieron contigo no se borran."),
-        textInput(ns("del_confirm"), "Escribe tu correo para confirmar"),
+        passwordInput(ns("del_pw"), "Escribe tu contraseña para confirmar"),
         actionButton(ns("delete"), "Borrar mi cuenta", class = "btn-danger-c"))
     )
   )
 }
 
-mod_account_server <- function(id, con, state, on_logout) {
+mod_account_server <- function(id, con, state, on_logout, base_url = function() "") {
   moduleServer(id, function(input, output, session) {
     msg <- reactiveValues(g = "", pw = "")
     output$g_msg <- renderText(msg$g)
@@ -51,8 +51,27 @@ mod_account_server <- function(id, con, state, on_logout) {
       if (!identical(input$g_pw, input$g_pw2)) { msg$g <- "Las contraseñas no coinciden."; return() }
       if (!isTRUE(input$g_privacy)) { msg$g <- "Tienes que aceptar la política de privacidad."; return() }
       if (!isTRUE(get_setting(con, "registro_abierto"))) { msg$g <- "El registro está cerrado."; return() }
-      r <- convert_guest(con, state$user$id, input$g_email, input$g_name, input$g_pw)
+      if (!rate_try(con, "registro", ip = client_ip_session(session), correo = input$g_email %||% "")) {
+        msg$g <- rate_limit_msg; return()
+      }
+      # Igual que el registro normal: con la verificación activa la cuenta nace pendiente y no se
+      # entra hasta confirmar el correo.
+      verify <- isTRUE(get_setting(con, "verificar_correo"))
+      r <- convert_guest(con, state$user$id, input$g_email, input$g_name, input$g_pw,
+                         estado = if (verify) "pendiente" else "activo")
       if (!r$ok) { msg$g <- r$error; return() }
+      if (verify) {
+        if (!send_verification(con, r$id, base_url())) {
+          revert_guest(con, r$id)
+          msg$g <- "No hemos podido enviar el correo de confirmación. Inténtalo más tarde o avisa a la administración."
+          return()
+        }
+        msg$g <- ""
+        on_logout()
+        showModal(modalDialog(title = "Revisa tu correo", easyClose = TRUE, footer = modalButton("Entendido"),
+          p("Te hemos enviado un enlace para confirmar tu cuenta. Ábrelo y después inicia sesión: conservarás los proyectos que has hecho como invitado.")))
+        return()
+      }
       state$user <- get_user(con, state$user$id)
       state$page <- "projects"
       showNotification("Cuenta creada. Tus proyectos ya están guardados.", type = "message")
@@ -67,15 +86,10 @@ mod_account_server <- function(id, con, state, on_logout) {
     })
 
     observeEvent(input$save_pw, {
-      u <- get_user(con, state$user$id)
-      if (!check_password(u$password_hash, input$pw_old %||% "")) { msg$pw <- "La contraseña actual no es correcta."; return() }
-      if (!identical(input$pw_new, input$pw_new2)) { msg$pw <- "Las contraseñas nuevas no coinciden."; return() }
-      p <- password_problem(input$pw_new)
-      if (!is.null(p)) { msg$pw <- p; return() }
-      db_run(con, "UPDATE users SET password_hash = ? WHERE id = ?", list(hash_password(input$pw_new), u$id))
-      audit(con, u$id, "contraseña_cambiada")
+      r <- change_password(con, state$user$id, input$pw_old, input$pw_new, input$pw_new2, keep_token = state$token)
+      if (!r$ok) { msg$pw <- r$error; return() }
       msg$pw <- ""
-      showNotification("Contraseña cambiada.", type = "message")
+      showNotification("Contraseña cambiada. Se han cerrado tus sesiones en otros dispositivos.", type = "message")
     })
 
     output$export_all <- downloadHandler(
@@ -95,8 +109,10 @@ mod_account_server <- function(id, con, state, on_logout) {
       })
 
     observeEvent(input$delete, {
-      if (!identical(normalize_email(input$del_confirm %||% ""), state$user$email)) {
-        return(showNotification("Escribe exactamente tu correo para confirmar.", type = "error"))
+      u <- get_user(con, state$user$id)
+      if (!check_password(u$password_hash, input$del_pw %||% "")) {
+        audit(con, u$id, "borrar_cuenta_fallido")
+        return(showNotification("La contraseña no es correcta.", type = "error"))
       }
       admins <- db_get(con, "SELECT COUNT(*) AS n FROM users WHERE rol = 'admin'")$n
       if (identical(state$user$rol, "admin") && admins <= 1) {

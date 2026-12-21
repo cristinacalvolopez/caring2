@@ -75,11 +75,24 @@ convert_guest <- function(con, id, email, nombre, password, estado = "activo") {
   list(ok = TRUE, id = id)
 }
 
+# Deshace convert_guest() de una cuenta que sigue pendiente (por ejemplo, si no ha salido el correo
+# de confirmación): vuelve a ser un invitado con sus proyectos.
+revert_guest <- function(con, id) {
+  db_run(con, "UPDATE users SET email = NULL, nombre = 'Invitado', password_hash = NULL, rol = 'invitado',
+               estado = 'activo' WHERE id = ? AND estado = 'pendiente'", list(id))
+  db_run(con, "DELETE FROM tokens WHERE user_id = ?", list(id))
+  invisible(TRUE)
+}
+
 # Inicio de sesión con bloqueo temporal tras 5 intentos fallidos.
-login_user <- function(con, email, password) {
+#   Además, `ip` limita los fallos por conexión (R/limites.R): da igual a qué cuentas se pruebe.
+login_user <- function(con, email, password, ip = NULL) {
+  if (!is.null(ip) && rate_blocked(con, "login", ip = ip)) {
+    return(list(ok = FALSE, error = rate_limit_msg))
+  }
   u <- get_user_by_email(con, email)
   fail <- list(ok = FALSE, error = "Correo o contraseña incorrectos.")
-  if (is.null(u)) return(fail)
+  if (is.null(u)) { if (!is.null(ip)) rate_record(con, "login", ip = ip); return(fail) }
   if (!is.na(u$bloqueado_hasta) && parse_utc(u$bloqueado_hasta) > Sys.time()) {
     return(list(ok = FALSE, error = "Demasiados intentos fallidos. Prueba de nuevo en unos minutos."))
   }
@@ -89,6 +102,7 @@ login_user <- function(con, email, password) {
     db_run(con, "UPDATE users SET intentos_fallidos = ?, bloqueado_hasta = ? WHERE id = ?",
            list(if (n >= 5) 0L else as.integer(n), hasta, u$id))
     audit(con, u$id, "login_fallido")
+    if (!is.null(ip)) rate_record(con, "login", ip = ip)
     return(fail)
   }
   if (u$estado == "bloqueado") {
@@ -128,6 +142,34 @@ delete_session <- function(con, token) {
   }
 }
 
+# Cierra todas las sesiones de una cuenta menos (si se da) la del token indicado.
+delete_other_sessions <- function(con, user_id, keep_token = NULL) {
+  if (is.null(keep_token) || !nzchar(keep_token)) {
+    db_run(con, "DELETE FROM sessions WHERE user_id = ?", list(user_id))
+  } else {
+    db_run(con, "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", list(user_id, hash_token(keep_token)))
+  }
+  invisible(TRUE)
+}
+
+# Cambio de contraseña desde «Mi cuenta»: pide la actual y cierra las demás sesiones
+# (si alguien tenía la contraseña vieja, deja de tener acceso). `keep_token` es la sesión actual.
+change_password <- function(con, user_id, old, new, new2 = new, keep_token = NULL) {
+  u <- get_user(con, user_id)
+  if (is.null(u)) return(list(ok = FALSE, error = "La cuenta no existe."))
+  if (!check_password(u$password_hash, old %||% "")) {
+    audit(con, u$id, "cambio_contraseña_fallido")
+    return(list(ok = FALSE, error = "La contraseña actual no es correcta."))
+  }
+  if (!identical(new, new2)) return(list(ok = FALSE, error = "Las contraseñas nuevas no coinciden."))
+  p <- password_problem(new)
+  if (!is.null(p)) return(list(ok = FALSE, error = p))
+  db_run(con, "UPDATE users SET password_hash = ? WHERE id = ?", list(hash_password(new), u$id))
+  delete_other_sessions(con, u$id, keep_token)
+  audit(con, u$id, "contraseña_cambiada")
+  list(ok = TRUE)
+}
+
 # Tokens de un solo uso (verificar correo, recuperar contraseña) -----------------
 
 create_token <- function(con, user_id, tipo, hours = 1) {
@@ -144,15 +186,20 @@ use_token <- function(con, token, tipo) {
   r$user_id[1]
 }
 
-request_password_reset <- function(con, email, base_url = "") {
+# Devuelve FALSE si se ha superado el límite de frecuencia (por IP o por correo: se cuenta el correo
+# escrito, exista la cuenta o no, así que el aviso no revela nada). TRUE en cualquier otro caso.
+request_password_reset <- function(con, email, base_url = "", ip = NULL) {
+  if (!rate_try(con, "recuperar", ip = ip, correo = email)) return(invisible(FALSE))
   u <- get_user_by_email(con, email)
   # Respuesta idéntica exista o no la cuenta, para no revelar qué correos están registrados.
+  # Si el envío falla tampoco se le dice a quien lo pide (revelaría que la cuenta existe):
+  # queda en el registro de auditoría y en la consola del servidor.
   if (!is.null(u) && u$rol != "invitado") {
     tk <- create_token(con, u$id, "recuperar", hours = 1)
-    send_mail(u$email, "caring2: recuperar contraseña",
+    ok <- isTRUE(send_mail(u$email, "caring2: recuperar contraseña",
               paste0("Hola ", u$nombre, ",\n\nPara elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n",
-                     base_url, "?recuperar=", tk, "\n\nSi no lo has pedido tú, ignora este mensaje."))
-    audit(con, u$id, "recuperar_solicitado")
+                     base_url, "?recuperar=", tk, "\n\nSi no lo has pedido tú, ignora este mensaje.")))
+    audit(con, u$id, if (ok) "recuperar_solicitado" else "recuperar_correo_fallido")
   }
   invisible(TRUE)
 }
@@ -172,9 +219,9 @@ reset_password <- function(con, token, password) {
 send_verification <- function(con, user_id, base_url = "") {
   u <- get_user(con, user_id)
   tk <- create_token(con, user_id, "verificar", hours = 48)
-  send_mail(u$email, "caring2: confirma tu correo",
+  isTRUE(send_mail(u$email, "caring2: confirma tu correo",
             paste0("Hola ", u$nombre, ",\n\nConfirma tu cuenta abriendo este enlace:\n",
-                   base_url, "?verificar=", tk, "\n"))
+                   base_url, "?verificar=", tk, "\n")))
 }
 
 verify_email <- function(con, token) {
@@ -218,7 +265,10 @@ send_mail <- function(to, subject, body) {
   if (cfg$mail == "smtp") {
     server <- Sys.getenv("CARING_SMTP_SERVER")
     from <- Sys.getenv("CARING_MAIL_FROM")
-    if (!nzchar(server) || !nzchar(from)) stop("Faltan CARING_SMTP_SERVER o CARING_MAIL_FROM.")
+    if (!nzchar(server) || !nzchar(from)) {
+      message("[correo] Faltan CARING_SMTP_SERVER o CARING_MAIL_FROM: no se envía a ", to)
+      return(invisible(FALSE))
+    }
     user <- Sys.getenv("CARING_SMTP_USER")
     ok <- tryCatch({
       args <- list(mail_from = from, mail_rcpt = to, message = build_mail(from, to, subject, body),

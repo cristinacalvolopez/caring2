@@ -91,7 +91,7 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
     output$reset_msg <- renderText(msg$reset)
 
     observeEvent(input$do_login, {
-      r <- login_user(con, input$email %||% "", input$password %||% "")
+      r <- login_user(con, input$email %||% "", input$password %||% "", ip = client_ip_session(session))
       if (!r$ok) { msg$login <- r$error; return() }
       msg$login <- ""
       on_login(r$user, isTRUE(input$remember))
@@ -102,13 +102,21 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
       if (!nzchar(trimws(input$reg_name %||% ""))) { msg$reg <- "Escribe tu nombre."; return() }
       if (!identical(input$reg_pw, input$reg_pw2)) { msg$reg <- "Las contraseñas no coinciden."; return() }
       if (!isTRUE(input$reg_privacy)) { msg$reg <- "Tienes que aceptar la política de privacidad."; return() }
+      if (!rate_try(con, "registro", ip = client_ip_session(session), correo = input$reg_email %||% "")) {
+        msg$reg <- rate_limit_msg; return()
+      }
       verify <- isTRUE(get_setting(con, "verificar_correo"))
       r <- create_user(con, input$reg_email, input$reg_name, input$reg_pw,
                        estado = if (verify) "pendiente" else "activo")
       if (!r$ok) { msg$reg <- r$error; return() }
+      if (verify && !send_verification(con, r$id, base_url())) {
+        # Sin correo no hay forma de confirmar la cuenta: se deshace el alta para poder reintentarlo.
+        delete_user(con, r$id)
+        msg$reg <- "No hemos podido enviar el correo de confirmación. Inténtalo más tarde o avisa a la administración."
+        return()
+      }
       msg$reg <- ""
       if (verify) {
-        send_verification(con, r$id, base_url())
         showModal(modalDialog(title = "Revisa tu correo", easyClose = TRUE, footer = modalButton("Entendido"),
           p("Te hemos enviado un enlace para confirmar tu cuenta. Ábrelo y después inicia sesión.")))
         bslib::nav_select("tab", "login")
@@ -122,8 +130,8 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
 
     observeEvent(input$do_forgot, {
       if (!valid_email(normalize_email(input$forgot_email %||% ""))) { msg$forgot <- "Escribe un correo válido."; return() }
-      request_password_reset(con, input$forgot_email, base_url())
-      msg$forgot <- "Si hay una cuenta con ese correo, te hemos enviado un enlace. Caduca en 1 hora."
+      ok <- request_password_reset(con, input$forgot_email, base_url(), ip = client_ip_session(session))
+      msg$forgot <- if (isTRUE(ok)) "Si hay una cuenta con ese correo, te hemos enviado un enlace. Caduca en 1 hora." else rate_limit_msg
     })
 
     observeEvent(input$do_reset, {
@@ -136,6 +144,7 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
     })
 
     observeEvent(input$guest, {
+      if (!rate_try(con, "invitado", ip = client_ip_session(session))) { msg$login <- rate_limit_msg; return() }
       id <- create_guest(con)
       on_login(get_user(con, id), FALSE)
     })

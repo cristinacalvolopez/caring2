@@ -109,6 +109,7 @@ app_server <- function(input, output, session) {
     .caring$last_cleanup <- Sys.time()
     try(cleanup_guests(con), silent = TRUE)
     try(purge_old_trash(con), silent = TRUE)
+    try(purge_rate_limits(con), silent = TRUE)
   }
 
   # Enlace público de un informe o presentación (?ver=…): se muestra sin pedir cuenta ni cookie
@@ -192,7 +193,7 @@ app_server <- function(input, output, session) {
   mod_projects_server("projects", con, state, open_project)
   mod_project_server("project", con, state, base_url)
   mod_admin_server("admin", con, state, base_url)
-  mod_account_server("account", con, state, do_logout)
+  mod_account_server("account", con, state, do_logout, base_url)
 
   # Página -----------------------------------------------------------------------------
   output$page <- renderUI({

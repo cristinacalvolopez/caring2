@@ -78,7 +78,12 @@ db_migrate <- function(con) {
        doc_id TEXT NOT NULL,
        creado TEXT NOT NULL,
        creado_por TEXT REFERENCES users(id) ON DELETE SET NULL,
-       revocado TEXT)"
+       revocado TEXT)",
+    "CREATE TABLE IF NOT EXISTS rate_limits (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       clave TEXT NOT NULL,                      -- accion|tipo|valor (ver R/limites.R)
+       fecha TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS rate_limits_clave ON rate_limits (clave, fecha)"
   )
   for (s in stmts) DBI::dbExecute(con, s)
   # columnas añadidas después (bases de datos creadas con versiones anteriores)
