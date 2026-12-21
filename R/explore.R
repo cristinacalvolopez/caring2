@@ -139,9 +139,71 @@ chisq_txt <- function(t) {
   base
 }
 
+# Orden de las categorías ------------------------------------------------------------
+# Opción de vista de Explorar (no cambia los datos ni el historial): las categorías van en el
+# orden de los datos o por frecuencia, de más a menos o de menos a más. Las variables ordinales
+# conservan siempre su orden, que es el de la escala. Se guarda en la receta del resultado
+# (spec$orden), de modo que los informes lo mantienen.
+
+orden_choices <- c("Como están en los datos" = "original", "De más a menos frecuente" = "desc",
+                   "De menos a más frecuente" = "asc")
+
+# Categorías que no son una respuesta como las demás (no sabe, no contesta, otros…): con la
+# casilla «dejar al final» activa van detrás de las demás, sean cuales sean sus frecuencias.
+# Se reconocen por el nombre, sin mirar mayúsculas, tildes ni signos (NS/NC, N.S./N.C., Ns-Nr…).
+es_residual <- function(x) {
+  s <- chartr("áéíóúüñ", "aeiouun", tolower(trimws(as.character(x))))
+  solo <- gsub("[^a-z]", "", s)
+  solo %in% c("ns", "nc", "nr", "nsnc", "nsnr", "nosabe", "nocontesta", "noresponde", "nosabenocontesta", "nosabenoresponde",
+              "noconsta", "noprocede", "noaplica", "noaplicable", "noopina", "sinrespuesta", "sindatos", "sindato",
+              "otro", "otra", "otros", "otras", "resto") |
+    grepl("^no (sabe|contesta|responde|consta|procede|aplica|opina)", s) |
+    grepl("^otr[oa]s?([^a-z]|$)", s)                      # «Otros (especificar)», «Otros partidos»
+}
+
+# Posiciones que ordenan `n` según `orden`; con empates se mantiene el orden de partida. Si se
+# dan `nombres` y `finales`, las categorías residuales (NS/NC, Otros…) pasan al final.
+orden_pos <- function(n, orden, nombres = NULL, finales = FALSE) {
+  pos <- switch(orden %||% "original", desc = order(-n, seq_along(n)), asc = order(n, seq_along(n)), seq_along(n))
+  if (isTRUE(finales) && !is.null(nombres) && length(pos) > 1) {
+    res <- es_residual(nombres)[pos]
+    pos <- c(pos[!res], pos[res])
+  }
+  pos
+}
+
+# Reordena las categorías de las variables categóricas de `vars` según su frecuencia (ponderada
+# si hay pesos), contando los casos que tienen dato en todas las variables del análisis para que
+# el orden coincida con el de los totales de la tabla. Con `finales`, las categorías como NS/NC
+# u Otros quedan al final. Las ordinales solo se reordenan con `ordinales` (su orden es el de la
+# escala); siguen siendo ordinales, pero con las categorías en el orden pedido.
+reordenar_categorias <- function(d, vars, weight = NULL, orden = "original", finales = TRUE, ordinales = FALSE) {
+  if (!orden %in% c("desc", "asc")) return(d)
+  vars <- unique(vars[vars %in% names(d)])
+  fs <- vars[vapply(d[vars], function(x) is.factor(x) && (isTRUE(ordinales) || !is.ordered(x)), logical(1))]
+  if (!length(fs)) return(d)
+  w <- weights_of(d, weight)
+  ok <- stats::complete.cases(d[vars])
+  for (v in fs) {
+    x <- d[[v]]
+    n <- vapply(levels(x), function(l) sum(w[ok & !is.na(x) & x == l]), numeric(1))
+    lv <- levels(x)[orden_pos(n, orden, levels(x), finales)]
+    new <- factor(as.character(x), levels = lv, ordered = is.ordered(x))
+    for (a in c("label", "codes")) if (!is.null(attr(x, a, exact = TRUE))) attr(new, a) <- attr(x, a, exact = TRUE)
+    d[[v]] <- new
+  }
+  d
+}
+
+# Las opciones (columnas 0/1) de un conjunto de respuesta múltiple, ordenadas por cuántos casos las marcan.
+mr_reordenar <- function(m, w, orden, finales = TRUE) {
+  if (!orden %in% c("desc", "asc") || ncol(m) < 2) return(m)
+  m[, orden_pos(colSums(m * w), orden, colnames(m), finales), drop = FALSE]
+}
+
 # Una variable ----------------------------------------------------------------------
 
-explore_one <- function(d, v, weight = NULL, chart = NULL) {
+explore_one <-function(d, v, weight = NULL, chart = NULL) {
   need_var(d, v)
   x <- d[[v]]
   w <- weights_of(d, weight)
@@ -311,7 +373,11 @@ explore_numnum <- function(d, v1, v2, weight, chart = NULL) {
 # con cada resultado): modo, variables, ponderación y opciones.
 explore_from_spec <- function(d, spec) {
   v1 <- spec$v1; v2 <- spec$v2; w <- spec$weight
+  orden <- spec$orden %||% "original"           # los resultados guardados antes no lo tienen
+  fin <- !isFALSE(spec$finales)                 # NS/NC, Otros… al final: activado salvo que se desmarque
+  ord <- isTRUE(spec$ordinales)                 # las ordinales solo se reordenan si se pide
   if (identical(spec$mode, "three")) {
+    d <- reordenar_categorias(d, c(v1, v2, spec$v3), w, orden, fin, ord)
     return(explore_three(d, v1, v2, spec$v3, weight = w, pct = spec$pct %||% "col", chart = spec$chart,
                          counts = isTRUE(spec$counts)))
   }
@@ -319,18 +385,20 @@ explore_from_spec <- function(d, spec) {
     if (identical(v1, v2)) stop("Elige dos variables distintas.")
     if (startsWith(v1, "mr:") || startsWith(v2, "mr:")) {
       if (startsWith(v1, "mr:") && startsWith(v2, "mr:")) {
-        return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts)))
+        return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin))
       }
       set <- if (startsWith(v1, "mr:")) v1 else v2
       otra <- if (startsWith(v1, "mr:")) v2 else v1
       need_var(d, otra)
-      if (is.numeric(d[[otra]])) return(explore_mr_num(d, set, otra, weight = w, chart = spec$chart))
-      return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts)))
+      if (is.numeric(d[[otra]])) return(explore_mr_num(d, set, otra, weight = w, chart = spec$chart, orden = orden, finales = fin))
+      d <- reordenar_categorias(d, otra, w, orden, fin, ord)
+      return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin))
     }
+    d <- reordenar_categorias(d, c(v1, v2), w, orden, fin, ord)
     return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts)))
   }
-  if (startsWith(v1, "mr:")) explore_mr(d, v1, weight = w, chart = spec$chart)
-  else explore_one(d, v1, weight = w, chart = spec$chart)
+  if (startsWith(v1, "mr:")) explore_mr(d, v1, weight = w, chart = spec$chart, orden = orden, finales = fin)
+  else explore_one(reordenar_categorias(d, v1, w, orden, fin, ord), v1, weight = w, chart = spec$chart)
 }
 
 # Exporta un resultado de Explorar como imagen.
@@ -388,10 +456,15 @@ mr_find <- function(d, id) {
 }
 
 # Frecuencias de un conjunto: % de casos (suma más de 100 %) y % de respuestas.
-explore_mr <- function(d, id, weight = NULL, chart = NULL) {
+explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", finales = TRUE) {
   s <- mr_find(d, id)
   w <- weights_of(d, weight)
   f <- mr_freq(d, s, w)
+  if (orden %in% c("desc", "asc") && nrow(f) > 1) {
+    ats <- attributes(f)[c("casos", "respuestas", "sin_respuesta")]
+    f <- f[orden_pos(f$n, orden, f$opcion, finales), , drop = FALSE]; rownames(f) <- NULL
+    for (a in names(ats)) attr(f, a) <- ats[[a]]
+  }
   casos <- attr(f, "casos"); resp <- attr(f, "respuestas")
   tab <- data.frame(Opción = f$opcion, n = fmt_int(round(f$n)), `% de casos` = fmt_pct(f$pct_casos),
                     `% de respuestas` = fmt_pct(f$pct_resp), check.names = FALSE)
@@ -412,7 +485,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL) {
 }
 
 # Conjunto (en filas) según una variable categórica (en columnas): % de casos de cada grupo.
-explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALSE) {
+explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE) {
   s <- mr_find(d, id)
   need_var(d, vc)
   if (!is.factor(d[[vc]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica.")
@@ -420,6 +493,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   m <- mr_incidences(d, s)
   ok <- stats::complete.cases(m) & !is.na(d[[vc]])
   m <- m[ok, , drop = FALSE]; g <- droplevels(d[[vc]][ok]); ww <- w[ok]
+  m <- mr_reordenar(m, ww, orden, finales)
   casos_g <- tapply(ww, g, sum)
   n_og <- sapply(levels(g), function(l) colSums(m[g == l, , drop = FALSE] * ww[g == l]))
   if (is.null(dim(n_og))) n_og <- matrix(n_og, nrow = ncol(m), dimnames = list(names(m), levels(g)))
@@ -455,7 +529,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
 
 # Conjunto (en filas) según una variable numérica: para cada opción, el resumen de la variable
 # numérica entre los casos que la marcan. Un caso cuenta en todas las opciones que marca.
-explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL) {
+explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "original", finales = TRUE) {
   s <- mr_find(d, id)
   need_var(d, vn)
   if (!is.numeric(d[[vn]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica o numérica.")
@@ -463,6 +537,7 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL) {
   m <- mr_incidences(d, s)
   ok <- stats::complete.cases(m) & !is.na(d[[vn]])
   m <- m[ok, , drop = FALSE]; x <- d[[vn]][ok]; ww <- w[ok]
+  m <- mr_reordenar(m, ww, orden, finales)
   opts <- names(m)
   res <- lapply(seq_along(opts), function(j) {
     si <- m[[j]] == 1; no <- !si
@@ -501,13 +576,14 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL) {
 
 # Dos conjuntos: entre los casos que marcan cada opción del primero (filas), el % que marca cada
 # opción del segundo (columnas).
-explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE) {
+explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE) {
   s1 <- mr_find(d, id1); s2 <- mr_find(d, id2)
   if (identical(s1$name, s2$name)) stop("Elige dos conjuntos distintos.")
   w <- weights_of(d, weight)
   m1 <- mr_incidences(d, s1); m2 <- mr_incidences(d, s2)
   ok <- stats::complete.cases(m1) & stats::complete.cases(m2)
   A <- as.matrix(m1[ok, , drop = FALSE]); B <- as.matrix(m2[ok, , drop = FALSE]); ww <- w[ok]
+  A <- mr_reordenar(A, ww, orden, finales); B <- mr_reordenar(B, ww, orden, finales)
   n_ij <- t(A * ww) %*% B
   n_i <- colSums(A * ww); n_j <- colSums(B * ww); N <- sum(ww)
   pct <- sweep(n_ij, 1, n_i, "/"); pct[!is.finite(pct)] <- 0

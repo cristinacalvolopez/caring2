@@ -125,7 +125,13 @@ explain_explore <- function(d, spec, r) {
     mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     NULL)
   tagList(
-    ex_sec("Qué se analiza", que),
+    ex_sec("Qué se analiza", que,
+           if (spec$orden %||% "original" %in% c("desc", "asc") && !k %in% c("num", "numnum"))
+             ex_p("Las categorías van ordenadas <strong>", if (identical(spec$orden, "desc")) "de más a menos" else "de menos a más",
+                  " frecuentes</strong>, y no en el orden de los datos",
+                  if (!isFALSE(spec$finales)) ", salvo «NS/NC», «Otros» y similares, que van al final" else "",
+                  ". ", if (isTRUE(spec$ordinales)) "También se han ordenado las variables ordinales, aunque su escala tiene un orden propio."
+                        else "Las variables ordinales conservan el orden de su escala.")),
     ex_sec("Cómo leer la tabla", tabla),
     ex_sec("Cómo leer el gráfico", graf),
     ex_sec("Los estadísticos", est,

@@ -128,9 +128,27 @@ mod_explorar_server <- function(id, ctx) {
     output$options <- renderUI({
       k <- kind()
       ch <- chart_choices(k)
+      # ¿alguna de las variables elegidas es ordinal? Entonces se ofrece incluirlas en el orden
+      d <- data()
+      en_uso <- c(input$v1, if (input$mode != "one") input$v2, if (input$mode == "three") input$v3)
+      en_uso <- intersect(en_uso, names(d))
+      con_ordinal <- length(en_uso) > 0 && any(vapply(d[en_uso], is.ordered, logical(1)))
       tagList(
         if (length(ch)) selectInput(ns("chart"), "Tipo de gráfico", ch,
                                     selected = if (isTRUE(isolate(input$chart) %in% ch)) isolate(input$chart) else ch[1]),
+        # el orden por frecuencia solo tiene sentido si hay categorías que ordenar
+        if (k %in% c("cat", "mr", "catcat", "catcat3", "numcat", "numcat3", "mrcat", "mrmr", "mrnum")) tagList(
+          selectInput(ns("orden"), "Orden de las categorías", orden_choices,
+                      selected = isolate(input$orden) %||% "original"),
+          conditionalPanel("input.orden == 'desc' || input.orden == 'asc'", ns = ns,
+            checkboxInput(ns("finales"), "Dejar al final «NS/NC», «Otros» y similares",
+                          value = !isFALSE(isolate(input$finales))),
+            if (con_ordinal) checkboxInput(ns("ordinales"), "Incluir también las variables ordinales",
+                                           value = isTRUE(isolate(input$ordinales)))),
+          p(class = "c-hint", style = "margin-top:-8px",
+            "Solo cambia la vista; los datos no se tocan. ",
+            if (con_ordinal) "Las variables ordinales conservan el orden de su escala salvo que marques la casilla."
+            else "Las variables ordinales conservan siempre el orden de su escala.")),
         if (k %in% c("mrcat", "mrmr")) checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts))),
         if (k %in% c("catcat", "catcat3")) tagList(
           radioButtons(ns("pct"), "Porcentajes",
@@ -211,7 +229,8 @@ mod_explorar_server <- function(id, ctx) {
       list(mode = input$mode, v1 = input$v1, v2 = if (input$mode != "one") input$v2,
            v3 = if (input$mode == "three") input$v3,
            weight = if (nzchar(input$weight %||% "")) input$weight, pct = input$pct %||% "col",
-           chart = input$chart, counts = isTRUE(input$counts))
+           chart = input$chart, counts = isTRUE(input$counts), orden = input$orden %||% "original",
+           finales = !isFALSE(input$finales), ordinales = isTRUE(input$ordinales))
     }
 
     add_result <- function(kind) {
