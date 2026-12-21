@@ -2,12 +2,18 @@
 # Cada intento deja una fila en `rate_limits` con una clave del tipo «registro|ip|1.2.3.4» o
 # «recuperar|correo|<hash>». Se bloquea cuando una clave ya tiene `max` intentos dentro de la ventana.
 
-# Límites: c(máximo de intentos, ventana en segundos). `ip` y `correo` son claves distintas de la
-# misma acción; basta que una esté agotada para bloquear.
+# Límites: c(máximo de intentos, ventana en segundos). `ip`, `correo`, `admin` y `global` son claves
+# distintas de la misma acción; basta que una esté agotada para bloquear.
+#   - `ip` solo se aplica si se conoce la IP real del cliente (ver client_ip()). Detrás de Shiny Server
+#     la app NO la recibe (comprobado en el servidor de la USAL: Shiny Server descarta las cabeceras del
+#     cliente), así que allí el único tope contra el abuso desde muchas direcciones es `global`.
+#   - `global` cuenta a todos los usuarios juntos: acota el daño total (correos enviados, invitados
+#     creados), a costa de que quien abuse pueda agotarlo y bloquear esa acción a los demás durante una
+#     hora. No se usa en `login`: bloquearía a todos los usuarios; ahí protege el bloqueo por cuenta.
 rate_limit_spec <- list(
-  registro  = list(ip = c(5, 3600),  correo = c(3, 3600)),
-  recuperar = list(ip = c(10, 3600), correo = c(3, 3600)),
-  invitado  = list(ip = c(20, 3600)),
+  registro  = list(ip = c(5, 3600),  correo = c(3, 3600), global = c(30, 3600)),
+  recuperar = list(ip = c(10, 3600), correo = c(3, 3600), global = c(60, 3600)),
+  invitado  = list(ip = c(20, 3600), global = c(200, 3600)),
   invitar   = list(admin = c(20, 3600)),
   login     = list(ip = c(20, 3600))   # solo cuentan los fallos
 )
@@ -73,6 +79,7 @@ rate_keys <- function(accion, ip = NULL, correo = NULL, admin = NULL) {
   add("ip", if (ip_identificada(ip)) ip)
   if (!is.null(correo)) add("correo", substr(hash_token(normalize_email(correo)), 1, 24))
   add("admin", admin)
+  add("global", "todos")
   k
 }
 

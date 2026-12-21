@@ -15,6 +15,44 @@ test_that("client_ip: detrás del proxy local usa la última IP no local de X-Fo
   expect_equal(client_ip(list(REMOTE_ADDR = "no es una ip")), "desconocida")
 })
 
+test_that("topes globales: acotan el total aunque cambien la IP y el correo", {
+  con <- local_storage()
+  # registro: 30 por hora entre todos
+  for (i in 1:30) expect_true(rate_try(con, "registro", ip = paste0("10.0.0.", i), correo = paste0("u", i, "@ejemplo.com")))
+  expect_false(rate_try(con, "registro", ip = "10.9.9.9", correo = "nuevo@ejemplo.com"))
+  # el bloqueo no apunta el intento: cuando pasa la hora vuelve a funcionar
+  db_run(con, "UPDATE rate_limits SET fecha = ?", list(now_utc(-7200)))
+  expect_true(rate_try(con, "registro", ip = "10.9.9.9", correo = "nuevo@ejemplo.com"))
+  # otras acciones tienen su propio contador
+  expect_true(rate_try(con, "recuperar", ip = "10.0.0.1", correo = "u1@ejemplo.com"))
+})
+
+test_that("topes globales de invitados y de recuperación", {
+  con <- local_storage()
+  for (i in 1:200) expect_true(rate_try(con, "invitado", ip = "127.0.0.1"))
+  expect_false(rate_try(con, "invitado", ip = "127.0.0.1"))
+  for (i in 1:60) expect_true(rate_try(con, "recuperar", correo = paste0("u", i, "@ejemplo.com")))
+  expect_false(rate_try(con, "recuperar", correo = "otro@ejemplo.com"))
+})
+
+test_that("recuperar contraseña no envía correos al agotarse el tope global", {
+  con <- local_storage()
+  withr::local_envvar(CARING_MAIL = "console")
+  create_user(con, "a@ejemplo.com", "A", "contraseña-segura")
+  for (i in 1:60) rate_record(con, "recuperar", correo = paste0("u", i, "@ejemplo.com"))
+  expect_false(suppressMessages(request_password_reset(con, "a@ejemplo.com", "http://x/")))
+  expect_false(dir.exists(file.path(caring_config()$storage, "correo")) &&
+                 length(list.files(file.path(caring_config()$storage, "correo"))) > 0)
+})
+
+test_that("el login y las invitaciones no tienen tope global", {
+  con <- local_storage()
+  expect_null(rate_limit_spec$login$global)
+  expect_null(rate_limit_spec$invitar$global)
+  keys <- vapply(rate_keys("login", ip = "1.2.3.4"), `[[`, "", "clave")
+  expect_equal(keys, "login|ip|1.2.3.4")
+})
+
 test_that("log_cabeceras escribe la IP y los nombres, pero no el valor de las cookies", {
   req <- list2env(list(REMOTE_ADDR = "127.0.0.1", HTTP_X_FORWARDED_FOR = "150.214.1.2",
                        HTTP_COOKIE = "caring_token=SECRETO", HTTP_HOST = "caring.usal.es"))
@@ -46,7 +84,9 @@ test_that("sin IP real (proxy local o desconocida) no se limita por IP, pero sí
   for (ip in c("127.0.0.1", "::1", "desconocida", NA_character_, "")) {
     for (i in 1:30) expect_true(rate_try(con, "invitado", ip = ip))
   }
-  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 0)
+  # solo queda el contador global: ninguna clave lleva IP
+  claves <- db_get(con, "SELECT DISTINCT clave FROM rate_limits")$clave
+  expect_equal(claves, "invitado|global|todos")
   for (i in 1:3) expect_true(rate_try(con, "registro", ip = "127.0.0.1", correo = "a@ejemplo.com"))
   expect_false(rate_try(con, "registro", ip = "127.0.0.1", correo = "a@ejemplo.com"))
   # los fallos de login tampoco bloquean a todos a la vez
@@ -60,9 +100,10 @@ test_that("los intentos fuera de la ventana no cuentan y se purgan", {
   for (i in 1:3) rate_record(con, "invitado", ip = "1.1.1.1")
   db_run(con, "UPDATE rate_limits SET fecha = ?", list(now_utc(-2 * 86400)))
   expect_true(rate_try(con, "invitado", ip = "1.1.1.1"))
-  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 4)
+  # cada intento deja dos filas: la de la IP y la del tope global
+  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 8)
   purge_rate_limits(con)
-  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 1)
+  expect_equal(db_get(con, "SELECT COUNT(*) AS n FROM rate_limits")$n, 2)
 })
 
 test_that("el correo no se guarda en claro en la tabla de límites", {
