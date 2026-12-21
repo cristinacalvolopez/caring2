@@ -175,6 +175,33 @@ apply_step <- function(d, s, dir = NULL) {
       d[[s$var]] <- x
       d
     },
+    na_label = {
+      # los perdidos (NA) de una variable categórica pasan a ser una categoría con nombre
+      # propio (NS/NC…), de modo que salgan en las tablas. Si ya existe una categoría con ese
+      # nombre, se unen. Una escala ordinal con «NS/NC» al final dejaría de tener sentido,
+      # así que el resultado no es ordinal.
+      need_var(d, s$var)
+      x <- d[[s$var]]
+      if (!is.factor(x)) stop("Solo se puede dar nombre a los perdidos de variables categóricas: cambia antes el tipo de «", s$var, "».")
+      nombre <- trimws(as.character(s$label %||% ""))
+      if (!nzchar(nombre)) stop("Falta el nombre de la categoría para los perdidos.")
+      if (!anyNA(x)) return(d)             # sin perdidos no se crea una categoría vacía
+      lab <- attr(x, "label", exact = TRUE); codes <- attr(x, "codes", exact = TRUE)
+      ch <- as.character(x); ch[is.na(ch)] <- nombre
+      new <- factor(ch, levels = union(levels(x), nombre))
+      if (!is.null(lab)) attr(new, "label") <- lab
+      if (length(codes)) attr(new, "codes") <- codes
+      d[[s$var]] <- new
+      d
+    },
+    na_label_many = {
+      # lo mismo en varias variables: las que no son categóricas se dejan como están
+      for (v in s$vars) need_var(d, v)
+      for (v in s$vars) {
+        if (is.factor(d[[v]])) d <- apply_step(d, list(op = "na_label", var = v, label = s$label))
+      }
+      d
+    },
     missing_many = {
       # los mismos valores perdidos en varias variables: las categorías (levels) se aplican a
       # las categóricas y los códigos (codes) a las numéricas
@@ -390,6 +417,10 @@ step_label <- function(s) {
     missing = paste0("Marcar como perdido en ", s$var, ": ", paste(s$values, collapse = ", ")),
     missing_many = paste0("Marcar como perdido en ", length(s$vars), " variables (", paste(utils::head(unlist(s$vars), 4), collapse = ", "),
                           if (length(s$vars) > 4) ", …", "): ", paste(c(unlist(s$levels), unlist(s$codes)), collapse = ", ")),
+    na_label = paste0("Perdidos de ", s$var, " → categoría «", s$label, "»"),
+    na_label_many = paste0("Perdidos de ", length(s$vars), if (length(s$vars) == 1) " variable" else " variables", " (",
+                           paste(utils::head(unlist(s$vars), 4), collapse = ", "), if (length(s$vars) > 4) ", …",
+                           ") → categoría «", s$label, "»"),
     type = paste0("Cambiar ", s$var, " a ", s$type),
     levels = paste0("Reordenar categorías de ", s$var),
     compute = paste0("Crear ", s$to, " = ", s$expr),
@@ -464,6 +495,16 @@ step_code <- function(s) {
     } else {
       paste0(col(s$var), "[", col(s$var), " %in% c(", paste(s$values, collapse = ", "), ")] <- NA")
     },
+    na_label = c(paste0("if (anyNA(", col(s$var), ")) {"),
+                 paste0("  y <- as.character(", col(s$var), "); y[is.na(y)] <- ", q(trimws(s$label))),
+                 paste0("  ", col(s$var), " <- factor(y, levels = union(levels(", col(s$var), "), ", q(trimws(s$label)), "))"),
+                 "}"),
+    na_label_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
+                      "  if (is.factor(datos[[v]]) && anyNA(datos[[v]])) {",
+                      paste0("    y <- as.character(datos[[v]]); y[is.na(y)] <- ", q(trimws(s$label))),
+                      paste0("    datos[[v]] <- factor(y, levels = union(levels(datos[[v]]), ", q(trimws(s$label)), "))"),
+                      "  }",
+                      "}"),
     missing_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
       paste0("  if (is.factor(datos[[v]])) datos[[v]] <- droplevels(replace(datos[[v]], datos[[v]] %in% ", qv(as.character(unlist(s$levels))), ", NA))"),
       paste0("  else if (is.numeric(datos[[v]])) datos[[v]][datos[[v]] %in% c(", paste(unlist(s$codes), collapse = ", "), ")] <- NA"),

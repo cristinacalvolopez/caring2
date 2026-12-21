@@ -166,6 +166,57 @@ test_that("recuperar valores marcados como perdidos", {
   expect_identical(missing_restore(rec, "p1", "otro", TRUE), rec)
 })
 
+test_that("dar nombre a los perdidos los convierte en una categoría", {
+  d <- data.frame(f = factor(c("a", "b", NA, "a", NA), levels = c("a", "b")), n = c(1, NA, 3, 4, 5))
+  attr(d$f, "label") <- "Pregunta"
+  r <- apply_step(d, list(op = "na_label", var = "f", label = " NS/NC "))
+  expect_equal(levels(r$f), c("a", "b", "NS/NC"))
+  expect_equal(as.character(r$f), c("a", "b", "NS/NC", "a", "NS/NC"))
+  expect_equal(sum(is.na(r$f)), 0)
+  expect_equal(attr(r$f, "label"), "Pregunta")
+  expect_equal(as.integer(table(r$f)), c(2L, 1L, 2L))
+  expect_match(step_label(list(op = "na_label", var = "f", label = "NS/NC")), "NS/NC")
+  # si la categoría ya existe, se unen; una ordinal deja de serlo
+  d2 <- data.frame(f = factor(c("a", "NS/NC", NA), levels = c("a", "NS/NC"), ordered = TRUE))
+  r2 <- apply_step(d2, list(op = "na_label", var = "f", label = "NS/NC"))
+  expect_equal(levels(r2$f), c("a", "NS/NC")); expect_equal(as.integer(table(r2$f)), c(1L, 2L))
+  expect_false(is.ordered(r2$f))
+  # perdidos marcados antes con «missing» también pasan a la categoría
+  d3 <- data.frame(f = factor(c("a", "No sabe", "b")))
+  r3 <- apply_recipe(d3, list(list(op = "missing", var = "f", values = "No sabe"),
+                              list(op = "na_label", var = "f", label = "NS/NC")))
+  expect_equal(as.character(r3$f), c("a", "NS/NC", "b"))
+  # errores: variable numérica, nombre vacío, variable que no existe
+  expect_error(apply_step(d, list(op = "na_label", var = "n", label = "NS/NC")), "categóricas")
+  expect_error(apply_step(d, list(op = "na_label", var = "f", label = "  ")), "Falta el nombre")
+  expect_error(apply_step(d, list(op = "na_label", var = "x", label = "NS/NC")), "no existe")
+  # el script de R genera lo mismo
+  code <- recipe_to_code(list(list(op = "na_label", var = "f", label = "NS/NC")))
+  code <- sub("datos <- caring2::read_any\\([^)]*\\)", "", code)
+  env <- new.env(); env$datos <- d; eval(parse(text = code), env)
+  expect_equal(as.character(env$datos$f), as.character(apply_step(d, list(op = "na_label", var = "f", label = "NS/NC"))$f))
+})
+
+test_that("dar nombre a los perdidos en varias variables", {
+  d <- data.frame(a = factor(c("x", NA, "y")), b = factor(c("x", "y", "x")), c = factor(c(NA, NA, "z"), ordered = TRUE),
+                  n = c(1, NA, 3))
+  s <- list(op = "na_label_many", vars = c("a", "b", "c", "n"), label = "NS/NC")
+  r <- apply_step(d, s)
+  expect_equal(as.character(r$a), c("x", "NS/NC", "y"))
+  expect_equal(levels(r$b), c("x", "y"))                     # sin perdidos: no se crea una categoría vacía
+  expect_equal(sum(r$c == "NS/NC"), 2); expect_false(is.ordered(r$c))
+  expect_equal(sum(is.na(r$n)), 1)                           # las numéricas no cambian
+  expect_match(step_label(s), "4 variables")
+  expect_error(apply_step(d, list(op = "na_label_many", vars = "no_existe", label = "NS/NC")), "no existe")
+  # el script de R genera lo mismo
+  code <- sub("datos <- caring2::read_any\\([^)]*\\)", "", recipe_to_code(list(s)))
+  env <- new.env(); env$datos <- d; eval(parse(text = code), env)
+  for (v in names(r)) expect_equal(as.character(env$datos[[v]]), as.character(r[[v]]))
+  expect_equal(levels(env$datos$b), c("x", "y"))
+  m <- as.character(datos_tools_menu(function(x) x))
+  expect_match(m, "Dar nombre a los perdidos")
+})
+
 test_that("el menú de herramientas tiene el grupo Fusionar y marcar perdidos en varias", {
   m <- as.character(datos_tools_menu(function(x) x))
   expect_match(m, "Asignar perdidos en variables")
@@ -201,4 +252,43 @@ test_that("la herramienta de perdidos en varias variables y la pestaña Perdidos
   h <- as.character(missing_ui(function(i) i, factor(c("Sí", "No")), "NS/NC"))
   expect_match(h, "do_restore"); expect_match(h, "NS/NC")
   expect_no_match(as.character(missing_ui(function(i) i, factor(c("Sí", "No")))), "do_restore")
+})
+
+test_that("la herramienta para dar nombre a los perdidos y la pestaña Perdidos", {
+  d0 <- mm_datos()
+  # p1 y p2 con 2 perdidos cada una, p3 sin perdidos
+  d0$p3 <- factor(c("a", "b", "a", "b", "a", "b"))
+  proj <- shiny::reactiveValues(recipe = list(list(op = "missing_many", vars = c("p1", "p2", "n1"), levels = "NS/NC", codes = 99)),
+                                original = d0, dir = NULL)
+  data <- shiny::reactive(apply_recipe(proj$original, proj$recipe))
+  ctx <- list(data = data, proj = proj, can_edit = shiny::reactive(TRUE),
+              add_step = function(step) {
+                if (inherits(tryCatch(apply_step(data(), step), error = function(e) e), "error")) return(FALSE)
+                proj$recipe <- c(proj$recipe, list(step)); TRUE
+              })
+  mod <- function(id) shiny::moduleServer(id, function(input, output, session)
+    datos_tools_server(input, output, session, ctx, shiny::reactiveVal(NULL)))
+  shiny::testServer(mod, {
+    session$setInputs(t_nalabel_many = 1, nl_vars = character(), nl_name = "NS/NC")
+    session$setInputs(nl_ok = 1)                                    # sin variables
+    expect_length(proj$recipe, 1)
+    session$setInputs(nl_vars = "p3")                               # una sin perdidos
+    expect_match(as.character(output$nl_preview$html), "no tienen casos perdidos")
+    session$setInputs(nl_ok = 2)
+    expect_length(proj$recipe, 1)
+    session$setInputs(nl_vars = c("p1", "p2", "p3"))
+    expect_match(as.character(output$nl_preview$html), "4 casos perdidos pasarán a la categoría en 2 de 3")
+    session$setInputs(nl_name = "  ")
+    session$setInputs(nl_ok = 3)                                    # sin nombre
+    expect_length(proj$recipe, 1)
+    session$setInputs(nl_name = "NS/NC", nl_ok = 4)
+    expect_equal(vapply(proj$recipe, function(s) s$op, ""), c("missing_many", "na_label_many"))
+    r <- data()
+    expect_equal(sum(is.na(r$p1)), 0); expect_equal(sum(is.na(r$p2)), 0); expect_equal(levels(r$p3), c("a", "b"))
+    expect_equal(sum(r$p1 == "NS/NC"), 2)
+  })
+  # la pestaña Perdidos de una variable: aparece el botón solo con perdidos y en categóricas
+  x <- apply_recipe(d0, list(list(op = "missing_many", vars = "p1", levels = "NS/NC", codes = numeric())))$p1
+  expect_match(as.character(missing_ui(function(i) i, x)), "do_na_label")
+  expect_no_match(as.character(missing_ui(function(i) i, d0$p1)), "do_na_label")
 })

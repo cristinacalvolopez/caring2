@@ -296,6 +296,19 @@ mod_datos_server <- function(id, ctx) {
       ctx$add_step(list(op = "missing", var = v, values = vals))
     })
 
+    # Los perdidos de una variable categórica pasan a ser una categoría con nombre (NS/NC…)
+    observeEvent(input$do_na_label, {
+      v <- sel(); x <- data()[[v]]
+      nombre <- trimws(input$na_name %||% "")
+      if (!is.factor(x)) return(showNotification("Cambia primero el tipo de la variable a categórica.", type = "error"))
+      if (!nzchar(nombre)) return(showNotification("Escribe el nombre de la categoría.", type = "error"))
+      n <- sum(is.na(x))
+      if (!n) return(showNotification("Esta variable no tiene casos perdidos.", type = "error"))
+      if (ctx$add_step(list(op = "na_label", var = v, label = nombre)))
+        showNotification(paste0(fmt_int(n), if (n == 1) " caso perdido pasa" else " casos perdidos pasan", " a la categoría «", nombre, "»."),
+                         type = "message", duration = 8)
+    })
+
     # Recuperar como válidos valores marcados antes como perdidos: se quitan del paso del historial
     observeEvent(input$do_restore, {
       if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
@@ -771,13 +784,30 @@ missing_ui <- function(ns, x, marcados = character()) {
   } else {
     p(class = "c-hint", "Cambia primero el tipo de la variable.")
   }
-  if (!length(marcados)) return(poner)
-  tagList(poner, tags$hr(),
+  # Pasar los perdidos (los del archivo y los marcados aquí) a una categoría con nombre, para
+  # que salgan en las tablas; solo en variables categóricas
+  n_na <- sum(is.na(x))
+  nombrar <- if (!n_na) NULL else if (is.factor(x)) {
+    tagList(tags$hr(),
+      tags$strong("Dar nombre a los perdidos"),
+      p(class = "c-hint", fmt_int(n_na), if (n_na == 1) " caso perdido pasa" else " casos perdidos pasan",
+        " a ser una categoría más, y saldrá en las tablas. ",
+        if (is.ordered(x)) "La variable dejará de ser ordinal, porque esta categoría no tiene lugar en la escala. ",
+        "Para volver atrás, quita el paso del historial."),
+      textInput(ns("na_name"), "Nombre de la categoría", value = "NS/NC"),
+      actionButton(ns("do_na_label"), "Convertir los perdidos en categoría", class = "btn-outline-primary w-100"))
+  } else if (is.numeric(x)) {
+    tagList(tags$hr(),
+      p(class = "c-hint", "Para que los perdidos salgan como una categoría en las tablas, cambia antes el tipo de la ",
+        "variable a categórica en la pestaña Tipo."))
+  }
+  recuperar <- if (length(marcados)) tagList(tags$hr(),
     tags$strong("Marcados como perdidos"),
     p(class = "c-hint", "Valores que has declarado perdidos en esta variable. Marca los que quieras ",
       "recuperar para que vuelvan a analizarse."),
     checkboxGroupInput(ns("restore_values"), NULL, choices = marcados),
     actionButton(ns("do_restore"), "Recuperar como valores válidos", class = "btn-outline-primary w-100"))
+  tagList(poner, nombrar, recuperar)
 }
 
 type_ui <- function(ns, x) {

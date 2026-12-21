@@ -14,6 +14,7 @@ datos_tools_menu <- function(ns) {
       tags$li(tags$h6(class = "dropdown-header", "Transformar")),
       tags$li(actionLink(ns("t_recode_many"), "Recodificar varias variables", class = "dropdown-item")),
       tags$li(actionLink(ns("t_missing_many"), "Asignar perdidos en variables", class = "dropdown-item")),
+      tags$li(actionLink(ns("t_nalabel_many"), "Dar nombre a los perdidos (NS/NC)", class = "dropdown-item")),
       tags$li(actionLink(ns("t_reverse"), "Invertir escalas", class = "dropdown-item")),
       tags$li(actionLink(ns("t_index"), "Crear un índice (alfa de Cronbach)", class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
@@ -52,6 +53,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
   # «Añadir las variables de un grupo» en los selectores de varias variables
   group_adder_server(input, session, "rm_vars_grp", "rm_vars", data, function() vars_of(data(), "factor"))
   group_adder_server(input, session, "pv_vars_grp", "pv_vars", data, function() vars_of(data(), "scale"))
+  group_adder_server(input, session, "nl_vars_grp", "nl_vars", data, function() vars_of(data(), "factor"))
   group_adder_server(input, session, "rev_vars_grp", "rev_vars", data, function() vars_of(data(), "scale"))
   group_adder_server(input, session, "ix_vars_grp", "ix_vars", data, function() vars_of(data(), "scale"))
 
@@ -228,6 +230,64 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     if (ctx$add_step(list(op = "missing_many", vars = vs, levels = lev, codes = cod))) {
       removeModal()
       showNotification(paste0(fmt_int(sum(n)), " valores marcados como perdidos en ", sum(n > 0),
+                              if (sum(n > 0) == 1) " variable." else " variables."), type = "message", duration = 8)
+    }
+  })
+
+  # Dar nombre a los perdidos (NS/NC) en variables ------------------------------------------------
+  # Los perdidos de las variables categóricas pasan a ser una categoría más, que sale en las tablas.
+  nl_con_perdidos <- function(d) {
+    fs <- unname(vars_of(d, "factor"))
+    fs[vapply(fs, function(v) anyNA(d[[v]]), logical(1))]
+  }
+  observeEvent(input$t_nalabel_many, {
+    if (!ctx$can_edit()) return(ro_msg())
+    d <- data(); con <- nl_con_perdidos(d)
+    showModal(modalDialog(title = "Dar nombre a los perdidos", size = "l", easyClose = TRUE,
+      p(class = "c-hint", "Los casos perdidos de las variables que elijas pasan a ser una categoría más (NS/NC, por ejemplo) ",
+        "y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en ",
+        "el historial y se deshace quitando el paso."),
+      selectizeInput(ns("nl_vars"), "Variables categóricas", vars_of(d, "factor"), multiple = TRUE, width = "100%",
+                     options = list(placeholder = "Elige una o más variables")),
+      div(class = "mb-2",
+        if (length(con)) actionLink(ns("nl_all"), paste0("Elegir las ", length(con), " variables que tienen perdidos"))
+        else span(class = "c-hint", "Ninguna variable categórica tiene casos perdidos.")),
+      group_adder_ui(ns("nl_vars_grp"), d),
+      textInput(ns("nl_name"), "Nombre de la categoría", value = "NS/NC", width = "260px"),
+      uiOutput(ns("nl_preview")),
+      footer = tagList(modalButton("Cancelar"), actionButton(ns("nl_ok"), "Convertir los perdidos en categoría", class = "btn-primary"))))
+  })
+  observeEvent(input$nl_all, updateSelectizeInput(session, "nl_vars", selected = nl_con_perdidos(data())))
+  # Casos perdidos de cada variable elegida (las que no tienen ninguno no cambian)
+  nl_counts <- reactive({
+    d <- data(); vs <- intersect(input$nl_vars, names(d))
+    vapply(stats::setNames(vs, vs), function(v) if (is.factor(d[[v]])) sum(is.na(d[[v]])) else 0L, integer(1))
+  })
+  output$nl_preview <- renderUI({
+    n <- nl_counts(); d <- data()
+    req(length(n))
+    if (!any(n > 0)) return(div(class = "c-msg-warn", "Las variables elegidas no tienen casos perdidos."))
+    sin <- names(n)[n == 0]
+    ord <- names(n)[n > 0 & vapply(names(n), function(v) is.ordered(d[[v]]), logical(1))]
+    tagList(
+      div(class = "c-stats", paste0(fmt_int(sum(n)), " casos perdidos pasarán a la categoría en ", sum(n > 0), " de ", length(n),
+                                    if (length(n) == 1) " variable." else " variables.",
+                                    if (length(sin)) paste0(" Sin cambios en: ", paste(utils::head(sin, 6), collapse = ", "),
+                                                            if (length(sin) > 6) ", …", "."))),
+      if (length(ord)) div(class = "c-msg-warn mt-2", paste0("Dejarán de ser ordinales (la categoría no tiene lugar en la escala): ",
+                                                              paste(utils::head(ord, 6), collapse = ", "), if (length(ord) > 6) ", …", ".")))
+  })
+  observeEvent(input$nl_ok, {
+    vs <- input$nl_vars
+    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    nombre <- trimws(input$nl_name %||% "")
+    if (!nzchar(nombre)) return(showNotification("Escribe el nombre de la categoría.", type = "error"))
+    n <- nl_counts()
+    if (!any(n > 0)) return(showNotification("Las variables elegidas no tienen casos perdidos: no hay nada que cambiar.",
+                                             type = "error", duration = 8))
+    if (ctx$add_step(list(op = "na_label_many", vars = vs, label = nombre))) {
+      removeModal()
+      showNotification(paste0(fmt_int(sum(n)), " casos perdidos pasan a «", nombre, "» en ", sum(n > 0),
                               if (sum(n > 0) == 1) " variable." else " variables."), type = "message", duration = 8)
     }
   })
