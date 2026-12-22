@@ -14,7 +14,8 @@ mod_datos_ui <- function(id) {
           div(class = "c-card",
             div(class = "d-flex flex-wrap gap-2 justify-content-between align-items-center",
                 style = "padding:12px 16px; border-bottom:1px solid #E3E3E3",
-              span(class = "c-hint", "Pulsa una variable para editarla; marca la casilla para elegir varias."),
+              span(class = "c-hint", "Pulsa una variable para editarla; marca la casilla para elegir varias. ",
+                   "Las filas «m.» son conjuntos de respuesta múltiple."),
               div(class = "d-flex flex-wrap gap-2",
                 actionButton(ns("new_mr"), "+ Conjunto de respuesta múltiple", class = "btn-outline-primary"),
                 datos_tools_menu(ns),
@@ -394,8 +395,13 @@ mod_datos_server <- function(id, ctx) {
                                                                          if (length(s$vars) == 1) " variable" else " variables")),
               div(class = "small-2", paste(s$vars, collapse = ", ")),
               if (length(s$merge)) div(class = "small-2 c-mr-merged", "Opciones juntadas: ",
-                paste(vapply(s$merge, function(g) paste0("«", g$name, "» = ", paste(g$from, collapse = " + ")), ""), collapse = "; "))),
+                paste(vapply(s$merge, function(g) paste0("«", g$name, "» = ", paste(g$from, collapse = " + ")), ""), collapse = "; ")),
+              if (length(s$relabel) || length(s$order)) div(class = "small-2 c-mr-merged", "Editado: ",
+                paste(c(if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
+                        if (length(s$order)) "orden propio"), collapse = " · "))),
           if (ctx$can_edit()) div(class = "c-vg-acts small-2",
+            tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'edit', event)", ns("mr_action"), js_str(s$name)),
+                   `aria-label` = paste("Editar las etiquetas y el orden de", mr_label(s)), "editar"),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'merge', event)", ns("mr_action"), js_str(s$name)),
                    `aria-label` = paste("Juntar opciones de", mr_label(s)), "juntar opciones"),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'drop', event)", ns("mr_action"), js_str(s$name)),
@@ -448,6 +454,129 @@ mod_datos_server <- function(id, ctx) {
       } else if (a$action == "merge") {
         if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
         merge_modal(a$id)
+      } else if (a$action == "edit") {
+        if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+        edit_modal(a$id)
+      }
+    })
+
+    # Pulsar un conjunto («m.nombre») en la lista de variables abre su edición
+    observeEvent(input$pick, {
+      p <- input$pick
+      if (!startsWith(p, "mr:")) return()
+      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      if (!is.null(mrsets(data())[[sub("^mr:", "", p)]])) edit_modal(sub("^mr:", "", p))
+    })
+
+    # Editar etiquetas y orden de un conjunto ---------------------------------------------
+    # La etiqueta general (la pregunta), el nombre de cada opción y el orden en que salen en las
+    # tablas y los gráficos. Queda en el historial; las variables no se tocan. Se aplica después de
+    # juntar opciones, así que se editan las opciones tal como han quedado.
+    ed <- reactiveValues(name = NULL, gen = 0, keys = NULL, order = NULL, names = NULL, n = NULL)
+    ed_id <- function(i) paste0("ed_name_", ed$gen, "_", i)          # un campo por opción, nuevo en cada ventana
+
+    edit_modal <- function(name) {
+      d <- data(); set <- mrsets(d)[[name]]
+      req(set)
+      keys <- mr_edit_options(d, set)
+      rl <- unlist(set$relabel)
+      nom <- vapply(keys, function(k) if (k %in% names(rl) && nzchar(rl[[k]])) rl[[k]] else k, "")
+      orden_actual <- names(mr_incidences(d, set))                  # cómo están ahora, con nombres nuevos
+      pos <- match(orden_actual, nom); pos <- pos[!is.na(pos)]
+      ed$name <- name; ed$gen <- ed$gen + 1; ed$keys <- keys
+      ed$order <- keys[c(pos, setdiff(seq_along(keys), pos))]
+      ed$names <- stats::setNames(as.list(nom), keys)
+      ed$n <- colSums(mr_incidences(d, utils::modifyList(set, list(relabel = NULL, order = NULL))), na.rm = TRUE)
+      showModal(modalDialog(title = paste0("Editar el conjunto «", mr_label(set), "»"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", "Cambia la etiqueta del conjunto y el nombre de cada opción, y pon las opciones en el orden en que quieras ",
+          "verlas en las tablas y los gráficos. No se cambia ninguna variable: queda en el historial y se puede quitar."),
+        textInput(ns("ed_label"), "Etiqueta del conjunto (la pregunta)", value = set$label %||% "", width = "100%",
+                  placeholder = set$name),
+        tags$strong("Opciones"),
+        div(class = "d-flex gap-2 flex-wrap mb-2 mt-1",
+          actionButton(ns("ed_freq"), "Ordenar por frecuencia", class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_az"), "Ordenar de la A a la Z", class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_orig"), "Orden de las variables", class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_reset"), "Quitar los nombres nuevos", class = "btn-light-c btn-sm")),
+        uiOutput(ns("ed_body")),
+        footer = tagList(modalButton("Cancelar"), actionButton(ns("ed_save"), "Guardar", class = "btn-primary"))))
+    }
+
+    # Lo que hay escrito en los campos, antes de cambiar nada de sitio
+    ed_collect <- function() {
+      for (i in seq_along(ed$keys)) {
+        v <- input[[ed_id(i)]]
+        if (!is.null(v)) ed$names[[ed$keys[i]]] <- v
+      }
+    }
+    ed_nombres <- function() {
+      nm <- trimws(vapply(ed$keys, function(k) as.character(ed$names[[k]] %||% k), ""))
+      ifelse(nzchar(nm), nm, ed$keys)
+    }
+
+    output$ed_body <- renderUI({
+      req(ed$name)
+      keys <- ed$keys; ord <- ed$order; nms <- isolate(ed$names); n <- ed$n
+      div(style = "max-height:380px; overflow:auto; padding-right:6px",
+        lapply(seq_along(ord), function(p) {
+          k <- ord[p]; i <- match(k, keys)
+          div(class = "d-flex align-items-center gap-2 mb-1",
+            span(class = "small-2", style = "width:1.8em; text-align:right", p),
+            div(style = "flex:1",
+                textInput(ns(ed_id(i)), span(class = "visually-hidden", paste("Nombre de la opción", k)),
+                          value = nms[[k]] %||% k, width = "100%")),
+            span(class = "small-2", style = "min-width:5.5em", paste0("n = ", fmt_int(n[[k]] %||% 0))),
+            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste("Subir", k),
+                   onclick = sprintf("caringAction('%s', %d, 'up', event)", ns("ed_move"), p), "↑"),
+            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste("Bajar", k),
+                   onclick = sprintf("caringAction('%s', %d, 'down', event)", ns("ed_move"), p), "↓"))
+        }))
+    })
+
+    observeEvent(input$ed_move, {
+      req(ed$name)
+      a <- input$ed_move; p <- suppressWarnings(as.integer(a$id))
+      o <- ed$order; q <- if (identical(a$action, "up")) p - 1L else p + 1L
+      if (is.na(p) || p < 1 || p > length(o) || q < 1 || q > length(o)) return()
+      ed_collect()
+      o[c(p, q)] <- o[c(q, p)]
+      ed$order <- o
+    })
+    observeEvent(input$ed_freq, {
+      req(ed$name); ed_collect()
+      # NS/NC, Otros y similares van al final, como al ordenar por frecuencia en Explorar
+      ed$order <- ed$keys[orden_pos(as.numeric(ed$n[ed$keys]), "desc", ed_nombres(), TRUE)]
+    })
+    observeEvent(input$ed_az, {
+      req(ed$name); ed_collect()
+      ed$order <- ed$keys[order(tolower(ed_nombres()), seq_along(ed$keys))]
+    })
+    observeEvent(input$ed_orig, { req(ed$name); ed_collect(); ed$order <- ed$keys })
+    observeEvent(input$ed_reset, {
+      req(ed$name)
+      ed$names <- stats::setNames(as.list(ed$keys), ed$keys)
+      ed$gen <- ed$gen + 1                                            # campos nuevos con los nombres de siempre
+    })
+
+    observeEvent(input$ed_save, {
+      req(ed$name)
+      ed_collect()
+      keys <- ed$keys; nm <- ed_nombres()
+      cambia <- nm != keys
+      s <- list(op = "mrset_edit", name = ed$name, label = trimws(input$ed_label %||% ""),
+                relabel = as.list(stats::setNames(nm[cambia], keys[cambia])),
+                order = as.list(nm[match(ed$order, keys)]))
+      d <- data(); set <- mrsets(d)[[ed$name]]
+      x <- tryCatch(mr_set_edit(d, s), error = function(e) e)
+      if (inherits(x, "error")) return(showNotification(error_es(x), type = "error", duration = 8))
+      if (identical(mrsets(x)[[ed$name]], set)) {
+        removeModal(); return(showNotification("No has cambiado nada.", type = "message"))
+      }
+      e <- mr_edit_check(d, set, s)                                    # la versión normalizada es la que se guarda
+      s$relabel <- e$relabel; s$order <- e$order
+      if (ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_edit") && identical(prev$name, s$name))) {
+        removeModal()
+        showNotification("Conjunto editado. Se usa así en Explorar y en Analizar.", type = "message")
       }
     })
 

@@ -29,7 +29,7 @@ to_plotly <- function(r) {
     pd <- r$pd
     w <- plotly::plot_ly(pd, labels = ~cat, values = ~pct, type = "pie", sort = FALSE, direction = "clockwise",
                          hole = if (r$chart == "anillo") 0.5 else 0,
-                         marker = list(colors = pal_colors(nrow(pd)), line = list(color = "#FFFFFF", width = 2)),
+                         marker = list(colors = unname(pal_serie(pd$cat)), line = list(color = "#FFFFFF", width = 2)),
                          text = fmt_pct(pd$pct / sum(pd$pct), 0), customdata = fmt_pct(pd$pct / sum(pd$pct)),
                          textinfo = "text", texttemplate = "%{text}",
                          hovertemplate = "%{label}<br><b>%{customdata}</b><extra></extra>")

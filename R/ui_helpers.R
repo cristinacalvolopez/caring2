@@ -91,7 +91,7 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
 }
 
 type_chip <- function(tipo) {
-  cls <- switch(tipo, "categórica" = "cat", "ordinal" = "cat", "numérica" = "num", "txt")
+  cls <- switch(tipo, "categórica" = "cat", "ordinal" = "cat", "numérica" = "num", "múltiple" = "mr", "txt")
   span(class = paste("c-chip", cls), tipo)
 }
 

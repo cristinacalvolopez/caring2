@@ -219,3 +219,168 @@ test_that("«Sobre tus datos» menciona el orden y el resultado guardado antes s
   expect_no_match(as.character(explain_explore(d, sp0, explore_from_spec(d, sp0))), "ordenadas")
   expect_equal(unname(orden_choices), c("original", "desc", "asc"))
 })
+
+test_that("las barras agrupadas y apiladas siguen el orden de las categorías, no el alfabético", {
+  # niveles que NO están en orden alfabético: si el gráfico ordenara por nombre, saldría Alta, Baja, Media
+  d <- data.frame(g = factor(rep(c("x", "y"), c(30, 30))),
+                  s = factor(rep(c("Media", "Alta", "Baja"), c(25, 20, 15)), levels = c("Media", "Alta", "Baja")))
+  set.seed(11); d$s <- sample(d$s)                             # mezcladas, para que haya casos en los dos grupos
+  for (ch in c("agrupadas", "apiladas")) {
+    r <- explore_from_spec(d, list(mode = "two", v1 = "s", v2 = "g", pct = "col", chart = ch))
+    expect_equal(levels(r$plot$data$serie), c("Media", "Alta", "Baja"))
+    b <- ggplot2::layer_data(r$plot, 1); b <- b[round(b$x) == 1, ]
+    pos <- if (ch == "agrupadas") b$group[order(b$xmin)] else b$group[order(-b$ymax)]     # izquierda→derecha / arriba→abajo
+    expect_equal(pos, 1:3, info = ch)                                                       # grupo 1 = primer nivel
+    # el gráfico interactivo, igual que la leyenda
+    pb <- plotly::plotly_build(to_plotly(r))
+    trazas <- vapply(pb$x$data, function(t) paste(t$name, collapse = ""), "")
+    trazas <- trazas[nzchar(trazas)]
+    expect_equal(trazas, c("Media", "Alta", "Baja"), info = ch)
+    if (ch == "agrupadas") {
+      xs <- vapply(pb$x$data[nzchar(vapply(pb$x$data, function(t) paste(t$name, collapse = ""), ""))], function(t) t$x[1], 1)
+      expect_equal(order(xs), 1:3)                                                           # Media a la izquierda, Baja a la derecha
+    }
+  }
+  # las etiquetas de valor van sobre su barra (la capa de texto usa el mismo orden que las barras)
+  p <- explore_from_spec(d, list(mode = "two", v1 = "s", v2 = "g", pct = "col", chart = "agrupadas"))$plot
+  barras <- ggplot2::layer_data(p, 1); texto <- ggplot2::layer_data(p, 2)
+  barras$centro <- (barras$xmin + barras$xmax) / 2; barras$col <- round(barras$x); texto$col <- round(texto$x)
+  m <- merge(barras[c("group", "PANEL", "col", "centro")], texto[c("group", "PANEL", "col", "x")], by = c("group", "PANEL", "col"))
+  expect_gt(nrow(m), 0)
+  expect_equal(m$x, m$centro, tolerance = 1e-6)
+})
+
+test_that("conjunto según variable simple: las barras agrupadas salen por frecuencia", {
+  si_no <- function(n_si, n = 60) factor(rep(c("Sí", "No"), c(n_si, n - n_si)), levels = c("Sí", "No"))
+  d <- data.frame(tv = si_no(40), radio = si_no(10), prensa = si_no(25), otros = si_no(5),
+                  edu = factor(rep(c("Primaria", "Secundaria", "Universitaria"), c(9, 21, 30)),
+                               levels = c("Primaria", "Secundaria", "Universitaria")))
+  for (v in c("tv", "radio", "prensa", "otros")) attr(d[[v]], "label") <- c(tv = "Televisión", radio = "Radio", prensa = "Prensa", otros = "Otros")[[v]]
+  d <- apply_recipe(d, list(list(op = "mrset", name = "m", label = "Medios", type = "dicotomias",
+                                 vars = c("tv", "radio", "prensa", "otros"), value = "Sí")))
+  r <- explore_from_spec(d, list(mode = "two", v1 = "mr:m", v2 = "edu", orden = "desc", chart = "agrupadas"))
+  # tabla: filas por frecuencia; columnas por frecuencia de la variable simple
+  expect_equal(sub(" \\*+$", "", r$table[[1]][1:4]), c("Televisión", "Prensa", "Radio", "Otros"))
+  expect_equal(names(r$table)[2:4], c("Universitaria", "Secundaria", "Primaria"))
+  # gráfico: dentro de cada grupo, las barras en el mismo orden que las filas, y los grupos como las columnas
+  b <- ggplot2::layer_data(r$plot, 1); b <- b[round(b$x) == 1, ]
+  expect_equal(b$group[order(b$xmin)], 1:4)
+  expect_equal(levels(r$plot$data$grupo), c("Universitaria", "Secundaria", "Primaria"))
+  expect_equal(levels(r$plot$data$serie), c("Televisión", "Prensa", "Radio", "Otros"))
+})
+
+# Colores fijos por categoría -------------------------------------------------------------------
+# Al ordenar por frecuencia cada categoría (u opción) conserva su color; el color sigue el orden
+# original de los datos, no el que se muestra.
+
+oc_datos <- function() {
+  set.seed(3)
+  n <- 120
+  si_no <- function(p) factor(ifelse(runif(n) < p, "Sí", "No"), levels = c("Sí", "No"))
+  d <- data.frame(tv = si_no(.8), radio = si_no(.15), prensa = si_no(.45), otros = si_no(.05),
+                  tv2 = si_no(.2), radio2 = si_no(.7), prensa2 = si_no(.4))
+  for (v in names(d)) attr(d[[v]], "label") <- c(tv = "Televisión", radio = "Radio", prensa = "Prensa", otros = "Otros",
+                                                 tv2 = "Cine", radio2 = "Teatro", prensa2 = "Música")[[v]]
+  d$edu <- factor(sample(c("Primaria", "Secundaria", "Universitaria"), n, TRUE, prob = c(.15, .35, .5)),
+                  levels = c("Primaria", "Secundaria", "Universitaria"))
+  d$zona <- factor(sample(c("Rural", "Urbana", "Mixta"), n, TRUE, prob = c(.5, .2, .3)), levels = c("Rural", "Urbana", "Mixta"))
+  d$edad <- round(runif(n, 18, 80))
+  apply_recipe(d, list(
+    list(op = "mrset", name = "med", label = "Medios", type = "dicotomias", vars = c("tv", "radio", "prensa", "otros"), value = "Sí"),
+    list(op = "mrset", name = "ocio", label = "Ocio", type = "dicotomias", vars = c("tv2", "radio2", "prensa2"), value = "Sí")))
+}
+# color de cada categoría de la variable `var` de los datos del gráfico (la capa 1 lleva el grupo = nivel)
+colores_de <- function(p, var) {
+  b <- ggplot2::layer_data(p, 1)
+  col <- if (!is.null(b$fill) && !all(is.na(b$fill))) b$fill else b$colour       # relleno o contorno, según el gráfico
+  u <- tapply(col, levels(p$data[[var]])[b$group], function(x) paste(unique(x), collapse = "/"))
+  u <- stats::setNames(as.vector(u), names(u))
+  u[sort(names(u))]
+}
+
+test_that("pal_serie reparte los colores según el orden original", {
+  f <- factor(c("a", "b", "c"), levels = c("c", "a", "b"))
+  expect_equal(pal_serie(f), pal_colors(3))                                           # sin anotar: por posición, como siempre
+  attr(f, "orden_color") <- c("a", "b", "c")
+  expect_equal(pal_serie(f), pal_colors(3)[c(3, 1, 2)])                              # en el orden de los niveles (la leyenda), con el color de su posición original
+  # una categoría que no estaba en el orden original no rompe nada
+  attr(f, "orden_color") <- c("a", "b")
+  expect_false(anyNA(pal_serie(f)))
+})
+
+test_that("el color de cada opción no cambia al ordenar: una variable (sectores y anillo)", {
+  d <- od_datos()
+  for (ch in c("sectores", "anillo")) {
+    c0 <- colores_de(explore_from_spec(d, list(mode = "one", v1 = "f", chart = ch))$plot, "cat")
+    c1 <- colores_de(explore_from_spec(d, list(mode = "one", v1 = "f", chart = ch, orden = "desc"))$plot, "cat")
+    c2 <- colores_de(explore_from_spec(d, list(mode = "one", v1 = "f", chart = ch, orden = "asc"))$plot, "cat")
+    expect_equal(c1, c0, info = ch); expect_equal(c2, c0, info = ch)
+    expect_equal(unname(c0[c("a", "b", "c")]), pal_colors(3), info = ch)               # y la vista por defecto es la de siempre
+  }
+  # el sector interactivo usa los mismos colores
+  r <- explore_from_spec(d, list(mode = "one", v1 = "f", chart = "sectores", orden = "desc"))
+  pb <- plotly::plotly_build(to_plotly(r))
+  expect_equal(as.character(unlist(pb$x$data[[1]]$marker$colors)), unname(pal_serie(r$pd$cat)))
+  expect_equal(levels(r$pd$cat), c("c", "a", "b"))
+})
+
+test_that("el color de cada opción no cambia al ordenar: dos categóricas", {
+  d <- od_datos()
+  for (ch in c("agrupadas", "apiladas")) for (pct in c("col", "row")) {
+    sp <- list(mode = "two", v1 = "f", v2 = "g", chart = ch, pct = pct)
+    serie <- if (pct == "row") "serie" else "serie"
+    c0 <- colores_de(explore_from_spec(d, sp)$plot, serie)
+    c1 <- colores_de(explore_from_spec(d, c(sp, list(orden = "desc")))$plot, serie)
+    expect_equal(c1, c0, info = paste(ch, pct))
+  }
+  # mosaico y burbujas: mismo reparto
+  for (ch in c("mosaico", "burbujas")) {
+    p0 <- explore_from_spec(d, list(mode = "two", v1 = "f", v2 = "g", chart = ch))$plot
+    p1 <- explore_from_spec(d, list(mode = "two", v1 = "f", v2 = "g", chart = ch, orden = "desc"))$plot
+    for (p in list(p0, p1)) expect_s3_class(plotly::plotly_build(to_plotly(list(plot = p, chart = ch))), "plotly")
+  }
+  # tres variables
+  d$h <- factor(rep(c("u", "v"), length.out = nrow(d)))
+  t0 <- explore_from_spec(d, list(mode = "three", v1 = "f", v2 = "g", v3 = "h", chart = "agrupadas"))
+  t1 <- explore_from_spec(d, list(mode = "three", v1 = "f", v2 = "g", v3 = "h", chart = "agrupadas", orden = "desc"))
+  expect_equal(colores_de(t1$plot, "serie"), colores_de(t0$plot, "serie"))
+})
+
+test_that("el color de cada opción no cambia al ordenar: conjuntos y numéricas", {
+  d <- oc_datos()
+  op <- function(r) sub(" \\*+$", "", r$table[[1]])
+  # conjunto × variable simple
+  for (ch in c("agrupadas")) {
+    r0 <- explore_from_spec(d, list(mode = "two", v1 = "mr:med", v2 = "edu", chart = ch))
+    r1 <- explore_from_spec(d, list(mode = "two", v1 = "mr:med", v2 = "edu", chart = ch, orden = "desc"))
+    expect_false(identical(levels(r0$plot$data$serie), levels(r1$plot$data$serie)))     # el orden sí cambia
+    expect_equal(colores_de(r1$plot, "serie"), colores_de(r0$plot, "serie"))
+    expect_equal(unname(colores_de(r0$plot, "serie")[c("Televisión", "Radio", "Prensa", "Otros")]), pal_colors(4))
+  }
+  # conjunto × conjunto
+  m0 <- explore_from_spec(d, list(mode = "two", v1 = "mr:med", v2 = "mr:ocio", chart = "agrupadas"))
+  m1 <- explore_from_spec(d, list(mode = "two", v1 = "mr:med", v2 = "mr:ocio", chart = "agrupadas", orden = "desc"))
+  expect_equal(colores_de(m1$plot, "serie"), colores_de(m0$plot, "serie"))
+  # conjunto en un solo gráfico (sectores)
+  s0 <- explore_from_spec(d, list(mode = "one", v1 = "mr:med", chart = "barras_h"))
+  s1 <- explore_from_spec(d, list(mode = "one", v1 = "mr:med", chart = "barras_h", orden = "desc"))
+  expect_equal(levels(s1$pd$cat)[1], "Televisión"); expect_equal(attr(s1$pd$cat, "orden_color"), levels(s0$pd$cat))
+  # numérica según categórica: cada grupo conserva su color
+  for (ch in c("caja", "violin", "puntos", "medias")) {
+    n0 <- explore_from_spec(d, list(mode = "two", v1 = "edad", v2 = "zona", chart = ch))
+    n1 <- explore_from_spec(d, list(mode = "two", v1 = "edad", v2 = "zona", chart = ch, orden = "desc"))
+    expect_equal(levels(n1$plot$data$g), c("Rural", "Mixta", "Urbana"), info = ch)
+    expect_equal(colores_de(n1$plot, "g"), colores_de(n0$plot, "g"), info = ch)
+    expect_equal(unname(colores_de(n0$plot, "g")[c("Rural", "Urbana", "Mixta")]), pal_colors(3), info = ch)
+  }
+  # numérica según conjunto
+  o0 <- explore_from_spec(d, list(mode = "two", v1 = "edad", v2 = "mr:med", chart = "caja"))
+  o1 <- explore_from_spec(d, list(mode = "two", v1 = "edad", v2 = "mr:med", chart = "caja", orden = "desc"))
+  expect_equal(colores_de(o1$plot, "g"), colores_de(o0$plot, "g"))
+})
+
+test_that("la vista por defecto conserva los colores de siempre", {
+  d <- od_datos()
+  r <- explore_from_spec(d, list(mode = "two", v1 = "f", v2 = "g", chart = "agrupadas"))
+  expect_equal(unname(colores_de(r$plot, "serie")[levels(r$plot$data$serie)]), pal_colors(3))
+})

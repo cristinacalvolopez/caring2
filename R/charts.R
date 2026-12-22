@@ -58,7 +58,7 @@ plot_catcat <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) suppressWarning
 aes_hover <- function() ggplot2::aes(text = .data$hover)
 
 plot_cat_ <- function(pd, chart) {
-  pal <- pal_colors(nrow(pd))
+  pal <- pal_serie(pd$cat)
   pd$hover <- paste0(pd$cat, "<br><b>", fmt_pct(pd$pct), "</b>",
                      if (!is.null(pd$n)) paste0(" · n = ", fmt_int(round(pd$n))) else "")
   switch(chart,
@@ -133,7 +133,7 @@ plot_num <- function(pd, chart, m, lab) {
 
 # Dos categóricas: pd con grupo, serie, pct; ct = tabla de frecuencias (filas a, columnas b)
 plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
-  pal <- pal_colors(nlevels(pd$serie))
+  pal <- pal_serie(pd$serie)
   pd$hover <- paste0(pd$serie, " · ", pd$grupo, if (!is.null(pd$capa)) paste0(" · ", pd$capa) else "",
                      "<br><b>", fmt_pct(pd$pct), "</b>")
   ylab <- ylab %||% switch(pct, col = paste("% dentro de", tolower(xl)), row = paste("% dentro de", tolower(xl)), "% del total")
@@ -185,7 +185,10 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
     },
     {
       apil <- chart == "apiladas"
-      ggplot2::ggplot(pd, ggplot2::aes(x = .data$grupo, y = .data$pct, fill = .data$serie)) +
+      # group = serie: sin él, ggplot2 forma los grupos con todas las variables de texto de la capa (también
+      # el texto de ayuda `hover`) y coloca las barras por orden alfabético en vez del de los niveles de la serie,
+      # con lo que el orden de las categorías (por frecuencia, por ejemplo) no se vería en el gráfico.
+      ggplot2::ggplot(pd, ggplot2::aes(x = .data$grupo, y = .data$pct, fill = .data$serie, group = .data$serie)) +
         ggplot2::geom_col(aes_hover(), position = if (apil) "stack" else ggplot2::position_dodge(width = 0.8),
                           width = if (apil) 0.7 else 0.75) +
         (if (apil || nlevels(pd$serie) <= 4)
@@ -205,7 +208,7 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
 
 # Numérica según categórica: pd con x (numérica), g (grupo), w
 plot_numcat <- function(pd, chart, xlab_g, ylab_n) {
-  pal <- pal_colors(nlevels(pd$g))
+  pal <- pal_serie(pd$g)
   base <- ggplot2::ggplot(pd, ggplot2::aes(x = .data$g, y = .data$x, fill = .data$g))
   ejes <- list(ggplot2::scale_fill_manual(values = pal), ggplot2::scale_colour_manual(values = pal),
                ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)),

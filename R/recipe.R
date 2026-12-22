@@ -20,7 +20,7 @@ apply_recipe <- function(d, recipe, dir = NULL) {
 
 # Atributos de los datos que no son variables y pasos que los cambian
 meta_ops <- list(
-  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "drop", "rename", "rename_many"),
+  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "mrset_edit", "drop", "rename", "rename_many"),
   vgroups = c("vgroups", "drop", "rename", "rename_many"),
   hidden  = c("hidden", "drop", "rename", "rename_many"))
 
@@ -91,6 +91,7 @@ apply_step <- function(d, s, dir = NULL) {
     hidden = hidden_set(d, s),
     mrset = mr_add(d, s),
     mrset_merge = mr_set_merge(d, s),
+    mrset_edit = mr_set_edit(d, s),
     mrset_drop = {
       sets <- mrsets(d)
       if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
@@ -434,6 +435,10 @@ step_label <- function(s) {
       paste0("Juntar opciones del conjunto «", s$name, "»: ",
              paste(utils::head(vapply(s$merge, function(g) paste0("«", g$name, "» (", length(unlist(g$from)), ")"), ""), 4), collapse = ", "),
              if (length(s$merge) > 4) ", …"),
+    mrset_edit = paste0("Editar el conjunto «", s$name, "»: ",
+      paste(c(if (nzchar(s$label %||% "")) paste0("etiqueta «", s$label, "»"),
+              if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
+              if (length(s$order)) "orden de las opciones"), collapse = ", ")),
     cis = paste0("Armonizar las variables sociodemográficas del CIS (estudio ", s$estudio, ")"),
     rename_many = paste0("Renombrar ", length(s$map), if (length(s$map) == 1) " variable" else " variables",
                          if (nzchar(s$pattern %||% "")) paste0(" («", s$pattern, "» → «", s$replacement %||% "", "»)")),
@@ -530,6 +535,16 @@ step_code <- function(s) {
                if (s$type == "texto") paste0(", sep = ", q(s$sep %||% ";")), ")"))
     },
     mrset_drop = paste0("conjuntos[[", q(s$name), "]] <- NULL"),
+    mrset_edit = {
+      rl <- unlist(s$relabel); ord <- as.character(unlist(s$order))
+      c(paste0("# Etiqueta del conjunto: ", if (nzchar(s$label %||% "")) q(s$label) else "la de siempre", " (no cambia la tabla)"),
+        if (length(rl) || length(ord)) c(
+          paste0("m <- as.data.frame(conjuntos[[", q(s$name), "]], check.names = FALSE)"),
+          if (length(rl)) c(paste0("i <- match(", qv(names(rl)), ", names(m))"),
+                            paste0("names(m)[i[!is.na(i)]] <- ", qv(unname(rl)), "[!is.na(i)]")),
+          if (length(ord)) paste0("m <- m[c(intersect(", qv(ord), ", names(m)), setdiff(names(m), ", qv(ord), "))]"),
+          paste0("conjuntos[[", q(s$name), "]] <- m")))
+    },
     mrset_merge = c(paste0("# Juntar opciones: la nueva vale 1 si el caso marcó cualquiera de las que junta"),
       # cada paso parte del conjunto sin juntar (el paso guarda todas las uniones del conjunto)
       paste0("if (is.null(sin_juntar[[", q(s$name), "]])) sin_juntar[[", q(s$name), "]] <- conjuntos[[", q(s$name), "]]"),
@@ -576,12 +591,27 @@ recipe_to_code <- function(recipe, archivo = "datos.sav") {
     if (any(vapply(recipe, function(s) s$op == "mrset_merge", logical(1)))) "sin_juntar <- list()  # los conjuntos antes de juntar opciones",
     ""
   )
+  # Cada edición de un conjunto lleva su estado completo (nombres y orden), así que solo cuenta la última:
+  # las anteriores no generan código. Juntar opciones parte de cero y pierde la edición, así que se repite.
+  ult_edit <- list()
+  for (i in seq_along(recipe)) if (recipe[[i]]$op == "mrset_edit") ult_edit[[recipe[[i]]$name]] <- i
+  ediciones <- list()
   for (i in seq_along(recipe)) {
     s <- recipe[[i]]
-    out <- c(out, paste0("# ", i, ". ", step_label(s)), step_code(s),
+    vigente <- s$op == "mrset_edit" && identical(ult_edit[[s$name]], i)
+    if (vigente) ediciones[[s$name]] <- s
+    if (s$op %in% c("mrset", "mrset_drop")) ediciones[[s$name]] <- NULL
+    # si el conjunto se junta en algún paso, hay que guardar el conjunto sin juntar ANTES de editarlo
+    # (juntar parte de ese guardado y buscaría los nombres de antes de editar)
+    guardar <- vigente && any(vapply(recipe, function(x) identical(x$op, "mrset_merge") && identical(x$name, s$name), logical(1)))
+    out <- c(out, paste0("# ", i, ". ", step_label(s)),
+             if (guardar) paste0("if (is.null(sin_juntar[[", q(s$name), "]])) sin_juntar[[", q(s$name), "]] <- conjuntos[[", q(s$name), "]]"),
+             if (s$op == "mrset_edit" && !vigente) "# (sustituida por una edición posterior del mismo conjunto)" else step_code(s),
              # un conjunto definido de nuevo empieza sin opciones juntadas
              if (s$op %in% c("mrset", "mrset_drop") && any(vapply(recipe, function(x) x$op == "mrset_merge", logical(1))))
                paste0("sin_juntar[[", q(s$name), "]] <- NULL"),
+             if (s$op == "mrset_merge" && !is.null(ediciones[[s$name]]))
+               c("# (se vuelven a aplicar los nombres y el orden elegidos)", step_code(ediciones[[s$name]])),
              "")
   }
   paste(out, collapse = "\n")

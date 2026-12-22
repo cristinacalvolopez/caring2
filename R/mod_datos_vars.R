@@ -16,6 +16,40 @@ var_display <- function(d, vars) {
 
 js_str <- function(x) as.character(jsonlite::toJSON(as.character(x), auto_unbox = TRUE))
 
+# Filas de la lista de variables: las variables y, intercalados, los conjuntos de respuesta múltiple
+# (con el prefijo «m.» y justo antes de la primera variable que los forma). `clave` identifica la fila (el
+# nombre de la variable o «mr:conjunto»); `nombre` es lo que se ve. Solo las variables se eligen con la
+# casilla; pulsar un conjunto abre su edición.
+vars_rows <- function(d) {
+  vi <- var_info(d)
+  g <- vgroups(d)
+  vi$grupos <- vapply(vi$nombre, function(v) paste(names(g)[vapply(g, function(x) v %in% x$vars, logical(1))], collapse = ", "), "")
+  vi$oculta <- vi$nombre %in% hidden_vars(d)
+  vi$clave <- vi$nombre
+  vi$es_mr <- rep(FALSE, nrow(vi))
+  vi$orden <- as.numeric(seq_len(nrow(vi)))
+  sets <- mrsets(d)
+  if (length(sets) && nrow(vi)) {
+    filas <- do.call(rbind, lapply(sets, function(s) {
+      m <- tryCatch(mr_incidences(d, s), error = function(e) NULL)
+      pos <- suppressWarnings(min(match(s$vars, names(d)), na.rm = TRUE))
+      data.frame(nombre = paste0("m.", s$name), etiqueta = s$label %||% "", tipo = "múltiple",
+                 valores = if (is.null(m)) "—" else paste(ncol(m), if (ncol(m) == 1) "opción" else "opciones"),
+                 # casos que no responden a ninguna opción del conjunto
+                 perdidos = if (is.null(m) || !ncol(m) || !nrow(m)) 0 else mean(is.na(m[[1]])),
+                 # en los grupos, el conjunto está si lo están todas sus variables
+                 grupos = paste(names(g)[vapply(g, function(x) all(s$vars %in% x$vars), logical(1))], collapse = ", "),
+                 oculta = length(s$vars) > 0 && all(s$vars %in% hidden_vars(d)),
+                 clave = paste0("mr:", s$name), es_mr = TRUE,
+                 orden = if (is.finite(pos)) pos - 0.5 else nrow(vi) + 1, stringsAsFactors = FALSE)
+    }))
+    vi <- rbind(vi, filas)
+    vi <- vi[order(vi$orden), , drop = FALSE]
+    rownames(vi) <- NULL
+  }
+  vi
+}
+
 datos_vars_server <- function(input, output, session, ctx, sel) {
   ns <- session$ns
   data <- ctx$data
@@ -32,14 +66,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   set_hidden <- function(h) ctx$upsert_step(list(op = "hidden", vars = as.character(intersect(names(data()), h))))
 
   # Lista ----------------------------------------------------------------------------------
-  vinfo <- reactive({
-    d <- data()
-    vi <- var_info(d)
-    g <- vgroups(d)
-    vi$grupos <- vapply(vi$nombre, function(v) paste(names(g)[vapply(g, function(x) v %in% x$vars, logical(1))], collapse = ", "), "")
-    vi$oculta <- vi$nombre %in% hidden_vars(d)
-    vi
-  })
+  vinfo <- reactive(vars_rows(data()))      # variables y conjuntos (ver vars_rows)
 
   vtable <- reactive({
     vi <- vinfo()
@@ -51,7 +78,13 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     g <- vgroups(data())
     gf <- intersect(gfilter(), names(g))
     if (length(gf)) {
-      dentro <- lapply(gf, function(k) vi$nombre %in% g[[k]]$vars)
+      sets <- mrsets(data())
+      en_grupo <- function(k) vapply(seq_len(nrow(vi)), function(i) {
+        if (!vi$es_mr[i]) return(vi$nombre[i] %in% g[[k]]$vars)
+        s <- sets[[sub("^mr:", "", vi$clave[i])]]
+        !is.null(s) && all(s$vars %in% g[[k]]$vars)
+      }, logical(1))
+      dentro <- lapply(gf, en_grupo)
       keep <- if (identical(input$gmode, "todos")) Reduce(`&`, dentro) else Reduce(`|`, dentro)
       vi <- vi[keep, , drop = FALSE]
     }
@@ -63,24 +96,27 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     ps <- isolate(preselect())
     if (!is.null(ps)) isolate(preselect(NULL))
     hid <- vi$oculta
+    es_mr <- vi$es_mr
     reactable_sort_memoria(reactable::reactable(
-      vi[c("nombre", "etiqueta", "tipo", "valores", "perdidos", "grupos")],
+      vi[c("nombre", "etiqueta", "tipo", "valores", "perdidos", "grupos", "clave")],
       selection = "multiple", searchable = TRUE, highlight = TRUE,
-      # la casilla marca la variable; el resto de la fila la abre en el editor
+      # la casilla marca la variable; el resto de la fila la abre en el editor (o, en un conjunto, su edición)
       onClick = reactable::JS(sprintf(
         "function(rowInfo, column) { if (column.id === '.selection') return;
-           Shiny.setInputValue('%s', rowInfo.values.nombre, {priority: 'event'}); }", ns("pick"))),
-      defaultSelected = if (length(ps)) which(vi$nombre %in% ps),
+           Shiny.setInputValue('%s', rowInfo.values.clave, {priority: 'event'}); }", ns("pick"))),
+      defaultSelected = if (length(ps)) which(vi$clave %in% ps),
       pagination = nrow(vi) > 40, defaultPageSize = 40, compact = TRUE,
       language = reactable_es(),
       theme = reactable::reactableTheme(rowSelectedStyle = list(backgroundColor = "#EAF1FB")),
+      rowClass = function(i) if (isTRUE(es_mr[i])) "c-mr-row",
       rowStyle = function(i) if (isTRUE(hid[i])) list(cursor = "pointer", color = "#6B6B6B") else list(cursor = "pointer"),
       columns = list(
         .selection = reactable::colDef(width = 38, headerStyle = list(background = "#F5F5F5")),
+        clave = reactable::colDef(show = FALSE),
         nombre = reactable::colDef(name = "Nombre", minWidth = 110,
                                    style = list(fontFamily = "ui-monospace, Menlo, monospace", fontSize = "13px"),
                                    # data-var: para marcar la fila de la variable abierta en el editor (caring.js)
-                                   cell = function(v, i) span(`data-var` = v, v,
+                                   cell = function(v, i) span(`data-var` = vi$clave[i], v,
                                      if (isTRUE(hid[i])) tagList(" ", span(class = "c-chip warn", "oculta")))),
         etiqueta = reactable::colDef(name = "Etiqueta", minWidth = 150),
         tipo = reactable::colDef(name = "Tipo", minWidth = 95, cell = function(v) type_chip(v)),
@@ -95,7 +131,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     ))
   })
 
-  observeEvent(input$pick, sel(input$pick))
+  # un conjunto («mr:nombre») no se abre en el editor de variables: su edición la abre mod_datos_server()
+  observeEvent(input$pick, if (!startsWith(input$pick, "mr:")) sel(input$pick))
   # la variable abierta en el editor se marca aparte de las elegidas con la casilla
   observeEvent(sel(), session$sendCustomMessage("caring-current-row", list(id = ns("vars"), name = sel() %||% "")),
                ignoreNULL = FALSE)
@@ -104,12 +141,12 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     idx <- reactable::getReactableState("vars", "selected")
     vt <- vtable()
     if (!length(idx)) return(character())
-    intersect(vt$nombre[idx[idx <= nrow(vt)]], names(data()))
+    intersect(vt$clave[idx[idx <= nrow(vt)]], names(data()))        # los conjuntos no cuentan: solo variables
   })
   clear_sel <- function() reactable::updateReactable("vars", selected = NA)
   select_vars <- function(vs) {
     vt <- vtable()
-    if (all(vs %in% vt$nombre)) reactable::updateReactable("vars", selected = which(vt$nombre %in% vs))
+    if (all(vs %in% vt$clave)) reactable::updateReactable("vars", selected = which(vt$clave %in% vs))
     else preselect(vs)
   }
 

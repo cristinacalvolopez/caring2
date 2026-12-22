@@ -130,6 +130,10 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-chip.cat { background: var(--c-blue-light); color: var(--c-blue-dark); }
 .c-chip.num { background: #E3E3E3; color: #333; }
 .c-chip.txt { background: #FFF2D6; color: #7A5200; }
+.c-chip.mr { background: #ECE8FA; color: #3F2D8A; }
+/* filas de conjuntos de respuesta múltiple en la lista de variables: sin casilla (solo las variables se eligen) */
+.c-mr-row { background: #FAF9FE; }
+.c-mr-row .rt-select, .c-mr-row .rt-select-input { visibility: hidden; pointer-events: none; }
 .c-chip.ok { background: #E3F4E8; color: var(--c-ok); }
 .c-chip.warn { background: #FFF2D6; color: #7A5200; }
 .c-chip.err { background: #FDE4E2; color: var(--c-error); }

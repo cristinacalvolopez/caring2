@@ -40,7 +40,7 @@ mr_option_names <- function(d, vars) {
 
 # Variables de un conjunto que no tienen ninguna respuesta marcada (para avisar).
 mr_empty_options <- function(d, set) {
-  set$merge <- NULL                       # se avisa por cada variable, antes de juntar opciones
+  set <- mr_raw_set(set)                  # se avisa por cada variable, antes de juntar opciones
   m <- mr_incidences(d, set)
   vacias <- names(m)[colSums(m, na.rm = TRUE) == 0]
   if (!length(vacias) || set$type != "dicotomias") return(list(opciones = vacias, detalle = character()))
@@ -130,7 +130,7 @@ mr_incidences <- function(d, set) {
     colnames(m) <- opts
     m[is.na(x), ] <- NA
   }
-  mr_apply_merge(as.data.frame(m, check.names = FALSE), set$merge)
+  mr_apply_edit(mr_apply_merge(as.data.frame(m, check.names = FALSE), set$merge), set)
 }
 
 #' Tabla 0/1 de un conjunto de respuesta múltiple, como la calcula caring2.
@@ -165,8 +165,11 @@ mr_apply_merge <- function(m, merge) {
   m
 }
 
+# El conjunto tal como sale de las variables: sin juntar opciones, ni cambiar nombres ni orden.
+mr_raw_set <- function(set) { set$merge <- NULL; set$relabel <- NULL; set$order <- NULL; set }
+
 # Opciones de un conjunto antes de juntar nada
-mr_raw_options <- function(d, set) { set$merge <- NULL; names(mr_incidences(d, set)) }
+mr_raw_options <- function(d, set) names(mr_incidences(d, mr_raw_set(set)))
 
 # Comprueba y normaliza las uniones de un conjunto (lo usa el paso mrset_merge).
 mr_merge_check <- function(d, set, merge) {
@@ -236,8 +239,68 @@ mr_suggest <- function(d) {
   out
 }
 
+# Editar etiquetas y orden ------------------------------------------------------------------------
+# Se aplica después de juntar opciones. En el conjunto (attr "mrsets") queda:
+#   set$label    etiqueta general del conjunto (la pregunta)
+#   set$relabel  lista nombrada: opción (tal como queda tras juntar) → etiqueta nueva
+#   set$order    las opciones, con sus etiquetas nuevas, en el orden en que se quieren ver
+# Lo que ya no existe (porque se cambió lo juntado) se ignora, y una etiqueta que chocaría con
+# la de otra opción no se aplica, para que un cambio posterior no rompa el análisis.
+
+# Opciones del conjunto una vez juntadas, antes de cambiarles el nombre y el orden.
+mr_edit_options <- function(d, set) {
+  set$relabel <- NULL; set$order <- NULL
+  names(mr_incidences(d, set))
+}
+
+mr_apply_edit <- function(m, set) {
+  rl <- unlist(set$relabel)
+  if (length(rl)) {
+    for (k in names(rl)) {
+      i <- match(k, names(m)); nuevo <- trimws(as.character(rl[[k]]))
+      if (is.na(i) || !nzchar(nuevo) || identical(nuevo, k)) next
+      if (nuevo %in% names(m)) next                    # chocaría con otra opción: no se aplica
+      names(m)[i] <- nuevo
+    }
+  }
+  ord <- intersect(as.character(unlist(set$order)), names(m))
+  if (length(ord)) m <- m[c(ord, setdiff(names(m), ord))]
+  m
+}
+
+# Comprueba y normaliza una edición (la usa el paso mrset_edit). Devuelve label, relabel y order.
+mr_edit_check <- function(d, set, s) {
+  opts <- mr_edit_options(d, set)
+  rl <- unlist(s$relabel)
+  nuevo <- character()
+  for (k in names(rl)) {
+    if (!k %in% opts) next                    # ya no existe (se cambió lo juntado): se ignora
+    n <- trimws(as.character(rl[[k]]))
+    if (nzchar(n) && !identical(n, k)) nuevo[k] <- n
+  }
+  final <- opts; final[match(names(nuevo), opts)] <- unname(nuevo)
+  if (anyDuplicated(final)) stop("Dos opciones se llamarían igual: «", final[duplicated(final)][1], "». Ponles nombres distintos.")
+  ord <- unique(intersect(as.character(unlist(s$order)), final))
+  if (identical(c(ord, setdiff(final, ord)), final)) ord <- character()       # el orden de siempre
+  list(label = if (!is.null(s$label)) trimws(as.character(s$label)), relabel = as.list(nuevo), order = as.list(ord))
+}
+
+# Aplica una edición a un conjunto de los datos (lo usa apply_step).
+mr_set_edit <- function(d, s) {
+  sets <- mrsets(d)
+  set <- sets[[s$name]]
+  if (is.null(set)) stop("No existe el conjunto «", s$name, "».")
+  e <- mr_edit_check(d, set, s)
+  if (!is.null(e$label)) set$label <- e$label
+  set$relabel <- if (length(e$relabel)) e$relabel
+  set$order <- if (length(e$order)) e$order
+  sets[[s$name]] <- set
+  attr(d, "mrsets") <- sets
+  d
+}
+
 # Frecuencias de un conjunto: % de casos y % de respuestas.
-mr_freq <- function(d, set, w = rep(1, nrow(d))) {
+mr_freq <-function(d, set, w = rep(1, nrow(d))) {
   m <- mr_incidences(d, set)
   ok <- stats::complete.cases(m)
   m <- m[ok, , drop = FALSE]; ww <- w[ok]

@@ -36,6 +36,31 @@ pal_dark <- function() active_palette()$dark
 pal_low <- function() active_palette()$low
 pal_colors <- function(n = NULL) { x <- active_palette()$colors; if (is.null(n)) x else rep(x, length.out = n) }
 
+# Colores fijos por categoría ------------------------------------------------------------
+# El color de cada categoría (de cada opción, de cada grupo) depende de su posición en el orden
+# ORIGINAL de los datos y no del orden en que se muestra: al ordenar por frecuencia cada una
+# conserva su color. El orden original va en el atributo `orden_color` del factor; sin él, el
+# color sigue la posición actual, como siempre.
+anotar_colores <- function(d, vars) {
+  for (v in unique(vars[vars %in% names(d)])) if (is.factor(d[[v]])) attr(d[[v]], "orden_color") <- levels(d[[v]])
+  d
+}
+# pasa el orden de colores de `ref` (un factor anotado) a `f`, que se ha construido de nuevo
+con_orden_color <- function(f, ref) {
+  oc <- attr(ref, "orden_color", exact = TRUE)
+  if (!is.null(oc)) attr(f, "orden_color") <- oc
+  f
+}
+# Colores de las categorías de `f`, en el orden en que se muestran (el de sus niveles), para
+# scale_fill_manual() y scale_colour_manual(). Sin nombres: ggplot2 4.0 avisa si una paleta con nombres
+# no coincide con otros colores fijos de la capa (el contorno de las cajas, el rombo de la media…).
+pal_serie <- function(f) {
+  lv <- levels(f)
+  orig <- unique(c(attr(f, "orden_color", exact = TRUE), lv))
+  orig <- orig[!is.na(orig)]
+  unname(stats::setNames(pal_colors(length(orig)), orig)[lv])
+}
+
 with_palette <- function(pal, expr) {
   old <- options(caring.palette = pal %||% "netcoin")
   on.exit(options(old))
@@ -189,7 +214,7 @@ reordenar_categorias <- function(d, vars, weight = NULL, orden = "original", fin
     n <- vapply(levels(x), function(l) sum(w[ok & !is.na(x) & x == l]), numeric(1))
     lv <- levels(x)[orden_pos(n, orden, levels(x), finales)]
     new <- factor(as.character(x), levels = lv, ordered = is.ordered(x))
-    for (a in c("label", "codes")) if (!is.null(attr(x, a, exact = TRUE))) attr(new, a) <- attr(x, a, exact = TRUE)
+    for (a in c("label", "codes", "orden_color")) if (!is.null(attr(x, a, exact = TRUE))) attr(new, a) <- attr(x, a, exact = TRUE)
     d[[v]] <- new
   }
   d
@@ -221,6 +246,7 @@ explore_one <-function(d, v, weight = NULL, chart = NULL) {
     tab <- rbind(tab, data.frame(Categoría = "Total", n = round(tot, 1), `%` = "100,0 %",
                                  `% válido` = "", check.names = FALSE))
     pd <- data.frame(cat = factor(lv, levels = lv), pct = n / sum(n), n = n)
+    pd$cat <- con_orden_color(pd$cat, x)
     ch <- pick_chart(chart, "cat")
     p <- plot_cat(pd, ch)
     list(pd = pd, chart = ch, title = lab, subtitle = paste0("Frecuencias · n = ", fmt_int(round(sum(n))), wtxt),
@@ -313,6 +339,7 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
   } else {
     pd$grupo <- pd$b; pd$serie <- pd$a; xl <- var_label(d, v2); fl <- var_label(d, v1)
   }
+  pd$serie <- con_orden_color(pd$serie, d[[if (pct == "row") v2 else v1]])      # el color va con la categoría, no con su sitio
   p <- plot_catcat(pd, ct, pick_chart(chart, "catcat"), pct, xl, fl)
   list(test = test, pd = pd, xl = xl, fl = fl, title = paste(var_label(d, v1), "según", tolower(var_label(d, v2))),
        subtitle = paste0(var_label(d, v1), " en filas · ", var_label(d, v2), " en columnas · ",
@@ -343,7 +370,7 @@ explore_numcat <- function(d, vn, vc, weight, chart = NULL) {
                         " · ", p_txt(a[1, "Pr(>F)"]), " · η² = ", fmt_num(eta2, 3),
                         ". Diferencia de medias ", signif_text(a[1, "Pr(>F)"]), ".")
   }
-  pd <- data.frame(x = x, g = g, w = ww)
+  pd <- data.frame(x = x, g = con_orden_color(g, d[[vc]]), w = ww)
   ch <- pick_chart(chart, "numcat")
   p <- plot_numcat(pd, ch, var_label(d, vc), var_label(d, vn))
   list(anova = a, pd = pd, sin_leyenda = ch != "densidades", title = paste(var_label(d, vn), "según", tolower(var_label(d, vc))),
@@ -376,6 +403,7 @@ explore_from_spec <- function(d, spec) {
   orden <- spec$orden %||% "original"           # los resultados guardados antes no lo tienen
   fin <- !isFALSE(spec$finales)                 # NS/NC, Otros… al final: activado salvo que se desmarque
   ord <- isTRUE(spec$ordinales)                 # las ordinales solo se reordenan si se pide
+  d <- anotar_colores(d, c(v1, v2, spec$v3))    # cada categoría conserva su color aunque cambie de sitio
   if (identical(spec$mode, "three")) {
     d <- reordenar_categorias(d, c(v1, v2, spec$v3), w, orden, fin, ord)
     return(explore_three(d, v1, v2, spec$v3, weight = w, pct = spec$pct %||% "col", chart = spec$chart,
@@ -460,6 +488,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
   s <- mr_find(d, id)
   w <- weights_of(d, weight)
   f <- mr_freq(d, s, w)
+  opciones0 <- f$opcion                                       # orden original de las opciones: fija su color
   if (orden %in% c("desc", "asc") && nrow(f) > 1) {
     ats <- attributes(f)[c("casos", "respuestas", "sin_respuesta")]
     f <- f[orden_pos(f$n, orden, f$opcion, finales), , drop = FALSE]; rownames(f) <- NULL
@@ -471,6 +500,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
   tab <- rbind(tab, data.frame(Opción = "Total", n = fmt_int(round(resp)), `% de casos` = fmt_pct(resp / casos),
                                `% de respuestas` = "100,0 %", check.names = FALSE))
   pd <- data.frame(cat = factor(f$opcion, levels = f$opcion), pct = f$pct_casos, n = f$n)
+  attr(pd$cat, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mr")
   p <- plot_cat(pd, ch) + ggplot2::labs(x = if (ch == "barras_v") NULL else "% de casos",
                                         y = if (ch == "barras_v") "% de casos" else NULL)
@@ -493,6 +523,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   m <- mr_incidences(d, s)
   ok <- stats::complete.cases(m) & !is.na(d[[vc]])
   m <- m[ok, , drop = FALSE]; g <- droplevels(d[[vc]][ok]); ww <- w[ok]
+  opciones0 <- names(m)                                       # orden original de las opciones: fija su color
   m <- mr_reordenar(m, ww, orden, finales)
   casos_g <- tapply(ww, g, sum)
   n_og <- sapply(levels(g), function(l) colSums(m[g == l, , drop = FALSE] * ww[g == l]))
@@ -514,6 +545,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   rownames(tab) <- NULL
   pd <- as.data.frame(as.table(pct)); names(pd) <- c("serie", "grupo", "pct")
   pd$serie <- factor(pd$serie, levels = rownames(pct))
+  attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrcat")
   p <- plot_catcat(pd, NULL, ch, "col", var_label(d, vc), mr_label(s)) +
     ggplot2::labs(y = paste("% de casos dentro de", tolower(var_label(d, vc))))
@@ -537,6 +569,7 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   m <- mr_incidences(d, s)
   ok <- stats::complete.cases(m) & !is.na(d[[vn]])
   m <- m[ok, , drop = FALSE]; x <- d[[vn]][ok]; ww <- w[ok]
+  opciones0 <- names(m)                                       # orden original de las opciones: fija su color
   m <- mr_reordenar(m, ww, orden, finales)
   opts <- names(m)
   res <- lapply(seq_along(opts), function(j) {
@@ -562,6 +595,7 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   pd <- do.call(rbind, lapply(con_casos, function(j) { si <- m[[j]] == 1
     data.frame(x = x[si], g = opts[j], w = ww[si], stringsAsFactors = FALSE) }))
   pd$g <- factor(pd$g, levels = opts[con_casos])
+  attr(pd$g, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrnum")
   p <- plot_numcat(pd, ch, mr_label(s), var_label(d, vn))
   p <- p + ggplot2::labs(caption = paste(c(p$labels$caption, "Cada caso cuenta en todas las opciones que marca"), collapse = " · "))
@@ -583,6 +617,7 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
   m1 <- mr_incidences(d, s1); m2 <- mr_incidences(d, s2)
   ok <- stats::complete.cases(m1) & stats::complete.cases(m2)
   A <- as.matrix(m1[ok, , drop = FALSE]); B <- as.matrix(m2[ok, , drop = FALSE]); ww <- w[ok]
+  opciones0 <- colnames(A)                                    # orden original de las opciones: fija su color
   A <- mr_reordenar(A, ww, orden, finales); B <- mr_reordenar(B, ww, orden, finales)
   n_ij <- t(A * ww) %*% B
   n_i <- colSums(A * ww); n_j <- colSums(B * ww); N <- sum(ww)
@@ -596,6 +631,7 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
   rownames(tab) <- NULL
   pd <- as.data.frame(as.table(pct)); names(pd) <- c("serie", "grupo", "pct")
   pd$serie <- factor(pd$serie, levels = colnames(A)); pd$grupo <- factor(pd$grupo, levels = colnames(B))
+  attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrmr")
   ylab <- paste("% de quienes marcan cada opción de", tolower(mr_label(s1)))
   p <- plot_catcat(pd, NULL, ch, "row", mr_label(s2), mr_label(s1), ylab = ylab) + ggplot2::labs(y = ylab)
@@ -651,6 +687,9 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
   tab <- rbind_fill_chr(tabs)
   pd <- do.call(rbind, pds)
   pd$capa <- factor(pd$capa, levels = capas)
+  # al juntar las capas se pierde el orden original de los colores: se recupera de las variables
+  if (k == "catcat") pd$serie <- con_orden_color(pd$serie, d[[if (pct == "row") v2 else v1]])
+  else pd$g <- con_orden_color(pd$g, d[[if (is.numeric(d[[v1]])) v2 else v1]])
   faceta <- ggplot2::facet_wrap(ggplot2::vars(.data$capa), labeller = ggplot2::label_wrap_gen(28),
                                 ncol = min(3, length(pds)))
   p <- if (k == "catcat") {
