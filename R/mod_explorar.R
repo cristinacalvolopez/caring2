@@ -252,8 +252,9 @@ mod_explorar_server <- function(id, ctx) {
       if (kind == "grafico") obj$fig <- tryCatch(plotly_figure_json(to_plotly(r)), error = function(e) "")
       save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = "Explorar", data_hash = recipe_hash(ctx$proj$recipe))
       ctx$results_changed()
-      showNotification(paste(if (kind == "grafico") "Gráfico" else "Tabla", "añadido a los resultados del proyecto. Lo encontrarás en Informes."),
-                       type = "message")
+      if (!avisar_sin_imagen(png, if (kind == "grafico") "El gráfico" else "La tabla"))
+        showNotification(paste(if (kind == "grafico") "Gráfico" else "Tabla", "añadido a los resultados del proyecto. Lo encontrarás en Informes."),
+                         type = "message")
     }
     observeEvent(input$add_plot, add_result("grafico"))
     observeEvent(input$add_table, add_result("tabla"))

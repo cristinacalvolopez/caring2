@@ -902,16 +902,42 @@ net_render <- function(net, html_file, png_file = NULL) {
 # Captura una imagen PNG de la red (para miniaturas, PowerPoint y Word).
 # Necesita Chrome/Chromium; si no está disponible devuelve NULL.
 net_render_png <- function(html_file, png_file, width = 1200, height = 750) {
+  .caring$png_error <- NULL
   ok <- tryCatch({
     suppressMessages(webshot2::webshot(paste0("file://", normalizePath(html_file)), png_file,
                                        vwidth = width, vheight = height, delay = 1.5, zoom = 2, quiet = TRUE))
     crop_net_png(png_file)
     file.exists(png_file)
   }, error = function(e) {
-    message("No se pudo capturar la imagen de la red: ", conditionMessage(e))
+    message("No se pudo capturar la imagen de la red: ", conditionMessage(e))   # queda en el registro del servidor
+    png_registrar_error(e)
     FALSE
   })
+  if (!ok && is.null(.caring$png_error)) .caring$png_error <- "Chrome no ha creado el archivo de la imagen."
   if (ok) png_file else NULL
+}
+
+# Motivo del último fallo al crear una imagen con Chrome (red o tabla); NULL si no ha habido.
+png_registrar_error <- function(e) {
+  msg <- error_es(e)
+  .caring$png_error <- if (grepl("detalle técnico", msg, fixed = TRUE)) msg
+                       else paste0(msg, " (detalle técnico: ", trimws(conditionMessage(e)), ")")
+  invisible(NULL)
+}
+png_ultimo_error <- function() .caring$png_error
+
+# Aviso en pantalla cuando no se ha podido crear la imagen de un resultado (lo más habitual: en el servidor
+# no hay Chrome o Chromium, o no funciona para el usuario que ejecuta la aplicación). El resultado se guarda
+# igualmente: en el editor de informes saldrá un recuadro gris con su título, y sin imagen no se puede
+# exportar a PowerPoint, Word ni PDF. `png` es la ruta de la imagen (o NULL).
+avisar_sin_imagen <- function(png, que = "El resultado") {
+  if (!is.null(png) && file.exists(png)) return(invisible(FALSE))
+  shiny::showNotification(type = "warning", duration = 30,
+    paste0(que, " se ha guardado, pero sin imagen: no se ha podido crear con Chrome. ",
+           "En Informes saldrá un recuadro gris y no podrás exportarlo a PowerPoint, Word ni PDF. ",
+           "Avisa a quien administre el servidor: hace falta Google Chrome o Chromium. ",
+           png_ultimo_error() %||% ""))
+  invisible(TRUE)
 }
 
 # Recorta la captura: quita la barra del título y el sello inferior de la página de

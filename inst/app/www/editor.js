@@ -290,7 +290,7 @@
         var pv = e.style && e.style.palette;
         n.appendChild(h("img", { src: (pv && r.pngs && r.pngs[pv]) || r.png, alt: r.title, draggable: "false" }));
       }
-      else n.appendChild(h("div", { "class": "ed-missing", text: r.title }));
+      else n.appendChild(h("div", { "class": "ed-missing", text: r.title + " (sin imagen: no se pudo crear al añadirlo)" }));
       if (interactive && r && r.interactive) n.appendChild(h("span", { "class": "ed-badge", text: "Red interactiva" }));
     }
     if (interactive && e.id === E.sel) n.appendChild(h("span", { "class": "ed-handle", "aria-hidden": "true" }));

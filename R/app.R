@@ -45,6 +45,11 @@ caring_app <- function() {
   Sys.setenv(LANGUAGE = "es")
   cfg <- caring_config()
   check_base_url(cfg)
+  # Sin Chrome o Chromium no se pueden crear las imágenes de las redes ni exportar a PDF: se deja en el registro
+  if (is.null(tryCatch(chromote::find_chrome(), error = function(e) NULL))) {
+    message("caring2: no se encuentra Google Chrome ni Chromium. Las redes y las tablas se guardarán sin imagen ",
+            "y no se podrá exportar a PDF. Instálalo o define CHROMOTE_CHROME con la ruta del ejecutable.")
+  }
   dir.create(cfg$storage, recursive = TRUE, showWarnings = FALSE)
   shiny::addResourcePath("caring", app_file("www"))
   con <- get_con()

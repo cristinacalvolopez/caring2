@@ -437,8 +437,13 @@ save_plot_png <- function(p, file, width = 9, height = 5) {
 
 # Imagen de una tabla (para vista previa en el editor de informes).
 save_table_png <- function(tab, title, file) {
+  .caring$png_error <- NULL
   ft <- flextable_caring(tab)
-  tryCatch(quiet_ft(flextable::save_as_image(ft, path = file)), error = function(e) NULL)
+  tryCatch(quiet_ft(flextable::save_as_image(ft, path = file)), error = function(e) {
+    message("No se pudo crear la imagen de la tabla: ", conditionMessage(e))     # queda en el registro del servidor
+    png_registrar_error(e)
+    NULL
+  })
 }
 
 # flextable (0.9.x) llama a una función de gdtools que ya está obsoleta y avisa en la

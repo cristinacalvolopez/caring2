@@ -562,7 +562,8 @@ mod_redes_server <- function(id, ctx) {
         obj <- list(table = tab, subtitle = current$title, spec = sp, stats = pv$nota(data(), current$net, sp))
         save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
         ctx$results_changed()
-        showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+        if (!avisar_sin_imagen(png, "La tabla"))
+          showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
       })
       list(prov = prov, op = op, tabla = tabla, id = id)
     }))
@@ -632,16 +633,19 @@ mod_redes_server <- function(id, ctx) {
     observeEvent(input$add, {
       req(current$net)
       if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      sin_imagen <- FALSE
       withProgress(message = "Guardando la red y su imagen…", value = 0.4, {
         png <- tempfile(fileext = ".png")
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
         save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
                     list(spec = current$spec, summary = net_summary(current$net)),
                     png = r$png, html = current$html, source = "Analizar")
+        sin_imagen <- avisar_sin_imagen(r$png, "La red")      # antes de borrar la imagen temporal
         unlink(c(png, r$html))
       })
       ctx$results_changed()
-      showNotification("Red añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+      if (!sin_imagen)
+        showNotification("Red añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
     })
   })
 }

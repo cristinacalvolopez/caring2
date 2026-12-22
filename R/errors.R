@@ -29,7 +29,7 @@ errores_conocidos <- c(
   "incorrect number of dimensions" = "La tabla no tiene la forma esperada.",
   "invalid multibyte string" = "El archivo tiene caracteres con una codificación que no se reconoce (prueba a guardarlo como UTF-8).",
   "Timed out|timeout|timed out" = "La operación ha tardado demasiado y se ha cancelado.",
-  "Chrome|chromote" = "No se ha encontrado Chrome o Chromium, que hace falta para crear imágenes y PDF."
+  "(?i)Chrome|chromote" = "No se ha encontrado Chrome o Chromium, que hace falta para crear imágenes y PDF."
 )
 
 parece_ingles <- function(msg) {
