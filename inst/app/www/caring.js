@@ -387,6 +387,83 @@
   $(document).on("shiny:idle", unlock);
 })();
 
+// Pasar a la variable anterior o siguiente de la lista -----------------------------------
+// Los botones del editor (.c-vnav) llevan data-table (la tabla de variables), data-pick (el input que abre una
+// variable) y data-var (la abierta). Se recorren las filas en el orden en que se ven, con la búsqueda y el orden
+// de columnas incluidos; si hay dos o más variables marcadas con la casilla, solo las marcadas. Los conjuntos
+// de respuesta múltiple (claves «mr:…») no cuentan: no se abren en este editor.
+(function () {
+  var hooked = {};
+  function vars(k) { return k && k.indexOf("mr:") !== 0; }
+  function vecinas(nav) {
+    var id = nav.getAttribute("data-table"), cur = nav.getAttribute("data-var"), st = null;
+    try { st = Reactable.getState(id); } catch (e) { return null; }
+    if (!st || !st.sortedData) return null;
+    var filas = st.sortedData.map(function (r) { return r.clave; }).filter(vars);
+    var marcadas = (st.selected || []).map(function (i) { return st.data[i] && st.data[i].clave; }).filter(vars);
+    var lugar = {}; filas.forEach(function (k, i) { lugar[k] = i; });
+    var soloMarcadas = marcadas.length >= 2;
+    var lista = soloMarcadas ? filas.filter(function (k) { return marcadas.indexOf(k) >= 0; }) : filas;
+    var p = cur in lugar ? lugar[cur] : null, prev = null, next = null;
+    if (p === null) { prev = lista[lista.length - 1] || null; next = lista[0] || null; }   // la abierta no está en la lista
+    else lista.forEach(function (k) {
+      if (lugar[k] < p) prev = k;                     // la última de las anteriores
+      else if (lugar[k] > p && next === null) next = k;   // la primera de las posteriores
+    });
+    return { id: id, st: st, filas: filas, lista: lista, soloMarcadas: soloMarcadas, prev: prev, next: next,
+             pos: lista.indexOf(cur) };
+  }
+  function actualizar(nav) {
+    var v = vecinas(nav);
+    var ant = nav.querySelector("[data-dir='-1']"), sig = nav.querySelector("[data-dir='1']"), txt = nav.querySelector(".c-vnav-pos");
+    if (!v) { ant.disabled = sig.disabled = true; if (txt) txt.textContent = ""; return; }
+    ant.disabled = !v.prev; sig.disabled = !v.next;
+    var ambito = v.soloMarcadas ? "las variables marcadas" : "las variables de la lista";
+    ant.title = "Variable anterior entre " + ambito; ant.setAttribute("aria-label", ant.title);
+    sig.title = "Variable siguiente entre " + ambito; sig.setAttribute("aria-label", sig.title);
+    if (txt) txt.textContent = (v.pos >= 0 ? v.pos + 1 : "–") + " de " + v.lista.length + (v.soloMarcadas ? " marcadas" : "");
+    // la tabla avisa de sus cambios (orden, búsqueda, casillas); se engancha una vez por tabla dibujada
+    var el = document.getElementById(v.id);
+    if (el && hooked[v.id] !== el) {
+      hooked[v.id] = el;
+      Reactable.onStateChange(v.id, programar);
+    }
+  }
+  var pendiente = false;
+  function programar() {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(function () { pendiente = false; document.querySelectorAll(".c-vnav").forEach(actualizar); });
+  }
+  function irA(nav, v, clave) {
+    var i = v.filas.indexOf(clave), tam = v.st.pageSize || 0;
+    if (tam > 0 && v.st.pages > 1) {
+      var pag = Math.floor(i / tam);
+      if (pag !== v.st.page) Reactable.getInstance(v.id).gotoPage(pag);   // la fila está en otra página
+    }
+    if (window.Shiny) Shiny.setInputValue(nav.getAttribute("data-pick"), clave, { priority: "event" });
+    setTimeout(function () {                           // que la fila se vea, sin mover la página si ya se ve
+      var el = document.getElementById(v.id);
+      if (!el) return;
+      el.querySelectorAll("[data-var]").forEach(function (s) {
+        var r = s.getAttribute("data-var") === clave ? s.closest(".rt-tr") : null;
+        if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" });
+      });
+    }, 200);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".c-vnav [data-dir]");
+    if (!b || b.disabled) return;
+    var nav = b.closest(".c-vnav"), v = vecinas(nav);
+    var clave = v && (b.getAttribute("data-dir") === "-1" ? v.prev : v.next);
+    if (clave) irA(nav, v, clave);
+  });
+  $(document).on("shiny:idle", programar);             // el editor se dibuja de nuevo al cambiar de variable
+  $(document).on("shiny:value", function (e) {          // y también en cuanto se actualiza el editor
+    if (e.name && /-editor$/.test(e.name)) setTimeout(programar, 60);
+  });
+})();
+
 // Fila de la variable abierta en el editor ----------------------------------------------
 // Se marca aparte de las elegidas con la casilla. La celda del nombre lleva data-var; la
 // marca se vuelve a poner cuando reactable redibuja las filas (página, orden, búsqueda).

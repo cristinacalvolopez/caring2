@@ -20,7 +20,7 @@ apply_recipe <- function(d, recipe, dir = NULL) {
 
 # Atributos de los datos que no son variables y pasos que los cambian
 meta_ops <- list(
-  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "mrset_edit", "drop", "rename", "rename_many"),
+  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "mrset_edit", "mrset_hide", "drop", "rename", "rename_many"),
   vgroups = c("vgroups", "drop", "rename", "rename_many"),
   hidden  = c("hidden", "drop", "rename", "rename_many"))
 
@@ -92,6 +92,7 @@ apply_step <- function(d, s, dir = NULL) {
     mrset = mr_add(d, s),
     mrset_merge = mr_set_merge(d, s),
     mrset_edit = mr_set_edit(d, s),
+    mrset_hide = mr_set_hide(d, s),
     mrset_drop = {
       sets <- mrsets(d)
       if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
@@ -218,6 +219,14 @@ apply_step <- function(d, s, dir = NULL) {
       d[[s$var]] <- keep_label(convert_type(d[[s$var]], s$type), d[[s$var]])
       d
     },
+    type_many = {
+      # el mismo tipo para varias variables a la vez (como el paso type en cada una)
+      vars <- unique(as.character(unlist(s$vars)))
+      if (!length(vars)) stop("Elige al menos una variable.")
+      for (v in vars) need_var(d, v)
+      for (v in vars) d <- apply_step(d, list(op = "type", var = v, type = s$type))
+      d
+    },
     levels = {
       need_var(d, s$var)
       x <- d[[s$var]]
@@ -300,6 +309,15 @@ convert_type <- function(x, type) {
     "texto" = as.character(x),
     stop("Tipo desconocido: ", type)
   )
+}
+
+# Variables que, al pasarlas a `type`, perderían valores (casos que dejan de tener dato).
+# Solo pasa al convertir a numérica algo que no son números; sirve para avisar antes de cambiar el tipo.
+type_losses <- function(d, vars, type) {
+  vars[vapply(vars, function(v) {
+    new <- tryCatch(convert_type(d[[v]], type), error = function(e) NULL)
+    !is.null(new) && sum(is.na(new)) > sum(is.na(d[[v]]))
+  }, logical(1))]
 }
 
 # Evaluación segura de fórmulas ----------------------------------------------------
@@ -423,6 +441,9 @@ step_label <- function(s) {
                            paste(utils::head(unlist(s$vars), 4), collapse = ", "), if (length(s$vars) > 4) ", …",
                            ") → categoría «", s$label, "»"),
     type = paste0("Cambiar ", s$var, " a ", s$type),
+    type_many = paste0("Cambiar ", length(unlist(s$vars)), if (length(unlist(s$vars)) == 1) " variable" else " variables",
+                       " a ", s$type, " (", paste(utils::head(unlist(s$vars), 4), collapse = ", "),
+                       if (length(unlist(s$vars)) > 4) ", …", ")"),
     levels = paste0("Reordenar categorías de ", s$var),
     compute = paste0("Crear ", s$to, " = ", s$expr),
     filter = paste0("Filtrar casos: ", s$expr),
@@ -439,6 +460,7 @@ step_label <- function(s) {
       paste(c(if (nzchar(s$label %||% "")) paste0("etiqueta «", s$label, "»"),
               if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
               if (length(s$order)) "orden de las opciones"), collapse = ", ")),
+    mrset_hide = paste0(if (isTRUE(s$hidden)) "Ocultar" else "Mostrar", " el conjunto «", s$name, "»"),
     cis = paste0("Armonizar las variables sociodemográficas del CIS (estudio ", s$estudio, ")"),
     rename_many = paste0("Renombrar ", length(s$map), if (length(s$map) == 1) " variable" else " variables",
                          if (nzchar(s$pattern %||% "")) paste0(" («", s$pattern, "» → «", s$replacement %||% "", "»)")),
@@ -456,6 +478,19 @@ step_label <- function(s) {
 q <- function(x) paste0('"', gsub('"', '\\\\"', x), '"')
 qv <- function(x) paste0("c(", paste(vapply(x, q, ""), collapse = ", "), ")")
 col <- function(v) paste0("datos[[", q(v), "]]")
+
+# Código de R que convierte `x` al tipo pedido y lo guarda en `destino`: hace lo mismo que convert_type().
+type_code <- function(type, destino, sangria = "") {
+  niveles <- "niveles <- if (is.factor(x)) levels(x) else sort(unique(na.omit(x)))"
+  paste0(sangria, switch(type,
+    "categórica" = c(niveles, paste0(destino, " <- factor(as.character(x), levels = as.character(niveles))")),
+    "ordinal" = c(niveles, paste0(destino, " <- factor(as.character(x), levels = as.character(niveles), ordered = TRUE)")),
+    # una categórica con números en las etiquetas pasa a esos números; si no, a sus códigos (1, 2…)
+    "numérica" = c("n <- if (is.factor(x)) suppressWarnings(as.numeric(as.character(x)))",
+                   paste0(destino, " <- if (!is.factor(x)) suppressWarnings(as.numeric(x)) else if (all(is.na(n) == is.na(x))) n else as.numeric(x)")),
+    "texto" = paste0(destino, " <- as.character(x)"),
+    stop("Tipo desconocido: ", type)))
+}
 
 step_code <- function(s) {
   switch(s$op,
@@ -514,11 +549,9 @@ step_code <- function(s) {
       paste0("  if (is.factor(datos[[v]])) datos[[v]] <- droplevels(replace(datos[[v]], datos[[v]] %in% ", qv(as.character(unlist(s$levels))), ", NA))"),
       paste0("  else if (is.numeric(datos[[v]])) datos[[v]][datos[[v]] %in% c(", paste(unlist(s$codes), collapse = ", "), ")] <- NA"),
       "}"),
-    type = switch(s$type,
-      "categórica" = paste0(col(s$var), " <- factor(", col(s$var), ")"),
-      "ordinal" = paste0(col(s$var), " <- factor(", col(s$var), ", ordered = TRUE)"),
-      "numérica" = paste0(col(s$var), " <- as.numeric(", col(s$var), ")"),
-      "texto" = paste0(col(s$var), " <- as.character(", col(s$var), ")")),
+    type = c(paste0("x <- ", col(s$var)), type_code(s$type, col(s$var))),
+    type_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
+      "  x <- datos[[v]]", type_code(s$type, "datos[[v]]", "  "), "}"),
     levels = paste0(col(s$var), " <- factor(", col(s$var), ", levels = ", qv(s$levels), ")"),
     compute = paste0("datos[[", q(s$to), "]] <- with(datos, ", s$expr, ")"),
     filter = paste0("datos <- subset(datos, ", s$expr, ")"),
@@ -535,6 +568,8 @@ step_code <- function(s) {
                if (s$type == "texto") paste0(", sep = ", q(s$sep %||% ";")), ")"))
     },
     mrset_drop = paste0("conjuntos[[", q(s$name), "]] <- NULL"),
+    mrset_hide = paste0("# El conjunto ", q(s$name), if (isTRUE(s$hidden)) " queda oculto" else " vuelve a verse",
+                        " en los análisis (no cambia la tabla)"),
     mrset_edit = {
       rl <- unlist(s$relabel); ord <- as.character(unlist(s$order))
       c(paste0("# Etiqueta del conjunto: ", if (nzchar(s$label %||% "")) q(s$label) else "la de siempre", " (no cambia la tabla)"),

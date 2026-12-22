@@ -169,14 +169,14 @@ mod_redes_server <- function(id, ctx) {
                          options = list(plugins = list("remove_button"), placeholder = "Una o varias; cada una tendrá su ecuación…")),
           multi(c(cats, nums), "Variables explicativas", "Pueden ser categóricas o numéricas.")),
         multiple = {
-          sets <- mrsets(d)
+          sets <- mr_shown_sets(d)                   # los conjuntos ocultos no se ofrecen
           mr <- if (length(sets)) stats::setNames(paste0("mr:", names(sets)), vapply(sets, mr_label, "")) else character()
           ch <- c(mr, if (length(txt)) stats::setNames(unname(txt), paste("Texto:", names(txt))))
           tagList(
             selectizeInput(ns("vars"), "Conjuntos de respuesta múltiple", choices = ch, multiple = TRUE,
                            selected = intersect(prev, ch),
                            options = list(plugins = list("remove_button"), placeholder = "Elige uno o varios conjuntos…")),
-            if (!length(sets)) p(class = "c-hint", style = "margin-top:-8px",
+            if (!length(mrsets(d))) p(class = "c-hint", style = "margin-top:-8px",
               "Todavía no hay conjuntos. Créalos en el paso Datos con «+ Conjunto de respuesta múltiple»",
               if (length(txt)) " o elige una variable de texto con las opciones separadas." else "."),
             conditionalPanel("input.vars && input.vars.some(function(v){ return v.indexOf('mr:') !== 0; })", ns = ns,

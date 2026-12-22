@@ -47,10 +47,10 @@ test_that("grupos y variables ocultas también cuentan para el conjunto", {
   expect_equal(vi$grupos[vi$es_mr], "Medios")               # solo está en el grupo que contiene todas sus variables
   expect_equal(vi$grupos[vi$nombre == "tv"], "Medios, Parcial")
   expect_false(any(vi$oculta))
-  d <- apply_recipe(d, list(list(op = "hidden", vars = c("tv", "radio"))))
-  expect_false(vars_rows(d)$oculta[vars_rows(d)$es_mr])     # basta con una variable visible
   d <- apply_recipe(d, list(list(op = "hidden", vars = c("tv", "radio", "prensa"))))
-  expect_true(vars_rows(d)$oculta[vars_rows(d)$es_mr])      # todas ocultas: el conjunto también
+  expect_false(vars_rows(d)$oculta[vars_rows(d)$es_mr])     # ocultar sus variables no oculta el conjunto
+  d <- apply_recipe(d, list(list(op = "mrset_hide", name = "medios", hidden = TRUE)))
+  expect_true(vars_rows(d)$oculta[vars_rows(d)$es_mr])      # el conjunto se oculta por sí mismo (ver test-mrset-ocultar.R)
 })
 
 test_that("una variable llamada como un conjunto no se confunde con él", {

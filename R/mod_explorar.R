@@ -74,7 +74,7 @@ mod_explorar_server <- function(id, ctx) {
         if (l == v) v else paste0(l, " (", v, ")")
       }, "")
       ch <- ch[!vapply(d[unname(ch)], function(x) inherits(x, c("Date", "POSIXct")), logical(1))]
-      sets <- mrsets(d)
+      sets <- mr_shown_sets(d)                       # los conjuntos ocultos no se ofrecen
       if (mr && length(sets)) {
         mr <- stats::setNames(paste0("mr:", names(sets)), paste0("Conjunto: ", vapply(sets, mr_label, "")))
         ch <- c(mr, ch)

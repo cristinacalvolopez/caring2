@@ -54,6 +54,24 @@ mr_empty_options <- function(d, set) {
 
 mr_label <- function(set) if (nzchar(set$label %||% "")) set$label else set$name
 
+# Conjuntos ocultos --------------------------------------------------------------------------------
+# Un conjunto se oculta por sí mismo (set$hidden), no por sus variables: lo normal es ocultar las
+# dicotomías sueltas y dejar visible el conjunto. Oculto sigue en los datos, pero no se ofrece en
+# Explorar ni en Redes (como las variables ocultas).
+mr_is_hidden <- function(set) isTRUE(set$hidden)
+
+# Los conjuntos que se ofrecen en los análisis: todos menos los ocultos.
+mr_shown_sets <- function(d) Filter(Negate(mr_is_hidden), mrsets(d))
+
+# Paso mrset_hide: s$name es el conjunto y s$hidden si queda oculto (TRUE) o a la vista (FALSE).
+mr_set_hide <- function(d, s) {
+  sets <- mrsets(d)
+  if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
+  sets[[s$name]]$hidden <- if (isTRUE(s$hidden)) TRUE
+  attr(d, "mrsets") <- sets
+  d
+}
+
 # Valida y guarda un conjunto en los datos (lo usa apply_step).
 mr_add <- function(d, s) {
   if (is.null(s$name) || !grepl("^[[:alpha:]][[:alnum:]_.]*$", s$name)) {

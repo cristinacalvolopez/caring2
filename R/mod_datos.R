@@ -65,6 +65,20 @@ mod_datos_ui <- function(id) {
   )
 }
 
+# Dos botones para pasar a la variable anterior o a la siguiente de la lista. El recorrido lo hace caring.js
+# con el estado de la tabla (orden y búsqueda tal como se ven): por las variables de la lista o, si hay dos o
+# más marcadas con la casilla, solo por las marcadas. Los botones se activan o desactivan allí; el texto del
+# centro dice en qué posición está la abierta.
+var_nav_ui <- function(ns, v) {
+  boton <- function(dir, texto, etiqueta) tags$button(type = "button", class = "btn btn-sm c-bulk-btn c-vnav-btn",
+                                                      `data-dir` = dir, `aria-label` = etiqueta, title = etiqueta, texto)
+  div(class = "c-vnav", role = "group", `aria-label` = "Pasar a otra variable",
+      `data-table` = ns("vars"), `data-pick` = ns("pick"), `data-var` = v,
+      boton("-1", "‹", "Variable anterior"),
+      span(class = "c-vnav-pos small-2", `aria-live` = "polite"),
+      boton("1", "›", "Variable siguiente"))
+}
+
 catlabels_ui <- function(ns, x) {
   lv <- levels(x)
   if (length(lv) > 60) return(p(class = "c-hint", "Esta variable tiene demasiadas categorías (", length(lv), ") para editarlas una a una. Recodifícala antes."))
@@ -125,12 +139,18 @@ mod_datos_server <- function(id, ctx) {
       }
       x <- d[[v]]
       ro <- !ctx$can_edit()
+      # Al pasar a otra variable se queda en la pestaña en que estaba (Tipo, Perdidos…), si esa variable la tiene
+      # (Categorías solo existe en las categóricas); si no, abre la primera.
+      pestanas <- c("nombre", if (is.factor(x)) "cats", "recode", "missing", "type")
+      pestana <- isolate(input$etab)
+      pestana <- if (isTRUE(pestana %in% pestanas)) pestana
       tagList(
-        span(class = "small-2", "Editar variable"),
+        div(class = "d-flex justify-content-between align-items-center gap-2",
+          span(class = "small-2", "Editar variable"), var_nav_ui(ns, v)),
         tags$h2(var_label(d, v), span(class = "small-2", style = "font-weight:400", paste0(" (", v, ")"))),
         if (ro) div(class = "alert alert-info", "Proyecto de solo lectura: no puedes hacer cambios."),
         div(class = "c-edit-tabs",
-          bslib::navset_underline(id = ns("etab"),
+          bslib::navset_underline(id = ns("etab"), selected = pestana,
             bslib::nav_panel("Renombrar", value = "nombre", div(style = "padding-top:14px",
               textInput(ns("new_name"), "Nombre (sin espacios)", value = v),
               textInput(ns("new_label"), "Etiqueta", value = attr(x, "label", exact = TRUE) %||% "",
@@ -391,8 +411,9 @@ mod_datos_server <- function(id, ctx) {
                              "para analizarlas juntas en Explorar y en Analizar."),
         if (length(sets)) tags$ul(class = "list-unstyled mb-2", lapply(sets, function(s) tags$li(
           class = "d-flex justify-content-between align-items-start mb-2",
-          div(tags$strong(mr_label(s)), span(class = "small-2", paste0(" · ", tipo(s$type), " · ", length(s$vars),
-                                                                         if (length(s$vars) == 1) " variable" else " variables")),
+          div(tags$strong(mr_label(s)), if (mr_is_hidden(s)) tagList(" ", span(class = "c-chip warn", "oculto")),
+              span(class = "small-2", paste0(" · ", tipo(s$type), " · ", length(s$vars),
+                                             if (length(s$vars) == 1) " variable" else " variables")),
               div(class = "small-2", paste(s$vars, collapse = ", ")),
               if (length(s$merge)) div(class = "small-2 c-mr-merged", "Opciones juntadas: ",
                 paste(vapply(s$merge, function(g) paste0("«", g$name, "» = ", paste(g$from, collapse = " + ")), ""), collapse = "; ")),
@@ -404,6 +425,9 @@ mod_datos_server <- function(id, ctx) {
                    `aria-label` = paste("Editar las etiquetas y el orden de", mr_label(s)), "editar"),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'merge', event)", ns("mr_action"), js_str(s$name)),
                    `aria-label` = paste("Juntar opciones de", mr_label(s)), "juntar opciones"),
+            tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'hide', event)", ns("mr_action"), js_str(s$name)),
+                   `aria-label` = paste(if (mr_is_hidden(s)) "Mostrar" else "Ocultar", "el conjunto", mr_label(s), "en los análisis"),
+                   if (mr_is_hidden(s)) "mostrar" else "ocultar"),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'drop', event)", ns("mr_action"), js_str(s$name)),
                    `aria-label` = paste("Quitar el conjunto", mr_label(s)), "quitar"))))),
         # Desplegable cerrado por defecto: solo se abre si la persona lo pulsa.
@@ -457,8 +481,24 @@ mod_datos_server <- function(id, ctx) {
       } else if (a$action == "edit") {
         if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
         edit_modal(a$id)
+      } else if (a$action == "hide") {
+        toggle_mr_hidden(a$id)
       }
     })
+
+    # Ocultar o mostrar un conjunto en los análisis: sigue en los datos, pero no se ofrece en Explorar ni en Redes.
+    # Si el último paso ya era ocultar este mismo conjunto, se actualiza en su sitio (ctx$upsert_step).
+    toggle_mr_hidden <- function(name) {
+      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      set <- mrsets(data())[[name]]
+      req(set)
+      oculto <- !mr_is_hidden(set)
+      ok <- ctx$upsert_step(list(op = "mrset_hide", name = name, hidden = oculto),
+                            same = function(prev) identical(prev$op, "mrset_hide") && identical(prev$name, name))
+      if (ok) showNotification(if (oculto) "Conjunto oculto: sigue en los datos, pero no se ofrece en los análisis."
+                               else "El conjunto vuelve a ofrecerse en los análisis.", type = "message")
+      ok
+    }
 
     # Pulsar un conjunto («m.nombre») en la lista de variables abre su edición
     observeEvent(input$pick, {
@@ -499,8 +539,17 @@ mod_datos_server <- function(id, ctx) {
           actionButton(ns("ed_orig"), "Orden de las variables", class = "btn-light-c btn-sm"),
           actionButton(ns("ed_reset"), "Quitar los nombres nuevos", class = "btn-light-c btn-sm")),
         uiOutput(ns("ed_body")),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("ed_save"), "Guardar", class = "btn-primary"))))
+        footer = tagList(
+          # a la izquierda: ocultar o mostrar el conjunto en los análisis (no guarda lo demás)
+          actionButton(ns("ed_hide"), if (mr_is_hidden(set)) "Mostrar el conjunto" else "Ocultar el conjunto",
+                       class = "btn-light-c me-auto"),
+          modalButton("Cancelar"), actionButton(ns("ed_save"), "Guardar", class = "btn-primary"))))
     }
+
+    observeEvent(input$ed_hide, {
+      req(ed$name)
+      if (isTRUE(toggle_mr_hidden(ed$name))) removeModal()
+    })
 
     # Lo que hay escrito en los campos, antes de cambiar nada de sitio
     ed_collect <- function() {

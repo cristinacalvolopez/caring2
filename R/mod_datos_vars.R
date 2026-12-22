@@ -16,6 +16,10 @@ var_display <- function(d, vars) {
 
 js_str <- function(x) as.character(jsonlite::toJSON(as.character(x), auto_unbox = TRUE))
 
+# Tipos a los que se puede pasar un grupo de variables (los mismos que en la pestaña Tipo de una variable)
+tipos_var <- c("Categórica (sin orden)" = "categórica", "Ordinal (con orden)" = "ordinal",
+               "Numérica" = "numérica", "Texto" = "texto")
+
 # Filas de la lista de variables: las variables y, intercalados, los conjuntos de respuesta múltiple
 # (con el prefijo «m.» y justo antes de la primera variable que los forma). `clave` identifica la fila (el
 # nombre de la variable o «mr:conjunto»); `nombre` es lo que se ve. Solo las variables se eligen con la
@@ -39,7 +43,7 @@ vars_rows <- function(d) {
                  perdidos = if (is.null(m) || !ncol(m) || !nrow(m)) 0 else mean(is.na(m[[1]])),
                  # en los grupos, el conjunto está si lo están todas sus variables
                  grupos = paste(names(g)[vapply(g, function(x) all(s$vars %in% x$vars), logical(1))], collapse = ", "),
-                 oculta = length(s$vars) > 0 && all(s$vars %in% hidden_vars(d)),
+                 oculta = mr_is_hidden(s),                      # marca propia del conjunto, no la de sus variables
                  clave = paste0("mr:", s$name), es_mr = TRUE,
                  orden = if (is.finite(pos)) pos - 0.5 else nrow(vi) + 1, stringsAsFactors = FALSE)
     }))
@@ -154,7 +158,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   output$vfilters <- renderUI({
     d <- data()
     g <- vgroups(d)
-    nh <- length(hidden_vars(d))
+    vi <- vinfo()                                  # las filas de la lista: variables y conjuntos
+    nh <- sum(vi$oculta)
     gf <- intersect(gfilter(), names(g))
     if (!length(g) && !nh) return(NULL)
     chip <- function(k) {
@@ -165,8 +170,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     }
     div(class = "c-vfilters",
       if (nh) seg_radio(ns("vis"), label = "Mostrar", selected = isolate(input$vis) %||% "todas",
-                        c(stats::setNames("todas", paste0("Todas (", ncol(d), ")")),
-                          stats::setNames("visibles", paste0("Visibles (", ncol(d) - nh, ")")),
+                        c(stats::setNames("todas", paste0("Todas (", nrow(vi), ")")),
+                          stats::setNames("visibles", paste0("Visibles (", nrow(vi) - nh, ")")),
                           stats::setNames("ocultas", paste0("Ocultas (", nh, ")")))),
       if (length(g)) div(class = "c-gchips", role = "group", `aria-label` = "Filtrar por grupos",
         span(class = "small-2", "Grupos:"), lapply(names(g), chip),
@@ -211,6 +216,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         if (edit) btn("Ocultar", "hide"),
         if (edit && any(s %in% hidden_vars(d))) btn("Mostrar", "show"),
         if (edit) btn("Renombrar…", "rename"),
+        if (edit) menu("Cambiar tipo", lapply(names(tipos_var), function(k) item(k, "type", tipos_var[[k]]))),
         if (edit) menu("Mover", tagList(item("Al principio", "top"), item("Al final", "bottom"))),
         if (edit) btn("Eliminar", "drop", "c-bulk-danger"),
         btn("✕", "clear", aria = "Quitar la selección")))
@@ -240,7 +246,21 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         showNotification("Ocultas: siguen en los datos, pero no se ofrecen en los análisis.", type = "message"),
       show = set_hidden(setdiff(hidden_vars(d), s)),
       rename = regex_modal("sel", s),
-      top = ctx$add_step(list(op = "order", vars = s, how = "seleccionadas al principio")),
+      type = {
+        tipo <- a$id
+        req(tipo %in% tipos_var)
+        cambia <- s[vapply(s, function(v) !identical(var_type(d[[v]]), tipo), logical(1))]
+        if (!length(cambia)) return(showNotification(paste0("Todas las variables marcadas ya son de tipo ", tipo, "."), type = "message"))
+        pierden <- type_losses(d, cambia, tipo)
+        if (ctx$add_step(list(op = "type_many", vars = cambia, type = tipo))) {
+          showNotification(paste0(length(cambia), if (length(cambia) == 1) " variable pasa" else " variables pasan", " a ", tipo, ".",
+            if (length(s) > length(cambia)) paste0(" (", length(s) - length(cambia), " ya lo eran.)"),
+            if (length(pierden)) paste0(" Ojo: en ", paste(utils::head(pierden, 5), collapse = ", "), if (length(pierden) > 5) ", …",
+                                        " hay valores que no son números y quedan como perdidos. Puedes deshacerlo quitando el paso del historial.")),
+            type = if (length(pierden)) "warning" else "message", duration = if (length(pierden)) 12 else 6)
+        }
+      },
+      top =ctx$add_step(list(op = "order", vars = s, how = "seleccionadas al principio")),
       bottom = ctx$add_step(list(op = "order", vars = c(setdiff(names(d), s), s), how = "seleccionadas al final")),
       drop = {
         session$userData$drop_many <- s
