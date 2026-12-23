@@ -52,7 +52,13 @@ mr_empty_options <- function(d, set) {
   list(opciones = vacias, detalle = unname(detalle))
 }
 
-mr_label <- function(set) if (nzchar(set$label %||% "")) set$label else set$name
+# Nombre de un conjunto en pantalla; dentro de Explorar sigue la opción «Nombres de las variables» (ver var_label)
+# y el conjunto se llama m.nombre, como en las listas.
+mr_label <- function(set) {
+  modo <- getOption("caring.nombres")
+  if (!is.null(modo)) return(nombre_mostrado(paste0("m.", set$name), set$label, modo))
+  if (nzchar(set$label %||% "")) set$label else set$name
+}
 
 # Conjuntos ocultos --------------------------------------------------------------------------------
 # Un conjunto se oculta por sí mismo (set$hidden), no por sus variables: lo normal es ocultar las

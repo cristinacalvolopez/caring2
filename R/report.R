@@ -670,6 +670,10 @@ export_tables_xlsx <- function(dir, doc, file) {
     openxlsx::writeData(wb, hoja, t$table, startRow = 4, headerStyle = hs_de(t$palette))
     filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + 4
     if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
+    for (i in attr(t$table, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)
+      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = i + 4)
+      openxlsx::addStyle(wb, hoja, tot, rows = i + 4, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
+    }
     if (nzchar(t$stats)) openxlsx::writeData(wb, hoja, t$stats, startRow = nrow(t$table) + 6)
     openxlsx::setColWidths(wb, hoja, seq_len(ncol(t$table)), c(28, rep(14, ncol(t$table) - 1)))
   }

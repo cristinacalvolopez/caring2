@@ -71,8 +71,11 @@ steps_nav <- function(active, input_id = "project-step") {
 c2 <- function(s) htmltools::HTML(gsub("caring2", "<em>caring2</em>", htmltools::htmlEscape(s), fixed = TRUE))
 
 # Tabla HTML con el estilo de caring2.
+# Si la tabla lleva attr(, "cabeceras") (filas que encabezan un bloque, como cada variable en la tabla conjunta de
+# Explorar), esas filas se muestran con el texto de la primera columna combinado a todo el ancho.
 html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   if (is.null(df) || !nrow(df)) return(div(class = "c-hint", "Sin datos."))
+  cabeceras <- attr(df, "cabeceras", exact = TRUE)
   # nombres de columna vacíos o NA (categorías sin etiqueta): se muestran y no rompen la tabla
   nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
   if (is.null(num_cols)) num_cols <- names(df)[-1]
@@ -81,6 +84,10 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
       # las cabeceras de varias líneas (grupos de la nube de puntos) llevan saltos también en los informes
       utils::head(unlist(lapply(strsplit(n, "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1))))),
     tags$tbody(lapply(seq_len(nrow(df)), function(i) {
+      if (i %in% cabeceras) {
+        v <- as.character(df[i, 1])
+        return(tags$tr(class = "grp", tags$td(colspan = ncol(df), if (is.na(v)) "" else v)))
+      }
       tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
               lapply(names(df), function(n) {
                 v <- as.character(df[i, n])

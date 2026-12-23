@@ -278,6 +278,148 @@ explore_one <-function(d, v, weight = NULL, chart = NULL) {
   }
 }
 
+# Varias variables a la vez («supertabla») -------------------------------------------------
+# Una sola tabla que encadena las tablas de una variable de cada una. Cada variable abre con una fila
+# propia con su nombre (ocupa todo el ancho) y sigue con las columnas comunes:
+#   Categoría | n | % / Media | % válido / Desv. típica
+# Categórica (ordinal incluida): una fila por categoría (n, % sobre el total, % válido). Numérica: una
+# fila con los casos válidos, la media (en la columna del %) y la desviación típica (en la del % válido).
+# Conjunto de respuesta múltiple: una fila por opción (casos que la marcan, % de todos los casos y % de los
+# que responden). Opcionales: la fila de «Perdidos» y la de «Total» (todos los casos de la variable).
+# Con ponderación, todos los n son casos ponderados. Las variables de texto se saltan y se avisa.
+# La tabla lleva en attr(, "cabeceras") qué filas son de encabezado, para combinarlas en pantalla y en los
+# informes. Para el CSV, `plana` repite la variable en cada fila (Variable | Categoría | n | % | % válido).
+
+super_cols <- c("Variable", "Categoría", "n", "% / Media", "% válido / Desv. típica")
+
+explore_super <- function(d, vars, weight = NULL, orden = "original", finales = TRUE, ordinales = FALSE,
+                          perdidos = TRUE, totales = FALSE, listwise = FALSE) {
+  vars <- unique(vars[!is.na(vars) & nzchar(vars)])
+  es_mr <- startsWith(vars, "mr:")
+  for (v in vars[!es_mr]) need_var(d, v)
+  for (v in vars[es_mr]) mr_find(d, v)
+  w0 <- weights_of(d, weight)
+  wtxt <- if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""
+  tipo_de <- function(v) if (startsWith(v, "mr:")) "mr" else if (is.factor(d[[v]])) "cat" else if (is.numeric(d[[v]])) "num" else "txt"
+  tipos <- vapply(vars, tipo_de, "")
+  saltadas <- vapply(vars[tipos == "txt"], function(v) var_label(d, v), "")
+  vars <- vars[tipos != "txt"]; tipos <- tipos[tipos != "txt"]
+  if (!length(vars)) stop("Ninguna de las variables elegidas es categórica, numérica ni de respuesta múltiple: no hay nada que resumir.")
+  # Con listwise solo cuentan los casos con dato en TODAS las variables: los demás pasan a pesar 0, de modo
+  # que todos los n coinciden y no queda ningún perdido (no se quitan filas para no perder etiquetas ni conjuntos).
+  w <- w0
+  if (isTRUE(listwise)) {
+    valido <- Reduce(`&`, lapply(vars, function(v) {
+      if (startsWith(v, "mr:")) stats::complete.cases(mr_incidences(d, mr_find(d, v))) else !is.na(d[[v]])
+    }))
+    w <- ifelse(valido, w0, 0)
+    if (!any(w > 0)) stop("Ningún caso tiene datos en todas las variables elegidas.")
+  }
+  # un data.frame numérico por variable: Variable, Categoría, n, c4, c5, tipo (formato de c4 y c5) y rol de la fila
+  filas <- list()
+  fila <- function(lab, cat, n, c4, c5, tipo, rol = "dato") data.frame(Variable = lab, Categoría = cat, n = n, c4 = c4, c5 = c5,
+                                                                       tipo = tipo, rol = rol, stringsAsFactors = FALSE)
+  for (i in seq_along(vars)) {
+    v <- vars[i]
+    if (tipos[i] == "cat") {
+      lab <- var_label(d, v)
+      # cada variable se ordena por sus propias frecuencias (no hay casos comunes entre ellas)
+      dd <- d[v]; dd$.peso <- w
+      x <- reordenar_categorias(dd, v, ".peso", orden, finales, ordinales)[[v]]
+      lv <- levels(x)
+      n <- vapply(lv, function(l) sum(w[!is.na(x) & x == l]), numeric(1))
+      nas <- sum(w[is.na(x)])
+      tot <- sum(n) + nas
+      f <- fila(lab, lv, unname(n), unname(n) / tot, unname(n) / sum(n), "pct")
+    } else if (tipos[i] == "num") {
+      lab <- var_label(d, v)
+      x <- d[[v]]
+      ok <- !is.na(x)
+      nas <- sum(w[!ok]); n <- sum(w[ok]); tot <- n + nas
+      f <- fila(lab, "Media y desv. típica", n, if (n > 0) sum(w[ok] * x[ok]) / n else NA_real_, wsd(x, w), "num")
+    } else {
+      s <- mr_find(d, v)
+      lab <- mr_label(s)
+      m <- mr_freq(d, s, w)
+      if (orden %in% c("desc", "asc") && nrow(m) > 1) m <- m[orden_pos(m$n, orden, m$opcion, finales), , drop = FALSE]
+      casos <- attr(m, "casos"); nas <- attr(m, "sin_respuesta"); tot <- casos + nas
+      # % sobre todos los casos y % sobre los que responden al conjunto (el equivalente a «% válido»); suman más de 100 %
+      f <- fila(lab, m$opcion, m$n, m$n / tot, m$n / casos, "pct")
+    }
+    if (nas > 0 && !isFALSE(perdidos)) f <- rbind(f, fila(lab, "Perdidos", nas, nas / tot, NA_real_, "pct", "perdidos"))
+    if (isTRUE(totales)) f <- rbind(f, fila(lab, "Total", tot, 1, NA_real_, "pct", "total"))
+    filas[[length(filas) + 1]] <- rbind(fila(lab, NA_character_, NA_real_, NA_real_, NA_real_, "cab", "cab"), f)
+  }
+  raw <- do.call(rbind, filas)
+  rownames(raw) <- NULL
+  es_cab <- raw$rol == "cab"; es_pct <- raw$tipo == "pct"
+  c4 <- ifelse(es_pct, fmt_pct(raw$c4), fmt_num(raw$c4))
+  c5 <- ifelse(es_pct, ifelse(is.na(raw$c5), "", fmt_pct(raw$c5)), fmt_num(raw$c5))
+  # lo que se ve: el nombre de cada variable en su propia fila (se combina a todo el ancho) y las demás filas debajo
+  tabla <- data.frame(ifelse(es_cab, raw$Variable, raw$Categoría), ifelse(es_cab, "", fmt_int(raw$n)),
+                      ifelse(es_cab, "", c4), ifelse(es_cab, "", c5), stringsAsFactors = FALSE, check.names = FALSE)
+  names(tabla) <- super_cols[-1]
+  attr(tabla, "cabeceras") <- which(es_cab)
+  # el CSV: una fila por categoría con la variable repetida, sin las filas de encabezado
+  plana <- data.frame(raw$Variable, raw$Categoría, fmt_int(raw$n), c4, c5, stringsAsFactors = FALSE, check.names = FALSE)[!es_cab, ]
+  names(plana) <- super_cols
+  rownames(plana) <- NULL
+  cuenta <- function(t, sing, plur) { k <- sum(tipos == t); if (k) paste(k, if (k == 1) sing else plur) }
+  partes <- c(cuenta("cat", "categórica", "categóricas"), cuenta("num", "numérica", "numéricas"),
+              cuenta("mr", "de respuesta múltiple", "de respuesta múltiple"))
+  partes <- if (length(partes) > 1) paste(paste(utils::head(partes, -1), collapse = ", "), "y", utils::tail(partes, 1)) else partes
+  casos_txt <- if (isTRUE(listwise)) {
+    paste0(fmt_int(sum(w)), " casos con datos en todas las variables (", fmt_int(sum(w0) - sum(w)), " excluidos)")
+  } else paste0(fmt_int(sum(w)), " casos")
+  stats <- paste0("En las categóricas: casos (n), % sobre todos los casos y % sin contar los perdidos. ",
+                  "En las numéricas: casos válidos (n), media y desviación típica. ",
+                  if (any(tipos == "mr")) "En los conjuntos de respuesta múltiple: casos que marcan cada opción, su % sobre todos los casos y su % sobre los que responden (suman más de 100 %). ",
+                  if (isTRUE(totales)) "El total de cada variable cuenta todos sus casos, también los perdidos aunque su fila no se muestre. ",
+                  if (nzchar(wtxt)) "Con ponderación, n son casos ponderados. ",
+                  if (isTRUE(listwise)) "Solo se han usado los casos con datos en todas las variables, así que n es el mismo en todas y no hay perdidos. ",
+                  if (length(saltadas)) paste0("No se han incluido por ser de texto: ", paste(saltadas, collapse = ", "), "."))
+  list(title = paste0("Resumen de ", length(filas), if (length(filas) == 1) " variable" else " variables"),
+       subtitle = paste0(partes, " · ", casos_txt, wtxt),
+       table = tabla, plana = plana, raw = raw, cabeceras = which(es_cab), kind = "super", saltadas = unname(saltadas),
+       stats = trimws(stats), plot = NULL)
+}
+
+# Excel de una supertabla: como se ve (el nombre de cada variable en una fila combinada), pero con números de
+# verdad y su formato de porcentaje o de decimales.
+export_super_xlsx <- function(r, file, pal = NULL) {
+  raw <- r$raw
+  es_cab <- raw$rol == "cab"
+  df <- data.frame(ifelse(es_cab, raw$Variable, raw$Categoría), raw$n, raw$c4, raw$c5, check.names = FALSE, stringsAsFactors = FALSE)
+  names(df) <- super_cols[-1]
+  wb <- openxlsx::createWorkbook()
+  openxlsx::addWorksheet(wb, "Tabla")
+  openxlsx::writeData(wb, "Tabla", r$title, startRow = 1)
+  openxlsx::addStyle(wb, "Tabla", openxlsx::createStyle(textDecoration = "bold", fontSize = 13), rows = 1, cols = 1)
+  openxlsx::writeData(wb, "Tabla", r$subtitle, startRow = 2)
+  openxlsx::addStyle(wb, "Tabla", openxlsx::createStyle(fontColour = "#555555", fontSize = 10), rows = 2, cols = 1)
+  tc <- table_colors(pal)
+  openxlsx::writeData(wb, "Tabla", df, startRow = 4, headerStyle = openxlsx::createStyle(
+    textDecoration = "bold", fgFill = tc$head, fontColour = tc$head_text, border = "bottom", wrapText = TRUE))
+  fila <- function(i) i + 4
+  sty <- function(fmt) openxlsx::createStyle(numFmt = fmt)
+  openxlsx::addStyle(wb, "Tabla", sty("#,##0"), rows = fila(which(!es_cab)), cols = 2, gridExpand = TRUE)
+  p <- which(raw$tipo == "pct"); nm <- which(raw$tipo == "num")
+  if (length(p)) openxlsx::addStyle(wb, "Tabla", sty("0.0%"), rows = fila(p), cols = 3:4, gridExpand = TRUE)
+  if (length(nm)) openxlsx::addStyle(wb, "Tabla", sty("0.00"), rows = fila(nm), cols = 3:4, gridExpand = TRUE)
+  cab <- which(es_cab)
+  for (i in cab) openxlsx::mergeCells(wb, "Tabla", cols = 1:4, rows = fila(i))
+  openxlsx::addStyle(wb, "Tabla", openxlsx::createStyle(textDecoration = "bold", fgFill = tc$low, border = "top"),
+                     rows = fila(cab), cols = 1:4, gridExpand = TRUE, stack = TRUE)
+  tot <- which(raw$rol == "total")
+  if (length(tot)) openxlsx::addStyle(wb, "Tabla", openxlsx::createStyle(textDecoration = "bold", border = "top"),
+                                      rows = fila(tot), cols = 1:4, gridExpand = TRUE, stack = TRUE)
+  if (nzchar(r$stats %||% "")) openxlsx::writeData(wb, "Tabla", r$stats, startRow = nrow(df) + 6)
+  openxlsx::setColWidths(wb, "Tabla", 1:4, c(42, 12, 14, 22))
+  openxlsx::freezePane(wb, "Tabla", firstActiveRow = 5)
+  openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
+  invisible(file)
+}
+
 # Dos variables -------------------------------------------------------------------------
 
 explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, counts = FALSE) {
@@ -399,6 +541,10 @@ explore_numnum <- function(d, v1, v2, weight, chart = NULL) {
 # Vuelve a calcular un resultado de Explorar a partir de su receta (la que se guarda
 # con cada resultado): modo, variables, ponderación y opciones.
 explore_from_spec <- function(d, spec) {
+  if (!is.null(spec$nombres)) {                 # cómo se nombran las variables; los resultados guardados antes no lo tienen
+    old <- options(caring.nombres = spec$nombres)
+    on.exit(options(old), add = TRUE)
+  }
   v1 <- spec$v1; v2 <- spec$v2; w <- spec$weight
   orden <- spec$orden %||% "original"           # los resultados guardados antes no lo tienen
   fin <- !isFALSE(spec$finales)                 # NS/NC, Otros… al final: activado salvo que se desmarque
@@ -424,6 +570,11 @@ explore_from_spec <- function(d, spec) {
     }
     d <- reordenar_categorias(d, c(v1, v2), w, orden, fin, ord)
     return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts)))
+  }
+  if (length(spec$vars) > 1) {
+    return(explore_super(d, spec$vars, weight = w, orden = orden, finales = fin, ordinales = ord,
+                         perdidos = !isFALSE(spec$perdidos %||% spec$perdidos_num), totales = isTRUE(spec$totales),
+                         listwise = isTRUE(spec$listwise)))
   }
   if (startsWith(v1, "mr:")) explore_mr(d, v1, weight = w, chart = spec$chart, orden = orden, finales = fin)
   else explore_one(reordenar_categorias(d, v1, w, orden, fin, ord), v1, weight = w, chart = spec$chart)
@@ -475,6 +626,15 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
   ft <- flextable::bg(ft, bg = tc$head, part = "header")
   ft <- flextable::border_remove(ft)
   ft <- flextable::hline(ft, border = officer::fp_border(color = "#E3E3E3"), part = "body")
+  # filas que encabezan un bloque (cada variable de la tabla conjunta): el texto se combina a todo el ancho
+  cab <- attr(tab, "cabeceras", exact = TRUE)
+  cab <- cab[cab %in% seq_len(nrow(tab))]
+  if (length(cab) && ncol(tab) > 1) {
+    for (i in cab) ft <- flextable::merge_at(ft, i = i, j = seq_len(ncol(tab)), part = "body")
+    ft <- flextable::bold(ft, i = cab, part = "body")
+    ft <- flextable::bg(ft, i = cab, bg = tc$low, part = "body")
+    ft <- flextable::border(ft, i = cab, border.top = officer::fp_border(color = "#C6C6C6", width = 1.5), part = "body")
+  }
   ft <- flextable::autofit(ft)
   ft
 })

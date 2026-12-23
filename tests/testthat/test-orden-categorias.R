@@ -144,7 +144,7 @@ test_that("la casilla de «dejar al final» sale al ordenar y se guarda en la re
   d <- data.frame(f = factor(rep(c("a", "NS/NC", "b"), c(3, 9, 5))), n = 1:17)
   ctx <- list(data = shiny::reactive(d), can_edit = shiny::reactive(TRUE), proj = NULL)
   shiny::testServer(mod_explorar_server, args = list(ctx = ctx), {
-    session$setInputs(mode = "one", v1 = "f", v2 = "f", v3 = "f", weight = "", vgroup = "", orden = "desc")
+    session$setInputs(mode = "one", vs = "f", v1 = "f", v2 = "f", v3 = "f", weight = "", vgroup = "", orden = "desc")
     expect_match(as.character(output$options$html), "Dejar al final")
     expect_true(explore_spec()$finales)
     expect_equal(result()$table[[1]][1:3], c("b", "a", "NS/NC"))
@@ -191,10 +191,10 @@ test_that("la casilla de ordinales solo sale cuando hay una ordinal elegida", {
   d <- od_datos()
   ctx <- list(data = shiny::reactive(d), can_edit = shiny::reactive(TRUE), proj = NULL)
   shiny::testServer(mod_explorar_server, args = list(ctx = ctx), {
-    session$setInputs(mode = "one", v1 = "f", v2 = "g", v3 = "g", weight = "", vgroup = "", orden = "desc")
+    session$setInputs(mode = "one", vs = "f", v1 = "f", v2 = "g", v3 = "g", weight = "", vgroup = "", orden = "desc")
     expect_no_match(as.character(output$options$html), "Incluir también las variables ordinales")
     expect_false(explore_spec()$ordinales)
-    session$setInputs(v1 = "o")
+    session$setInputs(vs = "o")
     expect_match(as.character(output$options$html), "Incluir también las variables ordinales")
     expect_equal(result()$table[[1]][1:3], c("bajo", "medio", "alto"))
     session$setInputs(ordinales = TRUE)

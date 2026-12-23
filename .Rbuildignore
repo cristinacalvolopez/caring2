@@ -14,3 +14,5 @@
 ^icono_caring\.ps1$
 ^admin$
 ^temp$
+^R/_disable_autoload\.R$
+^caring$

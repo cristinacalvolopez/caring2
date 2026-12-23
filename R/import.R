@@ -208,9 +208,23 @@ var_type <- function(x) {
   else "texto"
 }
 
+# Cómo se llama una variable en pantalla. Por defecto: su etiqueta o, si no la tiene, un nombre legible (humanize_name).
+# Dentro de Explorar, explore_from_spec() fija la opción `caring.nombres` según lo elegido en «Nombres de las variables»
+# y entonces se usa nombre_mostrado(): etiqueta (o el nombre si no la tiene), solo el nombre, o nombre y etiqueta.
 var_label <- function(d, v) {
   l <- attr(d[[v]], "label", exact = TRUE)
+  modo <- getOption("caring.nombres")
+  if (!is.null(modo)) return(nombre_mostrado(v, l, modo))
   if (is.null(l) || !nzchar(l)) humanize_name(v) else l
+}
+
+nombres_choices <- c("Etiqueta (o el nombre si no la tiene)" = "etiqueta", "Solo el nombre" = "nombre",
+                     "Nombre y etiqueta" = "ambos")
+
+# `v` es el nombre, `etiqueta` la etiqueta (puede faltar o ser igual al nombre) y `modo` uno de nombres_choices.
+nombre_mostrado <- function(v, etiqueta = NULL, modo = "etiqueta") {
+  tiene <- length(etiqueta) == 1 && !is.na(etiqueta) && nzchar(etiqueta) && !identical(as.character(etiqueta), v)
+  switch(modo, nombre = v, ambos = if (tiene) paste0(v, ": ", etiqueta) else v, if (tiene) etiqueta else v)
 }
 
 # Propuesta de etiqueta a partir del nombre: "confianza_ciencia" → "Confianza ciencia",
