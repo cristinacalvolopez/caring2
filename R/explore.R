@@ -540,7 +540,7 @@ explore_numnum <- function(d, v1, v2, weight, chart = NULL) {
 
 # Vuelve a calcular un resultado de Explorar a partir de su receta (la que se guarda
 # con cada resultado): modo, variables, ponderación y opciones.
-explore_from_spec <- function(d, spec) {
+explore_from_spec <- function(d, spec, cubo = NULL) {
   if (!is.null(spec$nombres)) {                 # cómo se nombran las variables; los resultados guardados antes no lo tienen
     old <- options(caring.nombres = spec$nombres)
     on.exit(options(old), add = TRUE)
@@ -554,6 +554,13 @@ explore_from_spec <- function(d, spec) {
     d <- reordenar_categorias(d, c(v1, v2, spec$v3), w, orden, fin, ord)
     return(explore_three(d, v1, v2, spec$v3, weight = w, pct = spec$pct %||% "col", chart = spec$chart,
                          counts = isTRUE(spec$counts)))
+  }
+  if (identical(spec$mode, "two") && (length(spec$filas) > 1 || length(spec$columnas) > 1)) {
+    # varias variables en filas y/o columnas: tabla amplia (sin gráfico)
+    return(explore_cruces(d, spec$filas, spec$columnas, weight = w, estadistico = spec$estadistico %||% "pct_col",
+                          cols = spec$cols, ponderado = !isFALSE(spec$ponderado), orden = orden, finales = fin,
+                          ordinales = ord, cubo = cubo, mostrar = spec$mostrar,
+                          asteriscos = spec$asteriscos %||% "resto"))
   }
   if (identical(spec$mode, "two")) {
     if (identical(v1, v2)) stop("Elige dos variables distintas.")
@@ -618,7 +625,21 @@ table_colors <- function(pal = NULL) {
 
 flextable_caring <- function(tab, pal = NULL) quiet_ft({
   tc <- table_colors(pal)
+  sup <- attr(tab, "cab_superior", exact = TRUE)
+  orig <- names(tab)
+  if (anyDuplicated(orig)) names(tab) <- paste0("c", seq_along(tab))       # flextable no admite nombres repetidos («Sí» en dos variables)
   ft <- flextable::flextable(tab)
+  if (anyDuplicated(orig)) ft <- flextable::set_header_labels(ft, values = stats::setNames(as.list(orig), names(tab)))
+  if (!is.null(sup) && nrow(sup)) {
+    # cabecera de dos filas (tabla amplia de cruces): la variable de columna sobre sus categorías; el Total y la
+    # primera columna repiten su nombre arriba para combinarse hacia abajo
+    arriba <- c(names(tab)[1], ifelse(nzchar(sup$texto), sup$texto, names(tab)[sup$desde]))
+    ancho <- c(1L, sup$hasta - sup$desde + 1L)
+    ft <- flextable::add_header_row(ft, values = arriba, colwidths = ancho, top = TRUE)
+    ft <- flextable::merge_v(ft, j = c(1, sup$desde[!nzchar(sup$texto)]), part = "header")
+    ft <- flextable::align(ft, align = "center", part = "header")
+    ft <- flextable::align(ft, j = 1, align = "left", part = "header")
+  }
   ft <- flextable::font(ft, fontname = "Arial", part = "all")
   ft <- flextable::fontsize(ft, size = 10, part = "all")
   ft <- flextable::bold(ft, part = "header")
@@ -635,6 +656,9 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
     ft <- flextable::bg(ft, i = cab, bg = tc$low, part = "body")
     ft <- flextable::border(ft, i = cab, border.top = officer::fp_border(color = "#C6C6C6", width = 1.5), part = "body")
   }
+  # casillas que difieren de la referencia (cruces múltiples): en cursiva
+  sig <- attr(tab, "sig_celdas", exact = TRUE)
+  if (!is.null(sig)) for (i in which(rowSums(sig) > 0)) ft <- flextable::italic(ft, i = i, j = which(sig[i, ] > 0), part = "body")
   ft <- flextable::autofit(ft)
   ft
 })

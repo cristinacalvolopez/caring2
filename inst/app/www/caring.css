@@ -514,3 +514,16 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .c-group-adder select, .c-group-adder .selectize-input { font-size: 13px; color: var(--c-blue-dark); }
 .c-help-h { font-size: 16px; margin: 18px 0 6px; }
 .c-mr-merged { margin-top: 2px; color: var(--c-blue-dark); overflow-wrap: anywhere; }
+
+/* Tabla amplia de cruces: cabecera de dos filas, primera columna fija al desplazar */
+.c-table td.sig { font-style: italic; }
+.c-table th.gh { text-align: center; border-left: 1px solid #fff; border-bottom: 1px solid #fff; }
+.c-table.c-wide th, .c-table.c-wide td { white-space: nowrap; }
+.c-table.c-wide td:first-child { white-space: normal; }
+.c-table.c-wide td:first-child { position: sticky; left: 0; background: #fff; min-width: 180px; max-width: 320px; }
+.c-table.c-wide tr.grp td:first-child { background: #F7FAFF; }
+.c-table.c-wide th:first-child { position: sticky; left: 0; z-index: 1; }
+.c-seg .checkbox-inline { position: relative; margin: 0 !important; padding: 0 !important; }
+.c-seg .checkbox-inline input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.c-seg .checkbox-inline span { display: inline-block; padding: 6px 14px; border-radius: 3px; cursor: pointer; }
+.c-seg .checkbox-inline input:focus-visible + span { outline: 2px solid var(--c-blue); outline-offset: 1px; }

@@ -222,7 +222,7 @@ test_that("Explorar: una variable como siempre, con varias sale la tabla conjunt
     expect_null(explore_spec()$perdidos)                    # las opciones de la tabla conjunta no van en otras recetas
     # en dos variables no hay tabla conjunta, y la primera variable se conserva
     session$setInputs(vs = c("o", "n", "f"))
-    session$setInputs(mode = "two", v1 = "o", v2 = "f")
+    session$setInputs(mode = "two", fs = "o", cs = "f")
     expect_null(super_vars())
     expect_null(result()$kind)
     expect_equal(explore_spec()$v1, "o")

@@ -104,7 +104,11 @@ formula_help <- function() {
         tags$li(tags$code("log(ingresos)"), ", ", tags$code("sqrt()"), ", ", tags$code("round(x, 1)"), ", ", tags$code("abs()")),
         tags$li(tags$code("ifelse(edad < 30, \"Joven\", \"Adulto\")"), " · condicional"),
         tags$li(tags$code("rowMeans(cbind(p1, p2, p3))"), " · media de varias variables"),
-        tags$li(tags$code("(x - mean(x)) / sd(x)"), " · tipificar (las medias ignoran los perdidos)")
+        tags$li(tags$code("(x - mean(x)) / sd(x)"), " · tipificar (las medias ignoran los perdidos)"),
+        tags$li(tags$code("ntiles(ingresos, 4)"), " · cuartiles: grupos con el mismo número de casos (3 terciles, 5 quintiles, ",
+                "10 deciles). Por percentiles: ", tags$code("ntiles(ingresos, c(0.2, 0.8))"),
+                " (tres grupos: 20 %, 60 % y 20 %). Con pesos: ", tags$code("ntiles(ingresos, 4, peso)"), ". Para quedarse con un grupo: ",
+                tags$code("as.numeric(ntiles(ingresos, 4)) == 4"))
       ),
       p("Los textos van entre comillas. Las categorías se escriben tal como aparecen en la lista.")
     )
@@ -387,6 +391,11 @@ mod_datos_server <- function(id, ctx) {
       r <- tryCatch(eval_safe(e, data()), error = function(err) err)
       if (inherits(r, "error")) return(div(class = "c-msg-error", error_es(r)))
       if (length(r) != nrow(data()) && length(r) != 1) return(div(class = "c-msg-error", "La fórmula no da un valor por caso."))
+      # en una categórica (p. ej., ntiles) interesa cuántos casos caen en cada categoría
+      if (is.factor(r) && nlevels(r) <= 20) {
+        tb <- table(r)
+        return(div(class = "c-stats mb-2", "Casos: ", paste0(names(tb), ": ", fmt_int(as.integer(tb)), collapse = " · ")))
+      }
       ej <- utils::head(r, 6)
       div(class = "c-stats mb-2", "Primeros valores: ", paste(format(ej, digits = 3), collapse = " · "),
           if (is.numeric(r)) paste0(" · media ", fmt_num(mean(r, na.rm = TRUE))))

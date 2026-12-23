@@ -203,9 +203,9 @@ test_that("la casilla de ordinales solo sale cuando hay una ordinal elegida", {
     session$setInputs(ordinales = FALSE)                                    # reversible
     expect_equal(result()$table[[1]][1:3], c("bajo", "medio", "alto"))
     # en dos variables sale si cualquiera de las dos es ordinal
-    session$setInputs(mode = "two", v1 = "f", v2 = "o")
+    session$setInputs(mode = "two", fs = "f", cs = "o")
     expect_match(as.character(output$options$html), "Incluir también las variables ordinales")
-    session$setInputs(v2 = "g")
+    session$setInputs(cs = "g")
     expect_no_match(as.character(output$options$html), "Incluir también las variables ordinales")
   })
 })

@@ -79,19 +79,41 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   # nombres de columna vacíos o NA (categorías sin etiqueta): se muestran y no rompen la tabla
   nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
   if (is.null(num_cols)) num_cols <- names(df)[-1]
-  tags$table(class = "c-table",
+  sup <- attr(df, "cab_superior", exact = TRUE)
+  sig <- attr(df, "sig_celdas", exact = TRUE)             # casillas que difieren de la referencia (0 a 3), en cursiva
+  sig_txt <- attr(df, "sig_texto", exact = TRUE)
+  # cabecera de dos filas (tabla amplia de cruces): arriba la variable de columna, combinada sobre sus categorías
+  thead <- if (!is.null(sup) && nrow(sup)) {
+    cubierta <- rep(FALSE, ncol(df))                       # columnas que tienen su nombre en la fila de arriba (combinadas hacia abajo)
+    arriba <- lapply(seq_len(nrow(sup)), function(k) {
+      if (!nzchar(sup$texto[k])) {
+        cubierta[sup$desde[k]:sup$hasta[k]] <<- TRUE
+        tags$th(rowspan = 2, class = "num tot", nm[sup$desde[k]])
+      } else tags$th(colspan = sup$hasta[k] - sup$desde[k] + 1, class = "gh", sup$texto[k])
+    })
+    tags$thead(
+      tags$tr(tags$th(rowspan = 2, nm[1]), arriba),
+      tags$tr(lapply(seq_len(ncol(df))[-1][!cubierta[-1]], function(j) tags$th(class = "num", nm[j]))))
+  } else {
     tags$thead(tags$tr(lapply(names(df), function(n) tags$th(class = if (n %in% num_cols) "num",
       # las cabeceras de varias líneas (grupos de la nube de puntos) llevan saltos también en los informes
-      utils::head(unlist(lapply(strsplit(n, "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1))))),
+      utils::head(unlist(lapply(strsplit(n, "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1)))))
+  }
+  tags$table(class = paste("c-table", if (!is.null(sup)) "c-wide"),
+    thead,
     tags$tbody(lapply(seq_len(nrow(df)), function(i) {
       if (i %in% cabeceras) {
         v <- as.character(df[i, 1])
         return(tags$tr(class = "grp", tags$td(colspan = ncol(df), if (is.na(v)) "" else v)))
       }
       tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
-              lapply(names(df), function(n) {
+              lapply(seq_along(names(df)), function(j) {
+                n <- names(df)[j]
                 v <- as.character(df[i, n])
-                tags$td(class = paste(if (n %in% num_cols) "num", if (identical(n, "Total")) "tot"), if (is.na(v)) "" else v)
+                k <- if (!is.null(sig) && j > 1) sig[i, j] else 0L
+                tags$td(class = paste(if (n %in% num_cols) "num", if (identical(n, "Total")) "tot", if (k > 0) "sig"),
+                        title = if (k > 0) paste0(sig_txt %||% "Difiere de la referencia", " (p < ", c("0,05", "0,01", "0,001")[k], ")"),
+                        if (is.na(v)) "" else v)
               }))
     }))
   )

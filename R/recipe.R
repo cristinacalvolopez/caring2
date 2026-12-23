@@ -328,8 +328,42 @@ allowed_functions <- c(
   "(", "%in%", "ifelse", "is.na", "log", "log10", "log2", "exp", "sqrt", "abs", "round",
   "floor", "ceiling", "mean", "median", "sd", "min", "max", "sum", "pmin", "pmax", "c",
   "as.numeric", "as.character", "scale", "rowMeans", "rowSums", "cbind", "nchar",
-  "paste", "paste0", "toupper", "tolower", "substr", "grepl", "length"
+  "paste", "paste0", "toupper", "tolower", "substr", "grepl", "length", "ntiles"
 )
+
+# Grupos de (aproximadamente) el mismo número de casos: cuartiles (n = 4), quintiles (5), deciles (10)… Devuelve una
+# categórica ordinal cuyas categorías llevan el número del grupo y el recorrido de sus valores: «1 (18–34)».
+# Los casos con el mismo valor van siempre al mismo grupo, así que con muchos empates los grupos salen desiguales, o
+# menos de los pedidos.
+# `n`: el número de grupos iguales, o los percentiles (entre 0 y 1, acumulados) donde cortar: c(0.2, 0.8) da tres
+# grupos con el 20 %, el 60 % y el 20 % de los casos. `peso`: para que cada grupo reúna la misma suma de pesos. Solo usa funciones de base: su
+# definición se copia tal cual en el script de R del proyecto.
+ntiles <- function(x, n = 4, peso = NULL) {
+  if (!is.numeric(x)) stop("ntiles() solo sirve para variables numéricas.")
+  mal <- "En ntiles(), indica el número de grupos (un entero entre 2 y 100) o los percentiles de corte entre 0 y 1, como c(0.2, 0.8)."
+  if (!is.numeric(n) || !length(n) || anyNA(n)) stop(mal)
+  if (length(n) == 1 && n >= 2 && n <= 100 && n == round(n)) {
+    probs <- seq_len(n - 1) / n
+  } else if (all(n > 0 & n < 1)) {
+    probs <- sort(unique(n))
+  } else stop(mal)
+  w <- if (is.null(peso)) rep(1, length(x)) else as.numeric(peso)
+  ok <- !is.na(x) & !is.na(w) & w > 0
+  if (!any(ok)) stop("ntiles() no tiene casos con dato.")
+  o <- order(x[ok])
+  v <- x[ok][o]
+  acumulado <- cumsum(w[ok][o]) / sum(w[ok])
+  # cada corte es el primer valor que acumula esa fracción de los casos, y entra en el grupo de abajo
+  cortes <- unique(vapply(probs, function(p) v[which(acumulado >= p - 1e-9)[1]], numeric(1)))
+  grupo <- findInterval(x, cortes, left.open = TRUE) + 1L
+  usados <- sort(unique(grupo[ok]))
+  numero <- function(z) format(round(z, 2), decimal.mark = ",", trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+  nombres <- vapply(seq_along(usados), function(i) {
+    r <- range(x[ok & grupo %in% usados[i]])
+    paste0(i, " (", numero(r[1]), if (r[2] > r[1]) paste0("\u2013", numero(r[2])), ")")
+  }, "")
+  factor(grupo, levels = usados, labels = nombres, ordered = TRUE)
+}
 
 check_expr <- function(e, vars) {
   if (is.call(e)) {
@@ -356,6 +390,7 @@ eval_safe <- function(expr, d) {
   env$mean <- args_named(base::mean); env$median <- args_named(stats::median)
   env$sd <- args_named(stats::sd); env$sum <- args_named(base::sum)
   env$min <- args_named(base::min); env$max <- args_named(base::max)
+  env$ntiles <- ntiles
   eval(e, env)
 }
 
@@ -553,7 +588,8 @@ step_code <- function(s) {
     type_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
       "  x <- datos[[v]]", type_code(s$type, "datos[[v]]", "  "), "}"),
     levels = paste0(col(s$var), " <- factor(", col(s$var), ", levels = ", qv(s$levels), ")"),
-    compute = paste0("datos[[", q(s$to), "]] <- with(datos, ", s$expr, ")"),
+    compute = c(if (grepl("\\bntiles\\s*\\(", s$expr)) paste0("ntiles <- ", paste(deparse(utils::removeSource(ntiles)), collapse = "\n")),
+                paste0("datos[[", q(s$to), "]] <- with(datos, ", s$expr, ")")),
     filter = paste0("datos <- subset(datos, ", s$expr, ")"),
     drop = paste0("datos <- datos[setdiff(names(datos), ", qv(s$vars), ")]"),
     mrset = {
