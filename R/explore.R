@@ -490,7 +490,9 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
   }
   pd$serie <- con_orden_color(pd$serie, d[[if (pct == "row") v2 else v1]])      # el color va con la categoría, no con su sitio
   p <- plot_catcat(pd, ct, pick_chart(chart, "catcat"), pct, xl, fl)
-  list(test = test, pd = pd, xl = xl, fl = fl, title = paste(var_label(d, v1), "según", tolower(var_label(d, v2))),
+  # `chart`: el gráfico interactivo lo necesita para poner los % dentro de las barras apiladas
+  list(chart = pick_chart(chart, "catcat"), test = test, pd = pd, xl = xl, fl = fl,
+       title = paste(var_label(d, v1), "según", tolower(var_label(d, v2))),
        subtitle = paste0(var_label(d, v1), " en filas · ", var_label(d, v2), " en columnas · ",
                          switch(pct, col = "% verticales (por columna)", row = "% horizontales (por fila)", "% sobre el total"),
                          " · n = ", fmt_int(round(n)), if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
@@ -557,11 +559,7 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
   fin <- !isFALSE(spec$finales)                 # NS/NC, Otros… al final: activado salvo que se desmarque
   ord <- isTRUE(spec$ordinales)                 # las ordinales solo se reordenan si se pide
   d <- anotar_colores(d, c(v1, v2, spec$v3))    # cada categoría conserva su color aunque cambie de sitio
-  if (identical(spec$mode, "three")) {
-    d <- reordenar_categorias(d, c(v1, v2, spec$v3), w, orden, fin, ord)
-    return(explore_three(d, v1, v2, spec$v3, weight = w, pct = spec$pct %||% "col", chart = spec$chart,
-                         counts = isTRUE(spec$counts)))
-  }
+  if (identical(spec$mode, "three")) return(explore_tres(d, spec, cubo))     # tabla amplia con variable de control
   if (identical(spec$mode, "two") && (length(spec$filas) > 1 || length(spec$columnas) > 1)) {
     # varias variables en filas y/o columnas: tabla amplia (sin gráfico)
     return(explore_cruces(d, spec$filas, spec$columnas, weight = w, estadistico = spec$estadistico %||% "pct_col",
@@ -637,12 +635,16 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
   if (anyDuplicated(orig)) names(tab) <- paste0("c", seq_along(tab))       # flextable no admite nombres repetidos («Sí» en dos variables)
   ft <- flextable::flextable(tab)
   if (anyDuplicated(orig)) ft <- flextable::set_header_labels(ft, values = stats::setNames(as.list(orig), names(tab)))
+  ctl <- attr(tab, "cab_control", exact = TRUE)
   if (!is.null(sup) && nrow(sup)) {
-    # cabecera de dos filas (tabla amplia de cruces): la variable de columna sobre sus categorías; el Total y la
-    # primera columna repiten su nombre arriba para combinarse hacia abajo
-    arriba <- c(names(tab)[1], ifelse(nzchar(sup$texto), sup$texto, names(tab)[sup$desde]))
-    ancho <- c(1L, sup$hasta - sup$desde + 1L)
-    ft <- flextable::add_header_row(ft, values = arriba, colwidths = ancho, top = TRUE)
+    # cabecera de dos filas (tabla amplia de cruces): la variable de columna sobre sus categorías; los Total y la
+    # primera columna repiten su nombre arriba para combinarse hacia abajo. Con variable de control, una tercera fila
+    # encima con sus categorías
+    arriba <- c(orig[1], ifelse(nzchar(sup$texto), sup$texto, orig[sup$desde]))
+    ft <- flextable::add_header_row(ft, values = arriba, colwidths = c(1L, sup$hasta - sup$desde + 1L), top = TRUE)
+    if (!is.null(ctl)) {
+      ft <- flextable::add_header_row(ft, values = c(orig[1], ctl$texto), colwidths = c(1L, ctl$hasta - ctl$desde + 1L), top = TRUE)
+    }
     ft <- flextable::merge_v(ft, j = c(1, sup$desde[!nzchar(sup$texto)]), part = "header")
     ft <- flextable::align(ft, align = "center", part = "header")
     ft <- flextable::align(ft, j = 1, align = "left", part = "header")
@@ -654,6 +656,8 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
   ft <- flextable::bg(ft, bg = tc$head, part = "header")
   ft <- flextable::border_remove(ft)
   ft <- flextable::hline(ft, border = officer::fp_border(color = "#E3E3E3"), part = "body")
+  # una raya entre los bloques de la variable de control
+  if (!is.null(ctl)) ft <- flextable::vline(ft, j = ctl$desde - 1L, border = officer::fp_border(color = "#9E9E9E", width = 1.5), part = "all")
   # filas que encabezan un bloque (cada variable de la tabla conjunta): el texto se combina a todo el ancho
   cab <- attr(tab, "cabeceras", exact = TRUE)
   cab <- cab[cab %in% seq_len(nrow(tab))]
@@ -676,6 +680,16 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
     }
   } else if (!is.null(sig)) {
     for (i in which(rowSums(sig != 0) > 0)) ft <- flextable::italic(ft, i = i, j = which(sig[i, ] != 0), part = "body")
+  }
+  # y las de interacción del bloque «Todos»: cruces en su color, o en cursiva
+  inter <- attr(tab, "inter_celdas", exact = TRUE)
+  if (!is.null(inter)) for (i in which(rowSums(inter != 0) > 0)) for (j in which(inter[i, ] != 0)) {
+    ft <- if (isTRUE(attr(tab, "sig_ast", exact = TRUE))) {
+      flextable::compose(ft, i = i, j = j, part = "body", value = flextable::as_paragraph(
+        flextable::as_chunk(sub("†+$", "", as.character(tab[i, j])), props = officer::fp_text(font.family = "Arial", font.size = 10)),
+        flextable::as_chunk(strrep("†", inter[i, j]), props = officer::fp_text(font.family = "Arial", font.size = 10, bold = TRUE,
+                                                                              color = cruces_color_inter))))
+    } else flextable::italic(ft, i = i, j = j, part = "body")
   }
   ft <- flextable::autofit(ft)
   ft
@@ -913,8 +927,9 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
   # al juntar las capas se pierde el orden original de los colores: se recupera de las variables
   if (k == "catcat") pd$serie <- con_orden_color(pd$serie, d[[if (pct == "row") v2 else v1]])
   else pd$g <- con_orden_color(pd$g, d[[if (is.numeric(d[[v1]])) v2 else v1]])
+  # cuatro paneles van en 2 × 2: en 3 + 1, ggplotly los coloca mal (dos quedan vacíos y los otros, superpuestos)
   faceta <- ggplot2::facet_wrap(ggplot2::vars(.data$capa), labeller = ggplot2::label_wrap_gen(28),
-                                ncol = min(3, length(pds)))
+                                ncol = if (length(pds) == 4) 2 else min(3, length(pds)))
   p <- if (k == "catcat") {
     plot_catcat(pd, NULL, ch, pct, if (pct == "row") var_label(d, v1) else var_label(d, v2),
                 if (pct == "row") var_label(d, v2) else var_label(d, v1)) + faceta
@@ -923,13 +938,17 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
     plot_numcat(pd, ch, var_label(d, vc), var_label(d, vn)) + faceta
   }
   p <- p + ggplot2::theme(strip.text = ggplot2::element_text(face = "bold", size = 11, hjust = 0),
-                          strip.background = ggplot2::element_rect(fill = "#EEF4FE", colour = NA))
+                          strip.background = ggplot2::element_rect(fill = "#EEF4FE", colour = NA),
+                          # con varias filas de paneles, sitio para que el rótulo de una no pise la de arriba (interactivo)
+                          panel.spacing.y = grid::unit(22, "pt"))
   prueba <- if (k == "catcat") "χ²" else "ANOVA"
   list(title = paste0(var_label(d, v1), " según ", tolower(var_label(d, v2)), ", por ", tolower(lab3)),
        subtitle = paste0("Control: ", lab3, " · ", length(tabs), " grupos",
                          if (k == "catcat") paste0(" · ", switch(pct, col = "% verticales", row = "% horizontales", "% sobre el total de cada grupo")),
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p, kind = kind3,
+       chart = if (k == "catcat") ch,          # no en numéricas: «caja» y «violin» son los de una sola variable
+       sin_leyenda = k == "numcat" && ch != "densidades",       # el eje ya nombra los grupos
        stats = paste0("La relación es significativa (p < 0,05) en ", sig, " de ", validas, " grupos de ", tolower(lab3),
                       " (", prueba, " en cada grupo). ", paste(lineas, collapse = " | "), "."))
 }

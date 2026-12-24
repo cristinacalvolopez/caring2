@@ -93,28 +93,41 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   cabeceras <- attr(df, "cabeceras", exact = TRUE)
   # nombres de columna vacíos o NA (categorías sin etiqueta): se muestran y no rompen la tabla
   nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
-  if (is.null(num_cols)) num_cols <- names(df)[-1]
+  # las columnas se señalan por su posición: en la tabla con variable de control los nombres se repiten
+  es_num <- if (is.null(num_cols)) seq_along(nm) > 1 else nm %in% num_cols
+  es_total <- nm == "Total"
   sup <- attr(df, "cab_superior", exact = TRUE)
+  ctl <- attr(df, "cab_control", exact = TRUE)             # categorías de la variable de control, sobre sus columnas
+  inicio <- seq_along(nm) %in% ctl$desde                   # dónde empieza cada bloque: lleva una raya a la izquierda
+  clase <- function(...) { x <- c(...); if (length(x)) paste(x, collapse = " ") }
   # casillas que difieren de la referencia (de -3 a 3, con el signo de la diferencia): asteriscos en color, o en cursiva
   sig <- attr(df, "sig_celdas", exact = TRUE)
   sig_txt <- attr(df, "sig_texto", exact = TRUE)
   sig_ast <- isTRUE(attr(df, "sig_ast", exact = TRUE))
-  # cabecera de dos filas (tabla amplia de cruces): arriba la variable de columna, combinada sobre sus categorías
+  inter <- attr(df, "inter_celdas", exact = TRUE)           # interacción (bloque «Todos»): cruces, o cursiva
+  # cabecera de dos filas (tabla amplia de cruces): arriba la variable de columna, combinada sobre sus categorías.
+  # Con variable de control, una fila más encima con sus categorías
   thead <- if (!is.null(sup) && nrow(sup)) {
+    filas <- if (is.null(ctl)) 2 else 3
     cubierta <- rep(FALSE, ncol(df))                       # columnas que tienen su nombre en la fila de arriba (combinadas hacia abajo)
-    arriba <- lapply(seq_len(nrow(sup)), function(k) {
+    medio <- lapply(seq_len(nrow(sup)), function(k) {
+      j <- sup$desde[k]
       if (!nzchar(sup$texto[k])) {
-        cubierta[sup$desde[k]:sup$hasta[k]] <<- TRUE
-        tags$th(rowspan = 2, class = "num tot", nm[sup$desde[k]])
-      } else tags$th(colspan = sup$hasta[k] - sup$desde[k] + 1, class = "gh", sup$texto[k])
+        cubierta[j:sup$hasta[k]] <<- TRUE
+        tags$th(rowspan = 2, class = clase("num", "tot", if (inicio[j]) "bloque"), nm[j])
+      } else tags$th(colspan = sup$hasta[k] - j + 1, class = clase("gh", if (inicio[j]) "bloque"), sup$texto[k])
     })
-    tags$thead(
-      tags$tr(tags$th(rowspan = 2, nm[1]), arriba),
-      tags$tr(lapply(seq_len(ncol(df))[-1][!cubierta[-1]], function(j) tags$th(class = "num", nm[j]))))
+    primera <- tags$th(rowspan = filas, nm[1])
+    abajo <- tags$tr(lapply(seq_len(ncol(df))[-1][!cubierta[-1]], function(j) tags$th(class = clase("num", if (inicio[j]) "bloque"), nm[j])))
+    if (is.null(ctl)) tags$thead(tags$tr(primera, medio), abajo)
+    else tags$thead(
+      tags$tr(primera, lapply(seq_len(nrow(ctl)), function(k) tags$th(colspan = ctl$hasta[k] - ctl$desde[k] + 1, class = "gh bloque",
+                                                                      ctl$texto[k]))),
+      tags$tr(medio), abajo)
   } else {
-    tags$thead(tags$tr(lapply(names(df), function(n) tags$th(class = if (n %in% num_cols) "num",
+    tags$thead(tags$tr(lapply(seq_along(df), function(j) tags$th(class = if (es_num[j]) "num",
       # las cabeceras de varias líneas (grupos de la nube de puntos) llevan saltos también en los informes
-      utils::head(unlist(lapply(strsplit(n, "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1)))))
+      utils::head(unlist(lapply(strsplit(names(df)[j], "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1)))))
   }
   tags$table(class = paste("c-table", if (!is.null(sup)) "c-wide"),
     thead,
@@ -124,16 +137,23 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
         return(tags$tr(class = "grp", tags$td(colspan = ncol(df), if (is.na(v)) "" else v)))
       }
       tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
-              lapply(seq_along(names(df)), function(j) {
-                n <- names(df)[j]
-                v <- as.character(df[i, n])
+              lapply(seq_along(df), function(j) {
+                v <- as.character(df[i, j])
                 k <- if (!is.null(sig) && j > 1) sig[i, j] else 0L
-                tags$td(class = paste(if (n %in% num_cols) "num", if (identical(n, "Total")) "tot", if (k != 0 && !sig_ast) "sig"),
+                h <- if (!is.null(inter) && j > 1) inter[i, j] else 0L
+                niveles <- c("0,05", "0,01", "0,001")
+                tags$td(class = clase(if (es_num[j]) "num", if (es_total[j]) "tot", if ((k != 0 || h != 0) && !sig_ast) "sig",
+                                      if (inicio[j]) "bloque"),
                         title = if (k != 0) paste0("Por ", if (k > 0) "encima " else "debajo ", sig_txt %||% "de la referencia",
-                                                   " (p < ", c("0,05", "0,01", "0,001")[abs(k)], ")"),
+                                                   " (p < ", niveles[abs(k)], ")")
+                                else if (h != 0) paste0("El exceso o defecto de esta casilla no es igual en todas las categorías de «",
+                                                        attr(df, "inter_texto", exact = TRUE), "» (p < ", niveles[h], ")"),
                         if (is.na(v)) "" else if (k != 0 && sig_ast) tagList(sub("[*]+$", "", v), tags$span(
                           class = "ast", style = paste0("font-weight:700;color:", cruces_colores[[if (k > 0) "arriba" else "abajo"]]),
-                          strrep("*", abs(k)))) else v)
+                          strrep("*", abs(k))))
+                        else if (h != 0 && sig_ast) tagList(sub("†+$", "", v), tags$span(
+                          class = "daga", style = paste0("font-weight:700;color:", cruces_color_inter), strrep("†", h)))
+                        else v)
               }))
     }))
   )

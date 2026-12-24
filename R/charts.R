@@ -181,7 +181,7 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
         ggplot2::scale_x_continuous(breaks = mid, labels = wrap_labels(rownames(m), 14), expand = c(0, 0)) +
         ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = c(0, 0)) +
         ggplot2::labs(x = paste(xl, "(ancho = peso de cada grupo)"), y = paste("% dentro de", tolower(xl)), fill = fl) +
-        theme_caring() + ggplot2::theme(panel.grid = ggplot2::element_blank())
+        theme_caring() + ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.position = "bottom")
     },
     {
       apil <- chart == "apiladas"
@@ -199,10 +199,10 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
         ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.05))) +
         ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)) +
         ggplot2::labs(x = xl, y = ylab, fill = fl) + theme_caring() + grid_y() +
+        # la leyenda, abajo: arriba tapaba los nombres de las categorías de control (un panel por cada una)
+        ggplot2::theme(legend.position = "bottom") +
         # leyenda en varias columnas cuando las etiquetas son largas, para que no se corte
-        (if (sum(nchar(levels(pd$serie))) > 60)
-          list(ggplot2::guides(fill = ggplot2::guide_legend(ncol = 2, byrow = TRUE)),
-               ggplot2::theme(legend.position = "bottom")))
+        (if (sum(nchar(levels(pd$serie))) > 60) ggplot2::guides(fill = ggplot2::guide_legend(ncol = 2, byrow = TRUE)))
     })
 }
 
@@ -232,7 +232,8 @@ plot_numcat <- function(pd, chart, xlab_g, ylab_n) {
     densidades = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, weight = .data$w, fill = .data$g, colour = .data$g)) +
       ggplot2::geom_density(alpha = 0.25, linewidth = 1) +
       ggplot2::scale_fill_manual(values = pal) + ggplot2::scale_colour_manual(values = pal) +
-      ggplot2::labs(x = ylab_n, y = "Densidad", fill = xlab_g, colour = xlab_g) + theme_caring() + grid_y(),
+      ggplot2::labs(x = ylab_n, y = "Densidad", fill = xlab_g, colour = xlab_g) + theme_caring() + grid_y() +
+      ggplot2::theme(legend.position = "bottom"),
     puntos = {
       if (nrow(pd) > 4000) pd <- pd[sample(nrow(pd), 4000), ]
       ggplot2::ggplot(pd, ggplot2::aes(x = .data$g, y = .data$x, colour = .data$g)) +

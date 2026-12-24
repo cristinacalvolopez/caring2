@@ -634,7 +634,7 @@ test_that("en el módulo, cada prueba tiene su casilla y todas empiezan marcadas
   })
 })
 
-test_that("en Dos variables hay un solo selector por lado, y v1 y v2 siguen a su primera variable", {
+test_that("hay un solo selector por lado, y v1 y v2 son su primera variable", {
   d <- cr_datos()
   shiny::testServer(mod_explorar_server, args = list(ctx = cr_ctx(d)), {
     session$setInputs(mode = "two", vs = "sx", fs = "sx", cs = "ed", v1 = "sx", v2 = "ed", v3 = "es", weight = "", vgroup = "",
@@ -645,10 +645,10 @@ test_that("en Dos variables hay un solo selector por lado, y v1 y v2 siguen a su
     session$setInputs(fs = c("es", "sx"))
     expect_equal(v1_(), "es"); expect_equal(explore_spec()$filas, c("es", "sx"))
     expect_equal(explore_spec()$v1, "es")
-    # en Tres variables mandan v1 y v2
-    session$setInputs(mode = "three", v1 = "es", v2 = "ed")
+    # «Tres variables» usa los mismos selectores, y la tabla amplia sale siempre
+    session$setInputs(mode = "three", fs = "es", cs = "ed", v3 = "sx")
     expect_equal(v1_(), "es"); expect_equal(v2_(), "ed")
-    expect_null(explore_spec()$filas)
+    expect_equal(explore_spec()$filas, "es"); expect_equal(explore_spec()$columnas, "ed")
   })
 })
 

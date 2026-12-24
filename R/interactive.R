@@ -66,7 +66,21 @@ to_plotly <- function(r) {
   else w <- clean_hover(w, p$labels$x, p$labels$y)
   # en caja, violín, medias y puntos por grupo, el eje ya nombra los grupos: la leyenda («(a,1)») sobra
   if (isTRUE(r$sin_leyenda)) w <- plotly::layout(suppressWarnings(plotly::plotly_build(w)), showlegend = FALSE)
-  plotly_caring(w)
+  ajustar_paneles_leyenda(plotly_caring(w), paneles = inherits(p$facet, "FacetWrap"))
+}
+
+# Dos ajustes de lo que deja ggplotly:
+#   - la leyenda de abajo: bajarla por debajo del título del eje (que va a una distancia fija) y poner su título encima
+#     de las claves, para que con etiquetas largas no se corte;
+#   - con paneles (variable de control) el título del eje vertical necesita más margen a la izquierda.
+ajustar_paneles_leyenda <- function(w, paneles = FALSE) {
+  w <- suppressWarnings(plotly::plotly_build(w))
+  lg <- w$x$layout$legend
+  if (identical(lg$orientation, "h") && isTRUE(lg$y < 0)) {
+    w$x$layout$legend <- utils::modifyList(lg, list(y = -0.22, title = list(side = "top")))
+  }
+  if (paneles) w$x$layout$margin$l <- 80
+  w
 }
 
 # Caja y bigotes o violín (horizontales) de una variable numérica. r: resultado de explore_one().
@@ -195,7 +209,7 @@ plotly_figure_json <- function(w) {
   lay$width <- NULL; lay$height <- NULL
   lay$autosize <- TRUE
   lay$dragmode <- FALSE                     # en el editor, arrastrar mueve el elemento
-  lay$margin <- list(t = 20, r = 16, b = 50, l = 56)
+  lay$margin <- list(t = 20, r = 16, b = 50, l = max(56, if (isTRUE(lay$margin$l > 60)) lay$margin$l else 0))
   as.character(plotly:::to_JSON(list(data = b$x$data, layout = lay)))
 }
 

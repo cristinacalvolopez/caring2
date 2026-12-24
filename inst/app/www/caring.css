@@ -521,7 +521,9 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .c-table.c-wide td:first-child { white-space: normal; }
 .c-table.c-wide td:first-child { position: sticky; left: 0; background: #fff; min-width: 180px; max-width: 320px; }
 .c-table.c-wide tr.grp td:first-child { background: #F7FAFF; }
-.c-table.c-wide th:first-child { position: sticky; left: 0; z-index: 1; }
+.c-table.c-wide thead tr:first-child th:first-child { position: sticky; left: 0; z-index: 1; }
+/* raya entre los bloques de la variable de control */
+.c-table th.bloque, .c-table td.bloque { border-left: 2px solid #9E9E9E; }
 .c-seg .checkbox-inline { position: relative; margin: 0 !important; padding: 0 !important; }
 .c-seg .checkbox-inline input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .c-seg .checkbox-inline span { display: inline-block; padding: 6px 14px; border-radius: 3px; cursor: pointer; }

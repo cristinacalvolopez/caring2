@@ -157,8 +157,10 @@ test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
       expect_s3_class(plotly::plotly_build(to_plotly(x)), "plotly")
     }
   }
-  # tres variables: mensaje claro en vez de «la variable mr:… no existe»
-  expect_error(explore_from_spec(d, list(mode = "three", v1 = "mr:medios", v2 = "sexo", v3 = "grupo_edad")), "tres variables")
+  # tres variables: caben en filas y en columnas (tabla sin gráfico), pero no como variable de control
+  x <- explore_from_spec(d, list(mode = "three", v1 = "mr:medios", v2 = "sexo", v3 = "grupo_edad"))
+  expect_equal(x$kind, "cruces"); expect_null(x$plot)
+  expect_error(explore_from_spec(d, list(mode = "three", v1 = "sexo", v2 = "grupo_edad", v3 = "mr:medios")), "variable de control")
   # «Sobre tus datos» sabe explicarlos
   for (sp in list(list(v1 = "mr:medios", v2 = "edad"), list(v1 = "mr:medios", v2 = "mr:menc"))) {
     spec <- c(list(mode = "two"), sp)

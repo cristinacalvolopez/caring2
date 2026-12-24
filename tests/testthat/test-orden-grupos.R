@@ -124,11 +124,12 @@ test_that("en el navegador: el orden del grupo se guarda, se ve al editarlo y ll
   expect_equal(recibido("project-explorar-cs"), c("region", "genero"))
   expect_true(visible())
 
-  # «Tres variables» sigue mandando sobre las cajas, y al volver se conserva
+  # «Tres variables» usa las mismas cajas, y al volver se conservan
+  antes <- recibido("project-explorar-cs")
   app$set_inputs(`project-explorar-mode` = "three"); idle(2500)
-  app$set_inputs(`project-explorar-v2` = "habitat"); idle(2500)
+  expect_equal(recibido("project-explorar-cs"), antes)
   app$set_inputs(`project-explorar-mode` = "two"); idle(2500)
-  expect_equal(recibido("project-explorar-cs")[1], "habitat")
+  expect_equal(recibido("project-explorar-cs"), antes)
 
   salida <- srv$read_output()
   expect_false(grepl("(Warning|Aviso): Error|Execution halted|Ejecución interrumpida", salida), info = salida)

@@ -51,28 +51,44 @@ explain_explore <- function(d, spec, r) {
   pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(" Los resultados están ponderados por ", ex_var(d, spec$weight),
     ": cada caso cuenta según su peso, para que la muestra se parezca a la población.") else ""
   k <- r$kind %||% (if (modo == "one") chart_kind(d, spec$v1) else chart_kind(d, spec$v1, spec$v2))
-  if (modo == "three") k <- r$kind
+  if (modo == "three") k <- r$grafico %||% "tres"              # el gráfico por paneles que acompaña a la tabla, si lo hay
   que <- switch(modo,
     one = ex_p("Se describe una variable: ", ex_var(d, spec$v1), ".", pond),
     two = ex_p("Se cruzan dos variables: ", ex_var(d, spec$v1), " (en filas) y ", ex_var(d, spec$v2), " (en columnas).", pond),
-    ex_p("Se cruzan ", ex_var(d, spec$v1), " (filas) y ", ex_var(d, spec$v2), " (columnas) por separado dentro de cada categoría de ",
-         ex_var(d, spec$v3), ", la <em>variable de control</em>.", pond))
+    {
+      l <- cruces_lados(d, spec$filas %||% spec$v1, spec$columnas %||% spec$v2)     # como salen en la tabla
+      ex_p("Se cruzan ", ex_vars(d, l$filas), " (filas) y ", ex_vars(d, l$columnas), " (columnas) por separado dentro de cada ",
+           "categoría de ", ex_var(d, spec$v3), ", la <em>variable de control</em>.", pond)
+    })
   pct <- spec$pct %||% "col"
-  tabla <- switch(k,
+  porcentajes <- list(
+    col = "Porcentajes <strong>verticales</strong>: cada columna suma 100 %. Para ver si hay relación, compara los porcentajes de una misma fila entre columnas.",
+    row = "Porcentajes <strong>horizontales</strong>: cada fila suma 100 %. Para ver si hay relación, compara los porcentajes de una misma columna entre filas.",
+    total = "Porcentajes <strong>sobre el total</strong>: todas las casillas juntas suman 100 %.")
+  tabla <- if (modo == "three") ex_p(
+    "La <strong>variable de control</strong> abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos. ",
+    "Si no caben todas en la pantalla, hay una pestaña por categoría (el Excel las lleva todas). ",
+    switch(spec$estadistico %||% c(col = "pct_col", row = "pct_row", total = "pct_tot")[[pct]],
+           pct_col = porcentajes$col, pct_row = porcentajes$row, pct_tot = porcentajes$total, "Cada casilla es el número de casos."),
+    " La columna <strong>Total</strong> resume los casos de su bloque. De las variables numéricas se dan la media y la desviación típica. ",
+    "Los casos sin dato en la variable de control no se usan.",
+    if (!identical(spec$todos %||% "no", "no")) paste0(
+      " El bloque <strong>Todos</strong> junta las categorías de control y sus pruebas son de <strong>interacción</strong>: ",
+      "contrastan que la relación entre filas y columnas es igual en todas ellas. Si la p es menor que 0,05, la relación ",
+      "cambia según la variable de control. Las casillas con <strong>†</strong> son las que más claramente cambian; como se ",
+      "hacen muchas pruebas a la vez, conviene mirar primero la de toda la tabla."),
+    if (!identical(spec$todos %||% "no", "no") && isTRUE(spec$medio)) paste0(
+      " Antes de esas pruebas se ha sumado 0,5 a las casillas vacías, porque los modelos loglineales se comportan peor con ceros."))
+  else switch(k,
     cat = ex_p("Una fila por categoría: <strong>n</strong> es el número de casos, <strong>%</strong> el porcentaje sobre todos los casos ",
                "y <strong>% válido</strong> el porcentaje sin contar los perdidos (no respuesta)."),
     num = ex_p("Resumen de la variable: la <strong>media</strong> (promedio), la <strong>mediana</strong> (deja la mitad de los casos por debajo), ",
                "la <strong>desviación típica</strong> (cuánto se alejan los casos de la media, en las mismas unidades), los percentiles 25 y 75 ",
                "(entre ellos está la mitad central de los casos) y los valores mínimo y máximo."),
-    catcat = , catcat3 = ex_p(switch(pct,
-      col = "Porcentajes <strong>verticales</strong>: cada columna suma 100 %. Para ver si hay relación, compara los porcentajes de una misma fila entre columnas.",
-      row = "Porcentajes <strong>horizontales</strong>: cada fila suma 100 %. Para ver si hay relación, compara los porcentajes de una misma columna entre filas.",
-      "Porcentajes <strong>sobre el total</strong>: todas las casillas juntas suman 100 %."),
-      " La fila o columna <strong>Total</strong> es la distribución de todos los casos juntos, y <strong>n</strong> el número de casos de cada grupo.",
-      if (k == "catcat3") " Hay un bloque por cada categoría de la variable de control."),
-    numcat = , numcat3 = ex_p("Para cada grupo, el número de casos (<strong>n</strong>), la <strong>media</strong>, la <strong>mediana</strong> y la ",
-                              "<strong>desviación típica</strong> de la variable numérica. Compara las medias entre grupos.",
-                              if (k == "numcat3") " Hay un bloque por cada categoría de la variable de control."),
+    catcat = ex_p(porcentajes[[pct]],
+      " La fila o columna <strong>Total</strong> es la distribución de todos los casos juntos, y <strong>n</strong> el número de casos de cada grupo."),
+    numcat = ex_p("Para cada grupo, el número de casos (<strong>n</strong>), la <strong>media</strong>, la <strong>mediana</strong> y la ",
+                  "<strong>desviación típica</strong> de la variable numérica. Compara las medias entre grupos."),
     numnum = ex_p("Las correlaciones entre las dos variables, entre −1 y 1: cerca de 0, sin relación; positiva, aumentan juntas; ",
                   "negativa, cuando una sube la otra baja. <strong>Pearson (r)</strong> mide la relación en línea recta y <strong>Spearman (ρ)</strong> ",
                   "cualquier relación que siempre suba o siempre baje."),
@@ -119,8 +135,8 @@ explain_explore <- function(d, spec, r) {
     },
     numnum = ex_p("La columna <strong>p</strong> indica si cada correlación es estadísticamente significativa (menor que 0,05). ",
                   "Una correlación no implica causa: solo que las variables varían juntas."),
-    catcat3 = , numcat3 = ex_p("Se hace la prueba (", if (k == "catcat3") "χ² y V de Cramér" else "ANOVA", ") en cada grupo de la variable de control. ",
-                               "Si la relación aparece en todos los grupos, no se debe a la variable de control; si cambia o desaparece en alguno, esa variable la modifica."),
+    catcat3 = , numcat3 = , tres = ex_p("Las pruebas se hacen por separado en cada categoría de la variable de control. ",
+                                        "Si la relación aparece en todas, no se debe a la variable de control; si cambia o desaparece en alguna, esa variable la modifica."),
     mrcat = ex_p("Para cada opción se compara, con una prueba χ², el porcentaje que la marca en cada grupo: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     NULL)

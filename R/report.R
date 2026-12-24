@@ -667,7 +667,10 @@ export_tables_xlsx <- function(dir, doc, file) {
     openxlsx::writeData(wb, hoja, t$title, startRow = 1); openxlsx::addStyle(wb, hoja, tit, rows = 1, cols = 1)
     openxlsx::writeData(wb, hoja, paste(c(t$subtitle, paste0("Página ", t$page, if (identical(t$kind, "grafico")) " · tabla del gráfico")), collapse = " · "), startRow = 2)
     openxlsx::addStyle(wb, hoja, sub, rows = 2, cols = 1)
-    openxlsx::writeData(wb, hoja, t$table, startRow = 4, headerStyle = hs_de(t$palette))
+    tab <- t$table
+    # tabla con variable de control: en una sola fila de cabecera, cada columna dice su categoría y su variable
+    if (!is.null(attr(tab, "cab_control", exact = TRUE))) names(tab) <- cruces_nombres_planos(tab)
+    openxlsx::writeData(wb, hoja, tab, startRow = 4, headerStyle = hs_de(t$palette))
     filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + 4
     if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
     for (i in attr(t$table, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)

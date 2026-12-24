@@ -73,8 +73,7 @@ test_that("dos y tres variables: filas, columnas y capas por frecuencia", {
   # tres variables: también la variable de control
   d$h <- factor(rep(c("u", "v", "w"), c(2, 9, 4)), levels = c("u", "v", "w"))
   t3 <- explore_from_spec(d, list(mode = "three", v1 = "f", v2 = "g", v3 = "h", orden = "desc"))
-  expect_equal(unique(t3$table[[1]][nzchar(t3$table[[1]])])[1], "v")
-  expect_equal(unique(t3$table[[1]][nzchar(t3$table[[1]])]), c("v", "w", "u"))
+  expect_equal(attr(t3$table, "cab_control")$texto, paste0("H: ", c("v", "w", "u")))     # los bloques, por frecuencia
   expect_s3_class(plotly::plotly_build(to_plotly(t3)), "plotly")
 })
 
