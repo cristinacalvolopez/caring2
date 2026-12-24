@@ -11,7 +11,7 @@ test_that("grupos de variables: una variable puede estar en varios y viajan por 
                                           list(name = "Edad y P3", vars = c("edad", "P3A", "P3B", "P3C"))))
   x <- apply_recipe(d, list(g, list(op = "filter", expr = "edad > 25"), list(op = "compute", to = "e2", expr = "edad * 2")))
   expect_equal(names(vgroups(x)), c("Socio", "Edad y P3"))
-  expect_equal(vgroup_vars(x, c("Socio", "Edad y P3")), c("P3A", "P3B", "P3C", "edad", "sexo"))
+  expect_equal(vgroup_vars(x, c("Socio", "Edad y P3")), c("edad", "sexo", "P3A", "P3B", "P3C"))
   expect_equal(nrow(x), 2)
   # renombrar y eliminar actualizan los grupos
   x <- apply_recipe(d, list(g, list(op = "rename", var = "edad", to = "anios"), list(op = "drop", vars = "P3C")))

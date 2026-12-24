@@ -20,7 +20,7 @@ apply_recipe <- function(d, recipe, dir = NULL) {
 
 # Atributos de los datos que no son variables y pasos que los cambian
 meta_ops <- list(
-  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "mrset_edit", "mrset_hide", "drop", "rename", "rename_many"),
+  mrsets  = c("mrset", "mrset_drop", "mrset_merge", "mrset_edit", "mrset_hide", "mrset_opciones", "drop", "rename", "rename_many"),
   vgroups = c("vgroups", "drop", "rename", "rename_many"),
   hidden  = c("hidden", "drop", "rename", "rename_many"))
 
@@ -93,6 +93,7 @@ apply_step <- function(d, s, dir = NULL) {
     mrset_merge = mr_set_merge(d, s),
     mrset_edit = mr_set_edit(d, s),
     mrset_hide = mr_set_hide(d, s),
+    mrset_opciones = mr_set_opciones(d, s),
     mrset_drop = {
       sets <- mrsets(d)
       if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
@@ -485,7 +486,13 @@ step_label <- function(s) {
     drop = paste0("Eliminar ", paste(s$vars, collapse = ", ")),
     mrset = paste0("Conjunto de respuesta múltiple «", s$name, "» (",
                    switch(s$type, dicotomias = "dicotomías", categorias = "categorías", "texto"), ", ",
-                   length(unlist(s$vars)), if (length(unlist(s$vars)) == 1) " variable)" else " variables)"),
+                   length(unlist(s$vars)), if (length(unlist(s$vars)) == 1) " variable" else " variables",
+                   if (s$type == "dicotomias") paste0(", ", mr_cuenta_txt(s$value)), ")",
+                   if (length(mr_opciones_txt(s))) paste0(": ", paste(mr_opciones_txt(s), collapse = ", "))),
+    mrset_opciones = paste0("Opciones del conjunto «", s$name, "»: ",
+                            paste(c(if (!is.null(s$value)) mr_cuenta_txt(s$value),
+                                    if (length(mr_opciones_txt(s))) mr_opciones_txt(s)
+                                    else "sin «Ninguno» ni «NS/NC», % sobre quienes contestan el conjunto"), collapse = ", ")),
     mrset_drop = paste0("Quitar el conjunto «", s$name, "»"),
     mrset_merge = if (!length(s$merge)) paste0("Deshacer las opciones juntadas del conjunto «", s$name, "»") else
       paste0("Juntar opciones del conjunto «", s$name, "»: ",
@@ -596,12 +603,10 @@ step_code <- function(s) {
       # la misma tabla 0/1 que usa caring2: una columna por opción, con el mismo nombre
       v <- unlist(s$vars)
       c(switch(s$type,
-          dicotomias = paste0("# Cada variable es una opción; cuenta como marcada si vale ", q(s$value)),
+          dicotomias = paste0("# Cada variable es una opción; cuenta como marcada si vale ", paste(q(unlist(s$value)), collapse = " o ")),
           categorias = "# Cada variable es una mención; las opciones son sus categorías",
           paste0("# Opciones separadas por ", q(s$sep %||% ";"), " en una variable de texto")),
-        paste0("conjuntos[[", q(s$name), "]] <- caring2::conjunto_respuesta_multiple(datos, ", q(s$type), ", ", qv(v),
-               if (s$type == "dicotomias") paste0(", valor = ", q(s$value)),
-               if (s$type == "texto") paste0(", sep = ", q(s$sep %||% ";")), ")"))
+        mr_codigo(s$name, s$type, v, s$value, s$sep, s))
     },
     mrset_drop = paste0("conjuntos[[", q(s$name), "]] <- NULL"),
     mrset_hide = paste0("# El conjunto ", q(s$name), if (isTRUE(s$hidden)) " queda oculto" else " vuelve a verse",
@@ -623,6 +628,7 @@ step_code <- function(s) {
       unlist(lapply(s$merge, function(g) c(
         paste0("juntas <- ", qv(unlist(g$from))),
         "nueva <- do.call(pmax, c(unname(as.list(m[juntas])), na.rm = TRUE))",
+        "nueva[which(nueva == 0 & rowSums(is.na(m[juntas])) > 0)] <- NA",
         "pos <- min(match(juntas, names(m))); m <- m[setdiff(names(m), juntas)]; antes <- seq_len(pos - 1)",
         paste0("m <- cbind(m[antes], stats::setNames(data.frame(nueva), ", q(g$name), "), m[setdiff(seq_along(m), antes)])")))),
       paste0("conjuntos[[", q(s$name), "]] <- m")),
@@ -634,6 +640,8 @@ step_code <- function(s) {
     order = c(paste0("orden <- ", qv(unlist(s$vars))),
               "datos <- datos[c(orden, setdiff(names(datos), orden))]"),
     vgroups = c("# Grupos de variables (no cambian los datos; sirven para elegir variables juntas)",
+                if (any(startsWith(as.character(unlist(lapply(s$groups, `[[`, "vars"))), "mr:")))
+                  "# «mr:x» es el conjunto de respuesta múltiple x",
                 if (!length(s$groups)) "grupos <- list()" else
                   c("grupos <- list(",
                     paste0("  ", vapply(s$groups, function(g) paste0(q(g$name), " = ", qv(unlist(g$vars))), ""),
@@ -647,6 +655,22 @@ step_code <- function(s) {
             paste0("datos <- caring2::cis_armonizar(datos, ", q(s$archivo %||% "datos.sav"), ", estudio = ", s$estudio, ")")),
     paste("#", s$op)
   )
+}
+
+# Las opciones de un conjunto de dicotomías, en palabras (para el historial)
+mr_opciones_txt <- function(s) {
+  c(if (isTRUE(s$ninguno)) "con «Ninguno»", if (isTRUE(s$fila_nsnc)) "con «NS/NC»",
+    if (identical(s$base, "opcion")) "% sobre quienes contestan cada pregunta")
+}
+
+# La línea del script que calcula la tabla 0/1 de un conjunto, con las opciones que lleve `s`
+mr_codigo <- function(nombre, tipo, variables, valor, sep, s) {
+  paste0("conjuntos[[", q(nombre), "]] <- caring2::conjunto_respuesta_multiple(datos, ", q(tipo), ", ", qv(variables),
+         if (tipo == "dicotomias") paste0(", valor = ", if (length(unlist(valor)) > 1) qv(unlist(valor)) else q(unlist(valor))),
+         if (tipo == "texto") paste0(", sep = ", q(sep %||% ";")),
+         if (isTRUE(s$ninguno)) ", ninguno = TRUE", if (isTRUE(s$fila_nsnc)) ", fila_nsnc = TRUE",
+         if (identical(s$base, "opcion")) ", base = \"opcion\"",
+         if (length(s$nsnc)) paste0(", nsnc = ", qv(unlist(s$nsnc))), if (length(s$np)) paste0(", np = ", qv(unlist(s$np))), ")")
 }
 
 #' Genera un script de R que reproduce la receta.
@@ -667,8 +691,20 @@ recipe_to_code <- function(recipe, archivo = "datos.sav") {
   ult_edit <- list()
   for (i in seq_along(recipe)) if (recipe[[i]]$op == "mrset_edit") ult_edit[[recipe[[i]]$name]] <- i
   ediciones <- list()
+  # las variables y el valor de cada conjunto, y sus uniones: hacen falta para volver a calcularlo si cambian sus opciones
+  defs <- list(); uniones <- list()
+  renombra <- function(mapa) for (k in names(defs)) {
+    vs <- defs[[k]]$vars
+    defs[[k]]$vars <<- ifelse(vs %in% names(mapa), unname(mapa[vs]), vs)
+  }
   for (i in seq_along(recipe)) {
     s <- recipe[[i]]
+    if (s$op == "mrset") { defs[[s$name]] <- list(vars = unlist(s$vars), value = s$value); uniones[[s$name]] <- NULL }
+    if (s$op == "mrset_merge") uniones[[s$name]] <- if (length(s$merge)) s
+    if (s$op == "mrset_opciones" && !is.null(s$value) && !is.null(defs[[s$name]])) defs[[s$name]]$value <- s$value
+    if (s$op == "rename") renombra(stats::setNames(s$to, s$var))
+    if (s$op == "rename_many") renombra(unlist(s$map))
+    if (s$op == "drop") for (k in names(defs)) defs[[k]]$vars <- setdiff(defs[[k]]$vars, unlist(s$vars))
     vigente <- s$op == "mrset_edit" && identical(ult_edit[[s$name]], i)
     if (vigente) ediciones[[s$name]] <- s
     if (s$op %in% c("mrset", "mrset_drop")) ediciones[[s$name]] <- NULL
@@ -677,7 +713,13 @@ recipe_to_code <- function(recipe, archivo = "datos.sav") {
     guardar <- vigente && any(vapply(recipe, function(x) identical(x$op, "mrset_merge") && identical(x$name, s$name), logical(1)))
     out <- c(out, paste0("# ", i, ". ", step_label(s)),
              if (guardar) paste0("if (is.null(sin_juntar[[", q(s$name), "]])) sin_juntar[[", q(s$name), "]] <- conjuntos[[", q(s$name), "]]"),
-             if (s$op == "mrset_edit" && !vigente) "# (sustituida por una edición posterior del mismo conjunto)" else step_code(s),
+             if (s$op == "mrset_edit" && !vigente) "# (sustituida por una edición posterior del mismo conjunto)"
+             else if (s$op == "mrset_opciones" && !is.null(defs[[s$name]])) c(
+               # se calcula de nuevo con las opciones y se le vuelven a aplicar las uniones, los nombres y el orden
+               mr_codigo(s$name, "dicotomias", defs[[s$name]]$vars, defs[[s$name]]$value, NULL, s),
+               if (!is.null(uniones[[s$name]])) c(paste0("sin_juntar[[", q(s$name), "]] <- NULL"), step_code(uniones[[s$name]])),
+               if (!is.null(ediciones[[s$name]])) step_code(ediciones[[s$name]]))
+             else step_code(s),
              # un conjunto definido de nuevo empieza sin opciones juntadas
              if (s$op %in% c("mrset", "mrset_drop") && any(vapply(recipe, function(x) x$op == "mrset_merge", logical(1))))
                paste0("sin_juntar[[", q(s$name), "]] <- NULL"),

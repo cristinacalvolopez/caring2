@@ -178,7 +178,10 @@ mod_datos_server <- function(id, ctx) {
     output$recode_groups <- renderUI({
       v <- sel(); d <- data()
       req(v, v %in% names(d), is.factor(d[[v]]))
-      k <- max(2, min(10, input$ngroups %||% 2))
+      n <- input$ngroups %||% 2
+      req(!is.na(n), cancelOutput = TRUE)     # casilla vacía (se está escribiendo otro número): se deja lo que había
+      k <- max(2, min(10, n))
+      session$userData$n_grupos_recode <- k
       lv <- levels(d[[v]])
       div(class = "c-bucket",
         do.call(sortable::bucket_list, c(
@@ -283,7 +286,8 @@ mod_datos_server <- function(id, ctx) {
         if (ctx$add_step(list(op = "cut", var = v, to = to, breaks = br,
                               label = paste(var_label(d, v), "(tramos)")))) sel(to)
       } else {
-        k <- max(2, min(10, input$ngroups %||% 2))
+        n <- input$ngroups %||% 2                  # con la casilla vacía, los grupos que hay en pantalla
+        k <- if (is.na(n)) session$userData$n_grupos_recode %||% 2 else max(2, min(10, n))
         groups <- list()
         for (i in seq_len(k)) {
           items <- input[[paste0("grp_", i)]]
@@ -422,13 +426,15 @@ mod_datos_server <- function(id, ctx) {
           class = "d-flex justify-content-between align-items-start mb-2",
           div(tags$strong(mr_label(s)), if (mr_is_hidden(s)) tagList(" ", span(class = "c-chip warn", "oculto")),
               span(class = "small-2", paste0(" · ", tipo(s$type), " · ", length(s$vars),
-                                             if (length(s$vars) == 1) " variable" else " variables")),
+                                             if (length(s$vars) == 1) " variable" else " variables",
+                                             if (s$type == "dicotomias") paste0(" · ", mr_cuenta_txt(s$value)))),
               div(class = "small-2", paste(s$vars, collapse = ", ")),
               if (length(s$merge)) div(class = "small-2 c-mr-merged", "Opciones juntadas: ",
                 paste(vapply(s$merge, function(g) paste0("«", g$name, "» = ", paste(g$from, collapse = " + ")), ""), collapse = "; ")),
               if (length(s$relabel) || length(s$order)) div(class = "small-2 c-mr-merged", "Editado: ",
                 paste(c(if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
-                        if (length(s$order)) "orden propio"), collapse = " · "))),
+                        if (length(s$order)) "orden propio"), collapse = " · ")),
+              if (length(mr_opciones_txt(s))) div(class = "small-2 c-mr-merged", paste(mr_opciones_txt(s), collapse = " · "))),
           if (ctx$can_edit()) div(class = "c-vg-acts small-2",
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'edit', event)", ns("mr_action"), js_str(s$name)),
                    `aria-label` = paste("Editar las etiquetas y el orden de", mr_label(s)), "editar"),
@@ -447,7 +453,7 @@ mod_datos_server <- function(id, ctx) {
             g <- sug[[i]]
             tags$li(class = "d-flex justify-content-between align-items-center gap-2 mt-1",
               span(tags$code(g$name), paste0(" · ", length(g$vars), " variables (", tipo(g$type),
-                                             if (!is.null(g$value)) paste0(", cuenta «", g$value, "»"), ")")),
+                                             if (!is.null(g$value)) paste0(", ", mr_cuenta_txt(g$value)), ")")),
               tags$a(href = "#", onclick = sprintf("caringAction('%s', '%d', 'suggest', event)", ns("mr_action"), i), "crear"))
           })))
       )
@@ -463,12 +469,14 @@ mod_datos_server <- function(id, ctx) {
           div(class = "col-md-6", textInput(ns("mr_label"), "Etiqueta (opcional)", value = pre$label %||% "", placeholder = "Aficiones en el tiempo libre"))),
         radioButtons(ns("mr_type"), "¿Cómo están codificadas las respuestas?", mr_types, selected = pre$type %||% "dicotomias"),
         uiOutput(ns("mr_type_help")),
-        selectizeInput(ns("mr_vars"), "Variables", choices = shown_vars(d), selected = pre$vars, multiple = TRUE,
-                       options = list(plugins = list("remove_button", "drag_drop"), placeholder = "Elige las variables…")),
+        selectizeInput(ns("mr_vars"), "Variables", choices = elegidas_primero(shown_vars(d), pre$vars), selected = pre$vars,
+                       multiple = TRUE, options = opciones_ordenadas("Elige las variables…")),
         uiOutput(ns("mr_extra")),
+        conditionalPanel("input.mr_type == 'dicotomias'", ns = ns, mr_casillas(ns, "mr"), uiOutput(ns("mr_opc_valores"))),
         uiOutput(ns("mr_preview")),
         footer = tagList(modalButton("Cancelar"), actionButton(ns("mr_create"), "Crear conjunto", class = "btn-primary"))))
       session$userData$mr_pre_value <- pre$value
+      session$userData$mr_valor <- NULL
     }
 
     observeEvent(input$new_mr, {
@@ -521,7 +529,8 @@ mod_datos_server <- function(id, ctx) {
     # La etiqueta general (la pregunta), el nombre de cada opción y el orden en que salen en las
     # tablas y los gráficos. Queda en el historial; las variables no se tocan. Se aplica después de
     # juntar opciones, así que se editan las opciones tal como han quedado.
-    ed <- reactiveValues(name = NULL, gen = 0, keys = NULL, order = NULL, names = NULL, n = NULL)
+    ed <- reactiveValues(name = NULL, gen = 0, keys = NULL, order = NULL, names = NULL, n = NULL, extras = NULL, visto = 0)
+    ed_pref <- function() paste0("ed", ed$gen)                       # casillas y valores nuevos en cada ventana
     ed_id <- function(i) paste0("ed_name_", ed$gen, "_", i)          # un campo por opción, nuevo en cada ventana
 
     edit_modal <- function(name) {
@@ -535,12 +544,20 @@ mod_datos_server <- function(id, ctx) {
       ed$name <- name; ed$gen <- ed$gen + 1; ed$keys <- keys
       ed$order <- keys[c(pos, setdiff(seq_along(keys), pos))]
       ed$names <- stats::setNames(as.list(nom), keys)
-      ed$n <- colSums(mr_incidences(d, utils::modifyList(set, list(relabel = NULL, order = NULL))), na.rm = TRUE)
+      sin_editar <- mr_incidences(d, utils::modifyList(set, list(relabel = NULL, order = NULL)))
+      ed$n <- colSums(sin_editar, na.rm = TRUE)
+      ed$extras <- attr(sin_editar, "extras")
       showModal(modalDialog(title = paste0("Editar el conjunto «", mr_label(set), "»"), size = "l", easyClose = TRUE,
         p(class = "c-hint", "Cambia la etiqueta del conjunto y el nombre de cada opción, y pon las opciones en el orden en que quieras ",
           "verlas en las tablas y los gráficos. No se cambia ninguna variable: queda en el historial y se puede quitar."),
         textInput(ns("ed_label"), "Etiqueta del conjunto (la pregunta)", value = set$label %||% "", width = "100%",
                   placeholder = set$name),
+        if (set$type == "dicotomias") {
+          vals <- mr_valores(d, set$vars)
+          actual <- intersect(set$value, vals)
+          if (!length(actual)) actual <- vals[vals %in% set$values]
+          mr_valor_ui(ns(paste0(ed_pref(), "_valor")), vals, actual)
+        },
         tags$strong("Opciones"),
         div(class = "d-flex gap-2 flex-wrap mb-2 mt-1",
           actionButton(ns("ed_freq"), "Ordenar por frecuencia", class = "btn-light-c btn-sm"),
@@ -548,12 +565,51 @@ mod_datos_server <- function(id, ctx) {
           actionButton(ns("ed_orig"), "Orden de las variables", class = "btn-light-c btn-sm"),
           actionButton(ns("ed_reset"), "Quitar los nombres nuevos", class = "btn-light-c btn-sm")),
         uiOutput(ns("ed_body")),
+        if (set$type == "dicotomias") div(class = "mt-3",
+          tags$strong("Casos que no marcan nada, y porcentajes"),
+          mr_casillas(ns, ed_pref(), set), uiOutput(ns("ed_opc_valores")), uiOutput(ns("ed_opc_info"))),
         footer = tagList(
           # a la izquierda: ocultar o mostrar el conjunto en los análisis (no guarda lo demás)
           actionButton(ns("ed_hide"), if (mr_is_hidden(set)) "Mostrar el conjunto" else "Ocultar el conjunto",
                        class = "btn-light-c me-auto"),
           modalButton("Cancelar"), actionButton(ns("ed_save"), "Guardar", class = "btn-primary"))))
     }
+
+    ed_marcadas <- function() mr_lista_valores(input[[paste0(ed_pref(), "_valor")]])
+    ed_valor <- function(set) { v <- ed_marcadas(); if (length(v)) v else set$value }
+    # para distinguir «se han desmarcado todas» de una ventana en la que no había ninguna
+    observe(if (length(ed_marcadas())) isolate(ed$visto <- ed$gen))
+    # al cambiar de categoría, los recuentos de cada opción son otros
+    observe({
+      req(ed$name)
+      d <- data(); set <- mrsets(d)[[isolate(ed$name)]]
+      req(set, set$type == "dicotomias")
+      v <- mr_lista_valores(input[[paste0(isolate(ed_pref()), "_valor")]])
+      req(length(v))
+      set$value <- v; set$values <- mr_equivalent_values(d, set$vars, v)
+      set[c("relabel", "order")] <- NULL                               # los recuentos van por el nombre original
+      n <- colSums(mr_incidences(d, set), na.rm = TRUE)
+      isolate(if (!identical(as.numeric(n[ed$keys]), as.numeric(ed$n[ed$keys]))) { ed_collect(); ed$n <- n })
+    })
+
+    output$ed_opc_valores <- renderUI({
+      req(ed$name)
+      d <- data(); set <- mrsets(d)[[ed$name]]
+      req(set, set$type == "dicotomias")
+      # sin opciones guardadas todavía, se proponen los valores por su nombre
+      guardado <- if (any(mr_opciones_campos %in% names(set))) list(nsnc = set$nsnc %||% character(), np = set$np %||% character()) else list()
+      mr_valores_ui(ns, ed_pref(), d, set$vars, ed_valor(set), guardado)
+    })
+    output$ed_opc_info <- renderUI({
+      req(ed$name)
+      d <- data(); set <- mrsets(d)[[ed$name]]
+      req(set, set$type == "dicotomias")
+      o <- mr_leer_opciones(input, ed_pref())
+      if (!length(o)) return(NULL)
+      x <- tryCatch(mr_set_opciones(d, c(list(name = ed$name, value = ed_valor(set)), o)), error = function(e) e)
+      if (inherits(x, "error")) return(div(class = "c-msg-error", error_es(x)))
+      mr_reparto_ui(x, mrsets(x)[[ed$name]])
+    })
 
     observeEvent(input$ed_hide, {
       req(ed$name)
@@ -603,7 +659,7 @@ mod_datos_server <- function(id, ctx) {
     observeEvent(input$ed_freq, {
       req(ed$name); ed_collect()
       # NS/NC, Otros y similares van al final, como al ordenar por frecuencia en Explorar
-      ed$order <- ed$keys[orden_pos(as.numeric(ed$n[ed$keys]), "desc", ed_nombres(), TRUE)]
+      ed$order <- ed$keys[orden_pos(as.numeric(ed$n[ed$keys]), "desc", ifelse(ed$keys %in% ed$extras, "Otros", ed_nombres()), TRUE)]
     })
     observeEvent(input$ed_az, {
       req(ed$name); ed_collect()
@@ -625,17 +681,39 @@ mod_datos_server <- function(id, ctx) {
                 relabel = as.list(stats::setNames(nm[cambia], keys[cambia])),
                 order = as.list(nm[match(ed$order, keys)]))
       d <- data(); set <- mrsets(d)[[ed$name]]
+      if (set$type == "dicotomias" && identical(ed$visto, ed$gen) && !length(ed_marcadas())) {
+        return(showNotification("Elige al menos una categoría que cuente como «marcado».", type = "error", duration = 8))
+      }
       x <- tryCatch(mr_set_edit(d, s), error = function(e) e)
       if (inherits(x, "error")) return(showNotification(error_es(x), type = "error", duration = 8))
-      if (identical(mrsets(x)[[ed$name]], set)) {
+      # la categoría que cuenta, «Ninguno», «NS/NC» y la base por pregunta van en un paso aparte
+      paso_opc <- NULL
+      if (set$type == "dicotomias") {
+        o <- c(list(name = ed$name, value = ed_valor(set)), mr_leer_opciones(input, ed_pref()))
+        nuevo <- tryCatch(mr_set_opciones(d, o), error = function(e) e)
+        if (inherits(nuevo, "error")) return(showNotification(error_es(nuevo), type = "error", duration = 8))
+        ahora <- mrsets(nuevo)[[ed$name]]
+        if (!setequal(ahora$values, set$values) || !identical(ahora[mr_opciones_campos], set[mr_opciones_campos])) {
+          # el paso lleva siempre la categoría: si sustituye a uno anterior, no se vuelve a la de antes
+          paso_opc <- c(list(op = "mrset_opciones", name = ed$name, value = ahora$value),
+                        ahora[intersect(mr_opciones_campos, names(ahora))])
+        }
+      }
+      hay_edicion <- !identical(mrsets(x)[[ed$name]], set)
+      if (!hay_edicion && is.null(paso_opc)) {
         removeModal(); return(showNotification("No has cambiado nada.", type = "message"))
       }
-      e <- mr_edit_check(d, set, s)                                    # la versión normalizada es la que se guarda
-      s$relabel <- e$relabel; s$order <- e$order
-      if (ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_edit") && identical(prev$name, s$name))) {
-        removeModal()
-        showNotification("Conjunto editado. Se usa así en Explorar y en Analizar.", type = "message")
+      if (!is.null(paso_opc) &&
+          !ctx$upsert_step(paso_opc, same = function(prev) identical(prev$op, "mrset_opciones") && identical(prev$name, paso_opc$name))) {
+        return()
       }
+      if (hay_edicion) {
+        e <- mr_edit_check(d, set, s)                                  # la versión normalizada es la que se guarda
+        s$relabel <- e$relabel; s$order <- e$order
+        if (!ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_edit") && identical(prev$name, s$name))) return()
+      }
+      removeModal()
+      showNotification("Conjunto editado. Se usa así en Explorar y en Analizar.", type = "message")
     })
 
     # Juntar opciones de un conjunto ------------------------------------------------------
@@ -753,27 +831,41 @@ mod_datos_server <- function(id, ctx) {
       d <- data()
       if (t == "dicotomias") {
         vs <- intersect(input$mr_vars, names(d))
-        vals <- unique(unlist(lapply(vs, function(v) if (is.factor(d[[v]])) levels(d[[v]]) else as.character(sort(unique(stats::na.omit(d[[v]])))))))
+        vals <- mr_valores(d, vs)
         if (!length(vals)) return(NULL)
-        pre <- session$userData$mr_pre_value
-        marcado <- c("Sí", "Si", "1", "Mencionado", "Marcado", "Seleccionado", "Yes", "TRUE")
-        sel <- if (!is.null(pre) && pre %in% vals) pre else (vals[vals %in% marcado][1] %||% vals[1])
-        if (is.na(sel)) sel <- vals[1]
-        selectInput(ns("mr_value"), "Valor que cuenta como «marcado»", vals, selected = sel)
+        # lo ya elegido en esta ventana manda (esto se vuelve a dibujar al cambiar las variables); si no, lo propuesto
+        elegido <- intersect(session$userData$mr_valor, vals)
+        if (!length(elegido)) elegido <- intersect(session$userData$mr_pre_value, vals)
+        mr_valor_ui(ns("mr_value"), vals, if (length(elegido)) elegido else mr_valor_marcado(vals))
       } else if (t == "texto") {
         textInput(ns("mr_sep"), "Separador de las opciones", value = ";")
       }
     })
 
+    observeEvent(input$mr_value, session$userData$mr_valor <- mr_lista_valores(input$mr_value),
+                 ignoreNULL = FALSE, ignoreInit = TRUE)
+
+    output$mr_opc_valores <- renderUI({
+      d <- data()
+      vs <- intersect(input$mr_vars, names(d))
+      req(length(vs), input$mr_value)
+      mr_valores_ui(ns, "mr", d, vs, input$mr_value, isolate(list(nsnc = input$mr_nsnc, np = input$mr_np)))
+    })
+
     mr_draft <- reactive({
-      list(op = "mrset", name = trimws(input$mr_name %||% ""), label = trimws(input$mr_label %||% ""),
-           type = input$mr_type %||% "dicotomias", vars = input$mr_vars,
-           value = input$mr_value, sep = input$mr_sep %||% ";")
+      s <- list(op = "mrset", name = trimws(input$mr_name %||% ""), label = trimws(input$mr_label %||% ""),
+                type = input$mr_type %||% "dicotomias", vars = input$mr_vars,
+                value = input$mr_value, sep = input$mr_sep %||% ";")
+      if (s$type == "dicotomias") s <- c(s, mr_leer_opciones(input, "mr"))
+      s
     })
 
     output$mr_preview <- renderUI({
       s <- mr_draft()
       if (!length(s$vars)) return(NULL)
+      if (s$type == "dicotomias" && length(s$vars) > 1 && !length(mr_lista_valores(s$value))) {
+        return(p(class = "c-hint", "Elige las categorías que cuentan como «marcado» para ver la vista previa."))
+      }
       if (!nzchar(s$name)) s$name <- "vista_previa"
       x <- tryCatch(mr_add(data(), s), error = function(e) e)
       if (inherits(x, "error")) return(div(class = "c-msg-error", error_es(x)))
@@ -781,14 +873,17 @@ mod_datos_server <- function(id, ctx) {
       f <- mr_freq(x, set)
       vacias <- mr_empty_options(x, set)
       tab <- data.frame(Opción = f$opcion, n = fmt_int(round(f$n)), `% de casos` = fmt_pct(f$pct_casos), check.names = FALSE)
+      if (identical(set$base, "opcion")) tab$Base <- fmt_int(round(f$base))
       tagList(
         if (length(vacias$opciones)) div(class = "alert alert-warning py-2",
           tags$strong(if (length(vacias$opciones) == 1) "Una opción no tiene ninguna respuesta marcada"
                       else paste(length(vacias$opciones), "opciones no tienen ninguna respuesta marcada")),
           if (length(vacias$detalle)) tagList(": ", paste(vacias$detalle, collapse = "; "),
             ". Comprueba que el valor elegido es el que significa «marcado» en todas las variables.")),
-        div(tags$strong("Vista previa"), span(class = "small-2", paste0(" · ", fmt_int(round(attr(f, "casos"))), " casos con respuesta")),
-            div(style = "max-height:260px; overflow:auto", html_table(tab))))
+        div(tags$strong("Vista previa"), span(class = "small-2", paste0(" · ", fmt_int(round(attr(f, "casos"))), " casos con respuesta",
+                                                                       if (set$type == "dicotomias") paste0(" · ", mr_cuenta_txt(set$value)))),
+            div(style = "max-height:260px; overflow:auto", html_table(tab))),
+        mr_reparto_ui(x, set))
     })
 
     observeEvent(input$mr_create, {

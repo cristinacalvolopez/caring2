@@ -54,7 +54,7 @@ test_that("recorrido completo en el navegador", {
   # Explorar y guardar un gráfico
   js("Shiny.setInputValue('project-step', 'explorar', {priority:'event'})"); idle(2500)
   app$set_inputs(`project-explorar-mode` = "two"); idle(500)
-  app$set_inputs(`project-explorar-v1` = "internet", `project-explorar-v2` = "educ3"); idle(2500)
+  app$set_inputs(`project-explorar-fs` = "internet", `project-explorar-cs` = "educ3"); idle(2500)
   expect_match(app$get_text("#project-explorar-stats"), "Cramér")
   app$click("project-explorar-add_plot"); idle(3000)
 
@@ -80,5 +80,5 @@ test_that("recorrido completo en el navegador", {
   errores <- logs[grepl("Error", logs$message) & !grepl("Deprecated|deprecated", logs$message), ]
   expect_equal(nrow(errores), 0, info = paste(errores$message, collapse = "\n"))
   salida <- srv$read_output()
-  expect_false(grepl("Warning: Error|Execution halted", salida), info = salida)
+  expect_false(grepl("(Warning|Aviso): Error|Execution halted|Ejecución interrumpida", salida), info = salida)
 })

@@ -110,7 +110,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
       p(class = "c-hint", "Aplica la misma agrupación de categorías a varias variables (por ejemplo, una batería de preguntas ",
         "con las mismas respuestas). Se crea una variable nueva por cada una; las originales no se tocan."),
       selectizeInput(ns("rm_vars"), "Variables categóricas", vars_of(data(), "factor"), multiple = TRUE, width = "100%",
-                     options = list(placeholder = "Elige dos o más variables")),
+                     options = opciones_ordenadas("Elige dos o más variables")),
       group_adder_ui(ns("rm_vars_grp"), data()),
       uiOutput(ns("rm_body")),
       footer = tagList(modalButton("Cancelar"), actionButton(ns("rm_ok"), "Crear variables", class = "btn-primary"))))
@@ -120,7 +120,10 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     req(length(vs))
     lv <- unique(unlist(lapply(vs, function(v) levels(d[[v]]))))
     iguales <- all(vapply(vs, function(v) identical(levels(d[[v]]), levels(d[[vs[1]]])), logical(1)))
-    k <- max(2, min(10, input$rm_ngroups %||% 2))
+    n <- input$rm_ngroups %||% 2
+    req(!is.na(n), cancelOutput = TRUE)       # casilla vacía (se está escribiendo otro número): se deja lo que había
+    k <- max(2, min(10, n))
+    session$userData$n_grupos_rm <- k
     tagList(
       if (!iguales) div(class = "c-msg-warn mb-2", "Las variables no tienen exactamente las mismas categorías: se muestran todas juntas."),
       numericInput(ns("rm_ngroups"), "Número de grupos", value = k, min = 2, max = 10, width = "160px"),
@@ -140,7 +143,8 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
   observeEvent(input$rm_ok, {
     vs <- input$rm_vars
     if (length(vs) < 1) return(showNotification("Elige al menos una variable.", type = "error"))
-    k <- max(2, min(10, input$rm_ngroups %||% 2))
+    n <- input$rm_ngroups %||% 2                   # con la casilla vacía, los grupos que hay en pantalla
+    k <- if (is.na(n)) session$userData$n_grupos_rm %||% 2 else max(2, min(10, n))
     groups <- list()
     for (i in seq_len(k)) {
       items <- unlist(input[[paste0("rm_grp_", i)]])
@@ -163,7 +167,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
         "Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña ",
         tags$strong("Perdidos"), " de cada variable."),
       selectizeInput(ns("pv_vars"), "Variables (categóricas o numéricas)", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
-                     options = list(placeholder = "Elige una o más variables")),
+                     options = opciones_ordenadas("Elige una o más variables")),
       group_adder_ui(ns("pv_vars_grp"), data()),
       textInput(ns("pv_values"), "Valores perdidos", value = "", width = "100%",
                 placeholder = "por ejemplo: 98, 99, NS/NC (separados por comas o punto y coma)"),
@@ -248,7 +252,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
         "y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en ",
         "el historial y se deshace quitando el paso."),
       selectizeInput(ns("nl_vars"), "Variables categóricas", vars_of(d, "factor"), multiple = TRUE, width = "100%",
-                     options = list(placeholder = "Elige una o más variables")),
+                     options = opciones_ordenadas("Elige una o más variables")),
       div(class = "mb-2",
         if (length(con)) actionLink(ns("nl_all"), paste0("Elegir las ", length(con), " variables que tienen perdidos"))
         else span(class = "c-hint", "Ninguna variable categórica tiene casos perdidos.")),
@@ -298,7 +302,8 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     showModal(modalDialog(title = "Invertir escalas", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Da la vuelta a una escala: en una de 1 a 5, el 1 pasa a ser 5 y el 5 pasa a ser 1. ",
         "Sirve para que todos los ítems de un índice vayan en el mismo sentido."),
-      selectizeInput(ns("rev_vars"), "Variables (numéricas u ordinales)", vars_of(data(), "scale"), multiple = TRUE, width = "100%"),
+      selectizeInput(ns("rev_vars"), "Variables (numéricas u ordinales)", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
+                     options = opciones_ordenadas()),
       group_adder_ui(ns("rev_vars_grp"), data()),
       uiOutput(ns("rev_body")),
       checkboxInput(ns("rev_replace"), "Sustituir las variables originales (si no, se crean nuevas terminadas en _inv)", FALSE),
@@ -339,7 +344,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
       p(class = "c-hint", "Resume varias preguntas sobre lo mismo en una sola puntuación (media o suma). ",
         "El alfa de Cronbach indica si los ítems miden de forma coherente lo mismo (a partir de 0,70 se considera aceptable)."),
       selectizeInput(ns("ix_vars"), "Ítems del índice", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
-                     options = list(placeholder = "Elige dos o más variables")),
+                     options = opciones_ordenadas("Elige dos o más variables")),
       group_adder_ui(ns("ix_vars_grp"), data()),
       uiOutput(ns("ix_alpha")),
       div(class = "row g-2",
@@ -435,7 +440,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
           div(class = "col-md-6", selectInput(ns("mg_by_other"), "Identificador en el otro archivo", names(b),
                                               selected = intersect(c(claves, id_like_vars(b)), names(b))[1]))),
         selectizeInput(ns("mg_vars"), "Variables que se añaden", names(b), selected = setdiff(names(b), comunes),
-                       multiple = TRUE, width = "100%"),
+                       multiple = TRUE, width = "100%", options = opciones_ordenadas()),
         uiOutput(ns("mg_match"))))
   })
   output$mg_match <- renderUI({

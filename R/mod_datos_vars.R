@@ -14,6 +14,20 @@ var_display <- function(d, vars) {
   stats::setNames(vars, vapply(vars, function(v) { l <- var_label(d, v); if (identical(l, v)) v else paste0(l, " (", v, ")") }, ""))
 }
 
+# Lo que puede ir en un grupo, en el orden de la lista: las variables y los conjuntos de respuesta múltiple («mr:»).
+grupo_opciones <- function(d) {
+  vars <- var_display(d, names(d))
+  sets <- mrsets(d)
+  if (!length(sets)) return(vars)
+  nombres <- vapply(sets, function(s) {
+    n <- paste0("m.", s$name); l <- s$label %||% ""
+    if (nzchar(l) && !identical(l, n)) paste0(l, " (", n, ")") else n
+  }, "")
+  todo <- c(vars, stats::setNames(vg_claves_mr(d), nombres))
+  pos <- c(seq_along(vars), vapply(sets, function(s) suppressWarnings(min(match(s$vars, names(d)), na.rm = TRUE)) - 0.5, numeric(1)))
+  todo[order(pos)]
+}
+
 js_str <- function(x) as.character(jsonlite::toJSON(as.character(x), auto_unbox = TRUE))
 
 # Tipos a los que se puede pasar un grupo de variables (los mismos que en la pestaña Tipo de una variable)
@@ -22,8 +36,8 @@ tipos_var <- c("Categórica (sin orden)" = "categórica", "Ordinal (con orden)" 
 
 # Filas de la lista de variables: las variables y, intercalados, los conjuntos de respuesta múltiple
 # (con el prefijo «m.» y justo antes de la primera variable que los forma). `clave` identifica la fila (el
-# nombre de la variable o «mr:conjunto»); `nombre` es lo que se ve. Solo las variables se eligen con la
-# casilla; pulsar un conjunto abre su edición.
+# nombre de la variable o «mr:conjunto»); `nombre` es lo que se ve. La casilla marca variables y conjuntos
+# (para los grupos y para ocultar); pulsar un conjunto abre su edición.
 vars_rows <- function(d) {
   vi <- var_info(d)
   g <- vgroups(d)
@@ -40,9 +54,9 @@ vars_rows <- function(d) {
       data.frame(nombre = paste0("m.", s$name), etiqueta = s$label %||% "", tipo = "múltiple",
                  valores = if (is.null(m)) "—" else paste(ncol(m), if (ncol(m) == 1) "opción" else "opciones"),
                  # casos que no responden a ninguna opción del conjunto
-                 perdidos = if (is.null(m) || !ncol(m) || !nrow(m)) 0 else mean(is.na(m[[1]])),
-                 # en los grupos, el conjunto está si lo están todas sus variables
-                 grupos = paste(names(g)[vapply(g, function(x) all(s$vars %in% x$vars), logical(1))], collapse = ", "),
+                 perdidos = if (is.null(m) || !ncol(m) || !nrow(m)) 0 else mean(!mr_validos(m)),
+                 # en los grupos, el conjunto está si se metió él o si lo están todas sus variables
+                 grupos = paste(names(g)[vapply(g, function(x) vg_tiene_set(x$vars, s), logical(1))], collapse = ", "),
                  oculta = mr_is_hidden(s),                      # marca propia del conjunto, no la de sus variables
                  clave = paste0("mr:", s$name), es_mr = TRUE,
                  orden = if (is.finite(pos)) pos - 0.5 else nrow(vi) + 1, stringsAsFactors = FALSE)
@@ -68,6 +82,15 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   set_groups <- function(g) ctx$upsert_step(list(op = "vgroups",
     groups = unname(lapply(g, function(x) list(name = x$name, vars = as.character(x$vars))))))
   set_hidden <- function(h) ctx$upsert_step(list(op = "hidden", vars = as.character(intersect(names(data()), h))))
+  # los conjuntos se ocultan por sí mismos, uno a uno (paso mrset_hide)
+  set_sets_hidden <- function(claves, oculto) {
+    for (n in sub("^mr:", "", claves)) {
+      set <- mrsets(data())[[n]]
+      if (is.null(set) || identical(mr_is_hidden(set), oculto)) next
+      ctx$upsert_step(list(op = "mrset_hide", name = n, hidden = oculto),
+                      same = function(prev) identical(prev$op, "mrset_hide") && identical(prev$name, n))
+    }
+  }
 
   # Lista ----------------------------------------------------------------------------------
   vinfo <- reactive(vars_rows(data()))      # variables y conjuntos (ver vars_rows)
@@ -86,7 +109,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       en_grupo <- function(k) vapply(seq_len(nrow(vi)), function(i) {
         if (!vi$es_mr[i]) return(vi$nombre[i] %in% g[[k]]$vars)
         s <- sets[[sub("^mr:", "", vi$clave[i])]]
-        !is.null(s) && all(s$vars %in% g[[k]]$vars)
+        !is.null(s) && vg_tiene_set(g[[k]]$vars, s)
       }, logical(1))
       dentro <- lapply(gf, en_grupo)
       keep <- if (identical(input$gmode, "todos")) Reduce(`&`, dentro) else Reduce(`|`, dentro)
@@ -141,12 +164,13 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   observeEvent(sel(), session$sendCustomMessage("caring-current-row", list(id = ns("vars"), name = sel() %||% "")),
                ignoreNULL = FALSE)
 
-  selected <- reactive({
+  marcadas <- reactive({                                # claves de las filas con la casilla: variables y conjuntos
     idx <- reactable::getReactableState("vars", "selected")
     vt <- vtable()
     if (!length(idx)) return(character())
-    intersect(vt$clave[idx[idx <= nrow(vt)]], names(data()))        # los conjuntos no cuentan: solo variables
+    intersect(vt$clave[idx[idx <= nrow(vt)]], c(names(data()), vg_claves_mr(data())))
   })
+  selected <- reactive(intersect(marcadas(), names(data())))        # solo las variables
   clear_sel <- function() reactable::updateReactable("vars", selected = NA)
   select_vars <- function(vs) {
     vt <- vtable()
@@ -191,10 +215,12 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   # Barra de acciones sobre la selección --------------------------------------------------------
   output$bulk <- renderUI({
-    s <- selected()
-    if (!length(s)) return(NULL)
+    todo <- marcadas()
+    if (!length(todo)) return(NULL)
+    s <- selected(); ms <- setdiff(todo, s)              # variables y conjuntos marcados
     d <- data()
     g <- vgroups(d)
+    sets <- mrsets(d)[sub("^mr:", "", ms)]
     act <- function(a, id = "") sprintf("caringAction('%s', %s, '%s', event)", ns("bulk"), js_str(id), a)
     btn <- function(label, a, cls = "", aria = NULL) tags$button(type = "button", class = paste("btn btn-sm c-bulk-btn", cls),
                                                                  onclick = act(a), `aria-label` = aria, label)
@@ -203,10 +229,12 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       tags$button(class = "btn btn-sm c-bulk-btn dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
                   `data-bs-popper-config` = '{"strategy":"fixed"}', label),
       tags$ul(class = "dropdown-menu", items))
-    en <- names(g)[vapply(g, function(x) any(s %in% x$vars), logical(1))]
+    en <- names(g)[vapply(g, function(x) any(s %in% x$vars) || any(vapply(sets, function(set) vg_tiene_set(x$vars, set), TRUE)),
+                          logical(1))]
     edit <- ctx$can_edit()
     div(class = "c-bulk", role = "region", `aria-label` = "Acciones con las variables seleccionadas",
-      span(class = "c-bulk-n", tags$strong(length(s)), if (length(s) == 1) " seleccionada" else " seleccionadas"),
+      span(class = "c-bulk-n", tags$strong(length(todo)), if (length(todo) == 1) " seleccionada" else " seleccionadas",
+           if (length(ms)) paste0(" (", length(ms), if (length(ms) == 1) " conjunto)" else " conjuntos)")),
       div(class = "c-bulk-actions",
         if (edit) menu("Añadir a un grupo", tagList(
           lapply(names(g), function(k) item(k, "add", k)),
@@ -214,11 +242,12 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
           item("Nuevo grupo con estas variables…", "newgroup"))),
         if (edit && length(en)) menu("Quitar de un grupo", lapply(en, function(k) item(k, "remove", k))),
         if (edit) btn("Ocultar", "hide"),
-        if (edit && any(s %in% hidden_vars(d))) btn("Mostrar", "show"),
-        if (edit) btn("Renombrar…", "rename"),
-        if (edit) menu("Cambiar tipo", lapply(names(tipos_var), function(k) item(k, "type", tipos_var[[k]]))),
-        if (edit) menu("Mover", tagList(item("Al principio", "top"), item("Al final", "bottom"))),
-        if (edit) btn("Eliminar", "drop", "c-bulk-danger"),
+        if (edit && (any(s %in% hidden_vars(d)) || any(vapply(sets, mr_is_hidden, TRUE)))) btn("Mostrar", "show"),
+        # renombrar, cambiar el tipo, mover y eliminar son cosa de variables: con solo conjuntos no se ofrecen
+        if (edit && length(s)) btn("Renombrar…", "rename"),
+        if (edit && length(s)) menu("Cambiar tipo", lapply(names(tipos_var), function(k) item(k, "type", tipos_var[[k]]))),
+        if (edit && length(s)) menu("Mover", tagList(item("Al principio", "top"), item("Al final", "bottom"))),
+        if (edit && length(s)) btn("Eliminar", "drop", "c-bulk-danger"),
         btn("✕", "clear", aria = "Quitar la selección")))
   })
 
@@ -226,25 +255,35 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     a <- input$bulk
     if (a$action == "clear") return(clear_sel())
     if (ro()) return()
-    s <- selected()
-    req(length(s))
+    todo <- marcadas()
+    s <- selected(); ms <- setdiff(todo, s)
+    req(length(todo))
+    if (a$action %in% c("rename", "type", "top", "bottom", "drop")) req(length(s))
     d <- data()
     g <- vgroups(d)
     switch(a$action,
       add = {
         req(a$id %in% names(g))
-        g[[a$id]]$vars <- union(g[[a$id]]$vars, s)
+        g[[a$id]]$vars <- union(g[[a$id]]$vars, todo)
         if (set_groups(g)) showNotification(paste0("Añadidas al grupo «", a$id, "»."), type = "message")
       },
       remove = {
         req(a$id %in% names(g))
-        g[[a$id]]$vars <- setdiff(g[[a$id]]$vars, s)
+        quedan <- setdiff(g[[a$id]]$vars, todo)
+        # un conjunto es del grupo mientras estén todas sus variables: al quitarlo salen también ellas
+        for (set in mrsets(d)[sub("^mr:", "", ms)]) if (vg_tiene_set(quedan, set)) quedan <- setdiff(quedan, set$vars)
+        g[[a$id]]$vars <- quedan
         if (set_groups(g)) showNotification(paste0("Quitadas del grupo «", a$id, "»."), type = "message")
       },
-      newgroup = group_modal(vars = s),
-      hide = if (set_hidden(union(hidden_vars(d), s)))
-        showNotification("Ocultas: siguen en los datos, pero no se ofrecen en los análisis.", type = "message"),
-      show = set_hidden(setdiff(hidden_vars(d), s)),
+      newgroup = group_modal(vars = todo),
+      hide = if (!length(s) || set_hidden(union(hidden_vars(d), s))) {
+        set_sets_hidden(ms, TRUE)
+        showNotification("Ocultas: siguen en los datos, pero no se ofrecen en los análisis.", type = "message")
+      },
+      show = {
+        if (any(s %in% hidden_vars(d))) set_hidden(setdiff(hidden_vars(d), s))
+        set_sets_hidden(ms, FALSE)
+      },
       rename = regex_modal("sel", s),
       type = {
         tipo <- a$id
@@ -298,18 +337,21 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
                         "en Explorar, Analizar y las herramientas. Una variable puede estar en varios grupos."),
       if (length(g)) tags$ul(class = "list-unstyled mb-2", lapply(names(g), function(k) {
         vs <- g[[k]]$vars
-        oc <- length(vs) && all(vs %in% h)
+        vv <- intersect(vs, names(d)); ms <- setdiff(vs, vv)           # variables y conjuntos del grupo
+        oc <- length(vs) && all(vv %in% h) && all(vapply(mrsets(d)[sub("^mr:", "", ms)], mr_is_hidden, TRUE))
+        cuantos <- paste(c(if (length(vv) || !length(ms)) paste(length(vv), if (length(vv) == 1) "variable" else "variables"),
+                           if (length(ms)) paste(length(ms), if (length(ms) == 1) "conjunto" else "conjuntos")), collapse = " y ")
         tags$li(class = "c-vg-item",
           div(class = "d-flex justify-content-between align-items-start gap-2",
-            div(tags$strong(k), span(class = "small-2", paste0(" · ", length(vs), if (length(vs) == 1) " variable" else " variables",
-                                                               if (oc) " · ocultas"))),
+            div(tags$strong(k), span(class = "small-2", paste0(" · ", cuantos, if (oc) " · ocultas"))),
             div(class = "c-vg-acts small-2",
               link(if (k %in% gf) "filtrando" else "filtrar", k, "filter", paste("Filtrar la lista por", k)),
               link("seleccionar", k, "select", paste("Seleccionar las variables de", k)),
               if (edit) link(if (oc) "mostrar" else "ocultar", k, if (oc) "show" else "hide"),
               if (edit) link("editar", k, "edit", paste("Editar el grupo", k)),
               if (edit) link("quitar", k, "drop", paste("Quitar el grupo", k)))),
-          div(class = "small-2 c-vg-vars", paste(utils::head(vs, 12), collapse = ", "), if (length(vs) > 12) ", …"))
+          div(class = "small-2 c-vg-vars", paste(utils::head(sub("^mr:", "m.", vs), 12), collapse = ", "),
+              if (length(vs) > 12) ", …"))
       })),
       if (length(sug)) tags$details(class = "c-mr-sug mt-2",
         tags$summary(tags$strong("Grupos propuestos"), paste0(" (", length(sug), ")")),
@@ -335,8 +377,15 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     }
     if (ro()) return()
     switch(a$action,
-      hide = set_hidden(union(hidden_vars(d), g[[a$id]]$vars)),
-      show = set_hidden(setdiff(hidden_vars(d), g[[a$id]]$vars)),
+      hide = {
+        vs <- g[[a$id]]$vars
+        if (!any(vs %in% names(d)) || set_hidden(union(hidden_vars(d), vs))) set_sets_hidden(setdiff(vs, names(d)), TRUE)
+      },
+      show = {
+        vs <- g[[a$id]]$vars
+        if (any(vs %in% names(d))) set_hidden(setdiff(hidden_vars(d), vs))
+        set_sets_hidden(setdiff(vs, names(d)), FALSE)
+      },
       edit = group_modal(a$id, g[[a$id]]$vars, old = a$id),
       drop = { g[[a$id]] <- NULL; if (set_groups(g)) gfilter(setdiff(gfilter(), a$id)) },
       suggest = {
@@ -353,12 +402,14 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     showModal(modalDialog(title = if (is.null(old)) "Nuevo grupo de variables" else "Editar el grupo", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Un grupo no cambia los datos: sirve para encontrar y elegir juntas las variables que van juntas. ",
         "Una variable puede estar en varios grupos. Queda en el historial y se puede quitar."),
+      p(class = "c-hint", "El orden en que queden aquí (puedes arrastrarlas) es el que tendrán al añadir el grupo a un análisis."),
       textInput(ns("vg_name"), "Nombre del grupo", value = name, placeholder = "Sociodemográficas"),
-      selectizeInput(ns("vg_vars"), "Variables", choices = var_display(d, names(d)), selected = vars, multiple = TRUE,
-                     width = "100%", options = list(plugins = list("remove_button", "drag_drop"), placeholder = "Elige las variables…")),
+      selectizeInput(ns("vg_vars"), if (length(mrsets(d))) "Variables y conjuntos de respuesta múltiple" else "Variables",
+                     choices = elegidas_primero(grupo_opciones(d), vars), selected = vars,
+                     multiple = TRUE, width = "100%", options = opciones_ordenadas("Elige las variables…")),
       footer = tagList(modalButton("Cancelar"), actionButton(ns("vg_save"), "Guardar", class = "btn-primary"))))
   }
-  observeEvent(input$vg_new, { if (!ro()) group_modal(vars = selected()) })
+  observeEvent(input$vg_new, { if (!ro()) group_modal(vars = marcadas()) })
 
   observeEvent(input$vg_save, {
     nm <- trimws(input$vg_name %||% "")
@@ -424,7 +475,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     switch(input$rx_scope %||% "all",
       visible = shown_vars(d),
       sel = intersect(names(d), session$userData$rx_sel %||% character()),
-      group = vgroup_vars(d, input$rx_group %||% ""),
+      group = intersect(vgroup_vars(d, input$rx_group %||% ""), names(d)),
       names(d))
   })
 

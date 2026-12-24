@@ -158,14 +158,16 @@ mod_admin_server <- function(id, con, state, base_url) {
       req(is_admin())
       set_setting(con, "registro_abierto", isTRUE(input$s_registro))
       set_setting(con, "verificar_correo", isTRUE(input$s_verificar))
-      set_setting(con, "max_mb", max(1, input$s_max %||% 200))
+      # una casilla vacía llega como NA: no se guarda y queda el valor que había
+      numero <- function(clave, x, minimo) if (isTRUE(is.finite(x))) set_setting(con, clave, max(minimo, x))
+      numero("max_mb", input$s_max, 1)
       apply_upload_limit(con)
-      set_setting(con, "cuota_mb", max(10, input$s_cuota %||% 2048))
+      numero("cuota_mb", input$s_cuota, 10)
       if (isTRUE(input$s_max > input$s_cuota)) {
         showNotification("Ojo: el tamaño máximo por archivo es mayor que la cuota por usuario.", type = "warning", duration = 8)
       }
-      set_setting(con, "invitados_horas", max(1, input$s_invitados %||% 24))
-      set_setting(con, "inactivas_anios", max(1, input$s_inactivas %||% 2))
+      numero("invitados_horas", input$s_invitados, 1)
+      numero("inactivas_anios", input$s_inactivas, 1)
       audit(con, state$user$id, "admin_ajustes")
       v(v() + 1)
       showNotification("Ajustes guardados.", type = "message")

@@ -121,5 +121,5 @@ test_that("recorrer las variables en el navegador: orden de la tabla, marcadas y
   pulsar(-1); expect_equal(pagina(), 0)
 
   salida <- srv$read_output()
-  expect_false(grepl("Warning: Error|Execution halted", salida), info = salida)
+  expect_false(grepl("(Warning|Aviso): Error|Execution halted|Ejecución interrumpida", salida), info = salida)
 })

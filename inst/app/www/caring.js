@@ -500,3 +500,12 @@
     mark(m.id);
   });
 })();
+
+// Cajas de varias variables (selectize múltiple): un aspa arriba a la derecha para quitarlas todas. Solo se ve cuando
+// la caja tiene alguna (selectize marca entonces el cuadro con «has-items»; ver caring.css).
+window.caringAspa = function (sel) {
+  var aspa = $('<button type="button" class="c-vaciar" title="Quitar todas" aria-label="Quitar todas las variables">&times;</button>');
+  aspa.on("mousedown", function (e) { e.preventDefault(); e.stopPropagation(); });     // sin abrir el desplegable
+  aspa.on("click", function (e) { e.preventDefault(); e.stopPropagation(); sel.clear(); sel.close(); });
+  sel.$wrapper.append(aspa);
+};

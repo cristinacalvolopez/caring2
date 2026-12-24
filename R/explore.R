@@ -221,9 +221,10 @@ reordenar_categorias <- function(d, vars, weight = NULL, orden = "original", fin
 }
 
 # Las opciones (columnas 0/1) de un conjunto de respuesta múltiple, ordenadas por cuántos casos las marcan.
-mr_reordenar <- function(m, w, orden, finales = TRUE) {
+mr_reordenar <- function(m, w, orden, finales = TRUE, extras = attr(m, "extras")) {
   if (!orden %in% c("desc", "asc") || ncol(m) < 2) return(m)
-  m[, orden_pos(colSums(m * w), orden, colnames(m), finales), drop = FALSE]
+  n <- colSums(as.matrix(m) * w, na.rm = TRUE)
+  m[, orden_pos(n, orden, mr_nombres_orden(colnames(m), extras), finales), drop = FALSE]
 }
 
 # Una variable ----------------------------------------------------------------------
@@ -310,7 +311,7 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
   w <- w0
   if (isTRUE(listwise)) {
     valido <- Reduce(`&`, lapply(vars, function(v) {
-      if (startsWith(v, "mr:")) stats::complete.cases(mr_incidences(d, mr_find(d, v))) else !is.na(d[[v]])
+      if (startsWith(v, "mr:")) mr_validos(mr_incidences(d, mr_find(d, v))) else !is.na(d[[v]])
     }))
     w <- ifelse(valido, w0, 0)
     if (!any(w > 0)) stop("Ningún caso tiene datos en todas las variables elegidas.")
@@ -341,10 +342,11 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
       s <- mr_find(d, v)
       lab <- mr_label(s)
       m <- mr_freq(d, s, w)
-      if (orden %in% c("desc", "asc") && nrow(m) > 1) m <- m[orden_pos(m$n, orden, m$opcion, finales), , drop = FALSE]
       casos <- attr(m, "casos"); nas <- attr(m, "sin_respuesta"); tot <- casos + nas
-      # % sobre todos los casos y % sobre los que responden al conjunto (el equivalente a «% válido»); suman más de 100 %
-      f <- fila(lab, m$opcion, m$n, m$n / tot, m$n / casos, "pct")
+      nombres <- mr_nombres_orden(m$opcion, attr(m, "extras"))
+      if (orden %in% c("desc", "asc") && nrow(m) > 1) m <- m[orden_pos(m$n, orden, nombres, finales), , drop = FALSE]
+      # % sobre todos los casos y % sobre los que responden (el equivalente a «% válido»); suman más de 100 %
+      f <- fila(lab, m$opcion, m$n, m$n / tot, m$pct_casos, "pct")
     }
     if (nas > 0 && !isFALSE(perdidos)) f <- rbind(f, fila(lab, "Perdidos", nas, nas / tot, NA_real_, "pct", "perdidos"))
     if (isTRUE(totales)) f <- rbind(f, fila(lab, "Total", tot, 1, NA_real_, "pct", "total"))
@@ -374,6 +376,11 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
   stats <- paste0("En las categóricas: casos (n), % sobre todos los casos y % sin contar los perdidos. ",
                   "En las numéricas: casos válidos (n), media y desviación típica. ",
                   if (any(tipos == "mr")) "En los conjuntos de respuesta múltiple: casos que marcan cada opción, su % sobre todos los casos y su % sobre los que responden (suman más de 100 %). ",
+                  paste0(vapply(vars[tipos == "mr"], function(v) {
+                    s <- mr_find(d, v)
+                    nota <- mr_nota(s)
+                    if (nzchar(nota)) paste0("En «", mr_label(s), "»:", nota, " ") else ""
+                  }, ""), collapse = ""),
                   if (isTRUE(totales)) "El total de cada variable cuenta todos sus casos, también los perdidos aunque su fila no se muestre. ",
                   if (nzchar(wtxt)) "Con ponderación, n son casos ponderados. ",
                   if (isTRUE(listwise)) "Solo se han usado los casos con datos en todas las variables, así que n es el mismo en todas y no hay perdidos. ",
@@ -560,7 +567,7 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
     return(explore_cruces(d, spec$filas, spec$columnas, weight = w, estadistico = spec$estadistico %||% "pct_col",
                           cols = spec$cols, ponderado = !isFALSE(spec$ponderado), orden = orden, finales = fin,
                           ordinales = ord, cubo = cubo, mostrar = spec$mostrar,
-                          asteriscos = spec$asteriscos %||% "resto"))
+                          asteriscos = spec$asteriscos %||% "resto", simbolos = spec$simbolos))
   }
   if (identical(spec$mode, "two")) {
     if (identical(v1, v2)) stop("Elige dos variables distintas.")
@@ -656,9 +663,20 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
     ft <- flextable::bg(ft, i = cab, bg = tc$low, part = "body")
     ft <- flextable::border(ft, i = cab, border.top = officer::fp_border(color = "#C6C6C6", width = 1.5), part = "body")
   }
-  # casillas que difieren de la referencia (cruces múltiples): en cursiva
+  # casillas que difieren de la referencia (cruces múltiples): asteriscos en color, o en cursiva si no los lleva
   sig <- attr(tab, "sig_celdas", exact = TRUE)
-  if (!is.null(sig)) for (i in which(rowSums(sig) > 0)) ft <- flextable::italic(ft, i = i, j = which(sig[i, ] > 0), part = "body")
+  if (!is.null(sig) && isTRUE(attr(tab, "sig_ast", exact = TRUE))) {
+    letra <- function(...) officer::fp_text(font.family = "Arial", font.size = 10, ...)
+    for (i in which(rowSums(sig != 0) > 0)) for (j in which(sig[i, ] != 0)) {
+      v <- as.character(tab[i, j])
+      ft <- flextable::compose(ft, i = i, j = j, part = "body", value = flextable::as_paragraph(
+        flextable::as_chunk(sub("[*]+$", "", v), props = letra()),
+        flextable::as_chunk(strrep("*", abs(sig[i, j])),
+                            props = letra(bold = TRUE, color = cruces_colores[[if (sig[i, j] > 0) "arriba" else "abajo"]]))))
+    }
+  } else if (!is.null(sig)) {
+    for (i in which(rowSums(sig != 0) > 0)) ft <- flextable::italic(ft, i = i, j = which(sig[i, ] != 0), part = "body")
+  }
   ft <- flextable::autofit(ft)
   ft
 })
@@ -678,15 +696,16 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
   w <- weights_of(d, weight)
   f <- mr_freq(d, s, w)
   opciones0 <- f$opcion                                       # orden original de las opciones: fija su color
+  casos <- attr(f, "casos"); resp <- attr(f, "respuestas"); sin_respuesta <- attr(f, "sin_respuesta")
   if (orden %in% c("desc", "asc") && nrow(f) > 1) {
-    ats <- attributes(f)[c("casos", "respuestas", "sin_respuesta")]
-    f <- f[orden_pos(f$n, orden, f$opcion, finales), , drop = FALSE]; rownames(f) <- NULL
-    for (a in names(ats)) attr(f, a) <- ats[[a]]
+    nombres <- mr_nombres_orden(f$opcion, attr(f, "extras"))
+    f <- f[orden_pos(f$n, orden, nombres, finales), , drop = FALSE]; rownames(f) <- NULL
   }
-  casos <- attr(f, "casos"); resp <- attr(f, "respuestas")
+  # con la base por pregunta, los % de casos de las opciones no se pueden sumar
+  por_opcion <- identical(s$base, "opcion")
   tab <- data.frame(Opción = f$opcion, n = fmt_int(round(f$n)), `% de casos` = fmt_pct(f$pct_casos),
-                    `% de respuestas` = fmt_pct(f$pct_resp), check.names = FALSE)
-  tab <- rbind(tab, data.frame(Opción = "Total", n = fmt_int(round(resp)), `% de casos` = fmt_pct(resp / casos),
+                    `% de respuestas` = ifelse(is.na(f$pct_resp), "–", fmt_pct(f$pct_resp)), check.names = FALSE)
+  tab <- rbind(tab, data.frame(Opción = "Total", n = fmt_int(round(resp)), `% de casos` = if (por_opcion) "–" else fmt_pct(resp / casos),
                                `% de respuestas` = "100,0 %", check.names = FALSE))
   pd <- data.frame(cat = factor(f$opcion, levels = f$opcion), pct = f$pct_casos, n = f$n)
   attr(pd$cat, "orden_color") <- opciones0
@@ -699,8 +718,8 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
        table = tab, plot = p,
        stats = paste0("Cada caso marca de media ", fmt_num(resp / casos), " opciones. El % de casos suma más de 100 % ",
                       "porque se puede marcar más de una opción",
-                      if (attr(f, "sin_respuesta") > 0) paste0("; ", fmt_int(round(attr(f, "sin_respuesta"))), " casos no responden al conjunto") else "",
-                      "."))
+                      if (sin_respuesta > 0) paste0("; ", fmt_int(round(sin_respuesta)), " casos no responden al conjunto") else "",
+                      ".", mr_nota(s)))
 }
 
 # Conjunto (en filas) según una variable categórica (en columnas): % de casos de cada grupo.
@@ -710,24 +729,31 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   if (!is.factor(d[[vc]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica.")
   w <- weights_of(d, weight)
   m <- mr_incidences(d, s)
-  ok <- stats::complete.cases(m) & !is.na(d[[vc]])
+  extras <- attr(m, "extras")
+  ok <- mr_validos(m) & !is.na(d[[vc]])
   m <- m[ok, , drop = FALSE]; g <- droplevels(d[[vc]][ok]); ww <- w[ok]
   opciones0 <- names(m)                                       # orden original de las opciones: fija su color
-  m <- mr_reordenar(m, ww, orden, finales)
+  m <- mr_reordenar(m, ww, orden, finales, extras)
+  X <- as.matrix(m); E <- !is.na(X); X[!E] <- 0               # E: quién cuenta en la base de cada opción
   casos_g <- tapply(ww, g, sum)
-  n_og <- sapply(levels(g), function(l) colSums(m[g == l, , drop = FALSE] * ww[g == l]))
-  if (is.null(dim(n_og))) n_og <- matrix(n_og, nrow = ncol(m), dimnames = list(names(m), levels(g)))
-  pct <- sweep(n_og, 2, casos_g, "/")
-  tot <- colSums(m * ww) / sum(ww)
+  por_grupo <- function(M) {
+    r <- sapply(levels(g), function(l) colSums(M[g == l, , drop = FALSE] * ww[g == l]))
+    if (is.null(dim(r))) r <- matrix(r, nrow = ncol(M), dimnames = list(colnames(M), levels(g)))
+    r
+  }
+  n_og <- por_grupo(X)
+  pct <- n_og / por_grupo(E * 1)
+  tot <- colSums(X * ww) / colSums(E * ww)
   # prueba χ² de cada opción (marcada / no marcada) frente a los grupos
-  p_opt <- vapply(seq_len(ncol(m)), function(j) {
-    if (length(unique(m[[j]])) < 2) return(NA_real_)
-    chisq_w(factor(m[[j]], levels = 0:1), g, if (!is.null(weight) && nzchar(weight)) ww)$p
+  p_opt <- vapply(seq_len(ncol(X)), function(j) {
+    si <- E[, j]; gj <- droplevels(g[si])
+    if (length(unique(X[si, j])) < 2 || nlevels(gj) < 2) return(NA_real_)
+    chisq_w(factor(X[si, j], levels = 0:1), gj, if (!is.null(weight) && nzchar(weight)) ww[si])$p
   }, numeric(1))
   marca <- ifelse(is.na(p_opt), "", ifelse(p_opt < 0.001, " ***", ifelse(p_opt < 0.01, " **", ifelse(p_opt < 0.05, " *", ""))))
   cell <- function(pr, n) if (counts) paste0(fmt_pct(pr), " (", fmt_int(round(n)), ")") else fmt_pct(pr)
   tabm <- matrix(cell(pct, n_og), nrow = nrow(pct), dimnames = list(paste0(rownames(pct), marca), colnames(pct)))
-  tabm <- cbind(tabm, Total = cell(tot, colSums(m * ww)))
+  tabm <- cbind(tabm, Total = cell(tot, colSums(X * ww)))
   tabm <- rbind(tabm, `Casos (n)` = fmt_int(round(c(casos_g, sum(ww)))))
   tab <- cbind(stats::setNames(data.frame(rownames(tabm), check.names = FALSE), mr_label(s)),
                as.data.frame(tabm, check.names = FALSE, stringsAsFactors = FALSE))
@@ -745,7 +771,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
        table = tab, plot = p,
        stats = paste0(sig, " de ", length(p_opt), " opciones difieren entre grupos de forma significativa ",
                       "(χ² de cada opción; * p < 0,05, ** p < 0,01, *** p < 0,001). ",
-                      "Cada columna suma más de 100 % porque se puede marcar más de una opción."))
+                      "Cada columna suma más de 100 % porque se puede marcar más de una opción.", mr_nota(s)))
 }
 
 # Conjunto (en filas) según una variable numérica: para cada opción, el resumen de la variable
@@ -756,15 +782,18 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   if (!is.numeric(d[[vn]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica o numérica.")
   w <- weights_of(d, weight)
   m <- mr_incidences(d, s)
-  ok <- stats::complete.cases(m) & !is.na(d[[vn]])
+  extras <- attr(m, "extras")
+  ok <- mr_validos(m) & !is.na(d[[vn]])
   m <- m[ok, , drop = FALSE]; x <- d[[vn]][ok]; ww <- w[ok]
   opciones0 <- names(m)                                       # orden original de las opciones: fija su color
-  m <- mr_reordenar(m, ww, orden, finales)
+  m <- mr_reordenar(m, ww, orden, finales, extras)
   opts <- names(m)
   res <- lapply(seq_along(opts), function(j) {
-    si <- m[[j]] == 1; no <- !si
+    si <- !is.na(m[[j]]) & m[[j]] == 1; no <- !is.na(m[[j]]) & m[[j]] == 0
+    k <- si | no                                              # quienes cuentan en esta opción
     p <- if (sum(si) > 1 && sum(no) > 1) tryCatch(
-      summary(stats::lm(x ~ si, weights = ww))$coefficients[2, 4], error = function(e) NA_real_) else NA_real_
+      summary(stats::lm(y ~ marca, data.frame(y = x[k], marca = si[k], peso = ww[k]), weights = peso))$coefficients[2, 4],
+      error = function(e) NA_real_) else NA_real_
     list(n = sum(si), media = if (any(si)) sum(ww[si] * x[si]) / sum(ww[si]) else NA_real_,
          mediana = wq(x[si], ww[si], 0.5), sd = wsd(x[si], ww[si]),
          media_no = if (any(no)) sum(ww[no] * x[no]) / sum(ww[no]) else NA_real_, p = p)
@@ -781,7 +810,7 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   names(tot) <- cols
   tab <- rbind(tab, tot)
   con_casos <- which(g("n") > 0)
-  pd <- do.call(rbind, lapply(con_casos, function(j) { si <- m[[j]] == 1
+  pd <- do.call(rbind, lapply(con_casos, function(j) { si <- which(m[[j]] == 1)
     data.frame(x = x[si], g = opts[j], w = ww[si], stringsAsFactors = FALSE) }))
   pd$g <- factor(pd$g, levels = opts[con_casos])
   attr(pd$g, "orden_color") <- opciones0
@@ -794,7 +823,8 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p,
        stats = paste0("En ", sig, " de ", sum(!is.na(p_opt)), " opciones la media difiere de forma significativa entre quienes la marcan y quienes no ",
-                      "(* p < 0,05, ** p < 0,01, *** p < 0,001). Un mismo caso puede estar en varias filas porque se puede marcar más de una opción."))
+                      "(* p < 0,05, ** p < 0,01, *** p < 0,001). Un mismo caso puede estar en varias filas porque se puede marcar más de una opción.",
+                      mr_nota(s)))
 }
 
 # Dos conjuntos: entre los casos que marcan cada opción del primero (filas), el % que marca cada
@@ -804,17 +834,19 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
   if (identical(s1$name, s2$name)) stop("Elige dos conjuntos distintos.")
   w <- weights_of(d, weight)
   m1 <- mr_incidences(d, s1); m2 <- mr_incidences(d, s2)
-  ok <- stats::complete.cases(m1) & stats::complete.cases(m2)
+  ok <- mr_validos(m1) & mr_validos(m2)
   A <- as.matrix(m1[ok, , drop = FALSE]); B <- as.matrix(m2[ok, , drop = FALSE]); ww <- w[ok]
   opciones0 <- colnames(A)                                    # orden original de las opciones: fija su color
-  A <- mr_reordenar(A, ww, orden, finales); B <- mr_reordenar(B, ww, orden, finales)
+  A <- mr_reordenar(A, ww, orden, finales, attr(m1, "extras")); B <- mr_reordenar(B, ww, orden, finales, attr(m2, "extras"))
+  EB <- (!is.na(B)) * 1                                       # quién cuenta en la base de cada columna
+  A[is.na(A)] <- 0; B[is.na(B)] <- 0
   n_ij <- t(A * ww) %*% B
   n_i <- colSums(A * ww); n_j <- colSums(B * ww); N <- sum(ww)
-  pct <- sweep(n_ij, 1, n_i, "/"); pct[!is.finite(pct)] <- 0
+  pct <- n_ij / (t(A * ww) %*% EB); pct[!is.finite(pct)] <- 0
   cell <- function(pr, n) if (counts) paste0(fmt_pct(pr), " (", fmt_int(round(n)), ")") else fmt_pct(pr)
   tm <- matrix(cell(pct, n_ij), nrow = nrow(pct), dimnames = list(colnames(A), colnames(B)))
   tm <- cbind(tm, `Casos (n)` = fmt_int(round(n_i)))
-  tm <- rbind(tm, Total = c(cell(n_j / N, n_j), fmt_int(round(N))))
+  tm <- rbind(tm, Total = c(cell(n_j / colSums(EB * ww), n_j), fmt_int(round(N))))
   tab <- cbind(stats::setNames(data.frame(rownames(tm), check.names = FALSE), mr_label(s1)),
                as.data.frame(tm, check.names = FALSE, stringsAsFactors = FALSE))
   rownames(tab) <- NULL
@@ -830,7 +862,9 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
        table = tab, plot = p,
        stats = paste0("Entre los casos que marcan cada opción de «", mr_label(s1), "» (fila), el % que marca cada opción de «", mr_label(s2),
                       "» (columna). Las filas suman más de 100 % porque se puede marcar más de una opción. ",
-                      "Solo cuentan los ", fmt_int(round(sum(ok))), " casos que responden a los dos conjuntos."))
+                      "Solo cuentan los ", fmt_int(round(sum(ok))), " casos que responden a los dos conjuntos.",
+                      paste0(vapply(list(s1, s2), function(s) if (nzchar(mr_nota(s))) paste0(" En «", mr_label(s), "»:", mr_nota(s)) else "", ""),
+                             collapse = "")))
 }
 
 # Tres variables: la relación entre dos variables dentro de cada categoría de una

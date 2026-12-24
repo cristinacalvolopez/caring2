@@ -85,9 +85,9 @@ mod_redes_server <- function(id, ctx) {
       multi <- function(choices, label, help) {
         session$userData$vars_choices <- choices
         tagList(
-          selectizeInput(ns("vars"), label, choices = choices, multiple = TRUE,
+          selectizeInput(ns("vars"), label, choices = elegidas_primero(choices, prev), multiple = TRUE,
                          selected = intersect(prev, choices),
-                         options = list(plugins = list("remove_button"), placeholder = "Elige variables…")),
+                         options = opciones_ordenadas("Elige variables…")),
           group_adder_ui(ns("vars_grp"), d),
           p(class = "c-hint", style = "margin-top:-8px", help))
       }
@@ -123,11 +123,13 @@ mod_redes_server <- function(id, ctx) {
             div(class = "mt-2",
               tags$strong(class = "small-2", "Regresión"),
               selectInput(ns("sb_dep"), "Variable explicada", c(nums, cats)),
-              selectizeInput(ns("sb_indep"), "Variables explicativas", c(nums, cats), multiple = TRUE),
+              selectizeInput(ns("sb_indep"), "Variables explicativas", c(nums, cats), multiple = TRUE,
+                             options = opciones_ordenadas()),
               actionButton(ns("sb_add_reg"), "Añadir regresión", class = "btn-light-c btn-sm mb-3"),
               tags$strong(class = "small-2", "Variable latente"),
               textInput(ns("sb_lat"), "Nombre", placeholder = "confianza"),
-              selectizeInput(ns("sb_ind"), "Indicadores (tres o más)", c(nums, cats), multiple = TRUE),
+              selectizeInput(ns("sb_ind"), "Indicadores (tres o más)", c(nums, cats), multiple = TRUE,
+                             options = opciones_ordenadas()),
               actionButton(ns("sb_add_lat"), "Añadir variable latente", class = "btn-light-c btn-sm mb-3"),
               tags$strong(class = "small-2", "Correlación"),
               div(class = "row g-1",
@@ -149,41 +151,43 @@ mod_redes_server <- function(id, ctx) {
               choiceValues = c("mca", "pca"),
               choiceNames = c("Correspondencias (variables cualitativas)",
                               "Factorial (variables cuantitativas)")),
-            selectizeInput(ns("vars"), "Variables activas", choices = act, multiple = TRUE,
+            selectizeInput(ns("vars"), "Variables activas", choices = elegidas_primero(act, prev), multiple = TRUE,
                            selected = intersect(prev, act),
-                           options = list(plugins = list("remove_button"), placeholder = "Elige variables…")),
+                           options = opciones_ordenadas("Elige variables…")),
             { session$userData$vars_choices <- act; group_adder_ui(ns("vars_grp"), d) },
             p(class = "c-hint", style = "margin-top:-8px",
               if (ft == "mca") "Categóricas. Construyen los ejes. Las numéricas se pueden agrupar en tramos en Datos."
               else "Numéricas. Construyen los ejes."),
-            selectizeInput(ns("passive"), "Variables pasivas (opcional)", choices = todas_vars, multiple = TRUE,
+            selectizeInput(ns("passive"), "Variables pasivas (opcional)",
+                           choices = elegidas_primero(todas_vars, isolate(input$passive)), multiple = TRUE,
                            selected = intersect(isolate(input$passive), todas_vars),
-                           options = list(plugins = list("remove_button"), placeholder = "Categóricas o numéricas…")),
+                           options = opciones_ordenadas("Categóricas o numéricas…")),
             { session$userData$passive_choices <- todas_vars; group_adder_ui(ns("passive_grp"), d) },
             p(class = "c-hint", style = "margin-top:-8px",
               "No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas."))
         },
         regresion = tagList(
-          selectizeInput(ns("dep"), "Variables que quieres explicar", choices = c(cats, nums), multiple = TRUE,
+          selectizeInput(ns("dep"), "Variables que quieres explicar",
+                         choices = elegidas_primero(c(cats, nums), isolate(input$dep)), multiple = TRUE,
                          selected = intersect(isolate(input$dep), c(cats, nums)),
-                         options = list(plugins = list("remove_button"), placeholder = "Una o varias; cada una tendrá su ecuación…")),
+                         options = opciones_ordenadas("Una o varias; cada una tendrá su ecuación…")),
           multi(c(cats, nums), "Variables explicativas", "Pueden ser categóricas o numéricas.")),
         multiple = {
           sets <- mr_shown_sets(d)                   # los conjuntos ocultos no se ofrecen
           mr <- if (length(sets)) stats::setNames(paste0("mr:", names(sets)), vapply(sets, mr_label, "")) else character()
           ch <- c(mr, if (length(txt)) stats::setNames(unname(txt), paste("Texto:", names(txt))))
           tagList(
-            selectizeInput(ns("vars"), "Conjuntos de respuesta múltiple", choices = ch, multiple = TRUE,
+            selectizeInput(ns("vars"), "Conjuntos de respuesta múltiple", choices = elegidas_primero(ch, prev), multiple = TRUE,
                            selected = intersect(prev, ch),
-                           options = list(plugins = list("remove_button"), placeholder = "Elige uno o varios conjuntos…")),
+                           options = opciones_ordenadas("Elige uno o varios conjuntos…")),
             if (!length(mrsets(d))) p(class = "c-hint", style = "margin-top:-8px",
               "Todavía no hay conjuntos. Créalos en el paso Datos con «+ Conjunto de respuesta múltiple»",
               if (length(txt)) " o elige una variable de texto con las opciones separadas." else "."),
             conditionalPanel("input.vars && input.vars.some(function(v){ return v.indexOf('mr:') !== 0; })", ns = ns,
               textInput(ns("sep"), "Separador de las opciones (variables de texto)", value = isolate(input$sep) %||% ";")),
-            selectizeInput(ns("cross"), "Cruzar con (opcional)", choices = cats, multiple = TRUE,
-                           selected = intersect(isolate(input$cross), cats),
-                           options = list(plugins = list("remove_button"), placeholder = "Variables categóricas…")),
+            selectizeInput(ns("cross"), "Cruzar con (opcional)", choices = elegidas_primero(cats, isolate(input$cross)),
+                           multiple = TRUE, selected = intersect(isolate(input$cross), cats),
+                           options = opciones_ordenadas("Variables categóricas…")),
             p(class = "c-hint", style = "margin-top:-8px",
               "Las categorías de estas variables aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros."))
         }

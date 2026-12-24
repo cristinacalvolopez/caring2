@@ -488,6 +488,8 @@ mr_network_incidences <- function(d, spec) {
     s <- if (startsWith(id, "mr:")) sets[[sub("^mr:", "", id)]]
          else if (id %in% names(d)) list(name = id, label = var_label(d, id), type = "texto", vars = id, sep = spec$sep %||% ";")
     if (is.null(s)) stop("No existe el conjunto «", sub("^mr:", "", id), "».")
+    # en la red solo van las opciones: ni «Ninguno» ni «NS/NC», y quien no contesta una cuenta como que no la marca
+    s[c("ninguno", "fila_nsnc", "base")] <- NULL
     m <- mr_incidences(d, s)
     if (ncol(m) < 1) stop("El conjunto «", mr_label(s), "» no tiene opciones con respuestas.")
     op <- names(m)

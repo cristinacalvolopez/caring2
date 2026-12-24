@@ -5,6 +5,8 @@
 #   dicotomias: una variable por opción; cuenta como marcada si vale `value` (Sí, 1...)
 #   categorias: una variable por mención (1.ª, 2.ª...); las opciones son sus categorías
 #   texto:      una variable de texto con las opciones separadas por `sep`
+# Las dicotomías admiten además (ver «Ninguno, NS/NC y base de cada opción»):
+#   set$ninguno, set$fila_nsnc, set$base, set$nsnc y set$np
 
 mr_types <- c("Dicotomías (una variable por opción)" = "dicotomias",
               "Categorías (una variable por mención)" = "categorias",
@@ -12,15 +14,29 @@ mr_types <- c("Dicotomías (una variable por opción)" = "dicotomias",
 
 mrsets <- function(d) attr(d, "mrsets", exact = TRUE) %||% list()
 
+# Categorías que se reconocen como la que cuenta en una dicotomía. Si ninguna lo es, no se propone: la elige quien crea
+# el conjunto (antes se tomaba la primera, que puede ser la contraria a la que se busca).
+mr_marcados <- c("Sí", "Si", "sí", "si", "1", "Mencionado", "Mencionada", "Marcado", "Seleccionado", "Yes", "TRUE")
+# (todas las reconocidas; pero nunca todas las que hay, que dejaría a todo el mundo marcado)
+mr_valor_marcado <- function(valores) {
+  v <- valores[valores %in% mr_marcados]
+  if (length(v) > 1 && length(v) == length(valores)) v <- v[1]
+  if (length(v)) v
+}
+# Pueden contar varias categorías (p. ej., «Muy de acuerdo» y «De acuerdo»): el valor de un conjunto es un vector
+mr_lista_valores <- function(x) { x <- unique(as.character(unlist(x))); x[!is.na(x) & nzchar(x)] }
+mr_cuenta_txt <- function(valor) paste0("cuenta «", paste(mr_lista_valores(valor), collapse = "» o «"), "»")
+
 # Valores que significan lo mismo que el elegido: "Sí" y su código original (1), en
 # cualquiera de las variables. Así cuenta igual una variable leída como categórica
 # (Sí/No) y otra que quedó numérica (1/2) por tener algún valor sin etiqueta.
 mr_equivalent_values <- function(d, vars, value) {
+  value <- as.character(unlist(value))
   out <- value
   for (v in vars) {
     codes <- attr(d[[v]], "codes", exact = TRUE)
     if (length(codes)) {
-      out <- c(out, codes[names(codes) == value], names(codes)[codes == value])
+      out <- c(out, codes[names(codes) %in% value], names(codes)[codes %in% value])
     }
   }
   num <- suppressWarnings(as.numeric(out))
@@ -90,18 +106,181 @@ mr_add <- function(d, s) {
   if (s$type %in% c("dicotomias", "categorias") && length(vars) < 2) stop("Un conjunto necesita al menos dos variables.")
   if (s$type == "texto" && length(vars) != 1) stop("En un conjunto de texto se elige una sola variable.")
   values <- NULL
+  value <- NULL
   if (s$type == "dicotomias") {
-    if (is.null(s$value) || !nzchar(as.character(s$value))) stop("Indica qué valor cuenta como «marcado» (por ejemplo, Sí o 1).")
-    values <- mr_equivalent_values(d, vars, as.character(s$value))
-    hit <- vapply(vars, function(v) any(as.character(d[[v]]) %in% values, na.rm = TRUE), logical(1))
-    if (!any(hit)) stop("Ninguna de las variables tiene el valor «", s$value, "».")
+    value <- mr_lista_valores(s$value)
+    if (!length(value)) stop("Indica qué valor cuenta como «marcado» (por ejemplo, Sí o 1).")
+    values <- mr_marcado_check(d, vars, value)
   }
+  set <- list(name = s$name, label = s$label %||% "", type = s$type, vars = vars,
+              value = value, values = values,
+              sep = if (s$type == "texto") (s$sep %||% ";"))
+  if (s$type == "dicotomias") set <- c(set, mr_opciones_check(d, vars, s, value))
   sets <- mrsets(d)
-  sets[[s$name]] <- list(name = s$name, label = s$label %||% "", type = s$type, vars = vars,
-                         value = if (s$type == "dicotomias") as.character(s$value), values = values,
-                         sep = if (s$type == "texto") (s$sep %||% ";"))
+  sets[[s$name]] <- set
   attr(d, "mrsets") <- sets
   d
+}
+
+# Las categorías que cuentan como marcadas: a la vista y sin ninguna elegida si no se reconoce cuál es
+mr_valor_ui <- function(id, valores, elegido = NULL) {
+  titulo <- "Categorías que cuentan como «marcado» (puedes elegir varias)"
+  if (length(valores) > 8) {
+    return(selectizeInput(id, titulo, valores, selected = elegido %||% character(0), multiple = TRUE, width = "100%",
+                          options = list(placeholder = "Elige una o varias")))
+  }
+  checkboxGroupInput(id, titulo, valores, selected = elegido %||% character(0), inline = TRUE, width = "100%")
+}
+
+# Los controles de «Ninguno», «NS/NC» y la base, en las ventanas de crear y de editar un conjunto de dicotomías.
+# `pref` distingue los de cada ventana; `set`, lo que tiene guardado el conjunto.
+mr_casillas <- function(ns, pref, set = list()) {
+  casilla <- function(campo, texto, valor) checkboxInput(ns(paste0(pref, "_", campo)), texto, valor, width = "100%")
+  div(class = "mt-1",
+    casilla("ninguno", "Añadir la opción «Ninguno» (contestan todo y no marcan ninguna)", isTRUE(set$ninguno)),
+    casilla("fila_nsnc", "Añadir la opción «NS/NC» (no marcan ninguna y dejan algo sin contestar)", isTRUE(set$fila_nsnc)),
+    casilla("por_opcion", "Calcular el % de cada opción sobre quienes contestan su pregunta", identical(set$base, "opcion")))
+}
+
+# Qué valores significan NS/NC y cuáles «No procede» (solo si se ha marcado alguna casilla)
+mr_valores_ui <- function(ns, pref, d, vars, marcado, actual = list()) {
+  valores <- setdiff(mr_valores(d, vars), mr_equivalent_values(d, vars, marcado))
+  elegidos <- function(campo, parece) intersect(actual[[campo]] %||% valores[parece(valores)], valores)
+  lista <- function(campo, texto, parece) selectizeInput(ns(paste0(pref, "_", campo)), texto, valores, selected = elegidos(campo, parece),
+                                                         multiple = TRUE, options = list(placeholder = "Ningún valor"), width = "100%")
+  alguna <- paste0("input['", pref, "_ninguno'] || input['", pref, "_fila_nsnc'] || input['", pref, "_por_opcion']")
+  conditionalPanel(alguna, ns = ns,
+    div(class = "row",
+      div(class = "col-md-6", lista("nsnc", "Valores que significan NS/NC", mr_parece_nsnc)),
+      div(class = "col-md-6", lista("np", "Valores que significan «No procede»", mr_parece_np))),
+    p(class = "c-hint", "Las casillas vacías cuentan como sin contestar. Quien no tiene dato en ninguna variable (o solo ",
+      "«No procede») no fue preguntado: queda fuera del conjunto."))
+}
+
+# Lo elegido en esos controles, con la forma que lleva el paso (nada, si no se ha marcado ninguna casilla)
+mr_leer_opciones <- function(input, pref) {
+  toma <- function(campo) input[[paste0(pref, "_", campo)]]
+  o <- compact(list(ninguno = if (isTRUE(toma("ninguno"))) TRUE, fila_nsnc = if (isTRUE(toma("fila_nsnc"))) TRUE,
+                    base = if (isTRUE(toma("por_opcion"))) "opcion"))
+  if (!length(o)) return(o)
+  nsnc <- toma("nsnc"); np <- toma("np")
+  c(o, compact(list(nsnc = if (length(nsnc)) nsnc, np = if (length(np)) np)))
+}
+
+# Qué pasa con todos los casos del fichero, para comprobar quién queda fuera
+mr_reparto_ui <- function(d, set) {
+  if (set$type != "dicotomias" || !any(c("ninguno", "fila_nsnc", "base") %in% names(set))) return(NULL)
+  r <- mr_reparto(d, set)
+  z <- mr_celdas(d, set)
+  tagList(
+    # sin ningún valor de «no marcada», quien no marca nada queda en blanco, como quien no fue preguntado
+    if (all(z$marca | z$vacio | z$nsnc | z$np)) div(class = "alert alert-warning py-2",
+      "Estas variables solo tienen el valor «marcado»: quien no marca ninguna queda en blanco, igual que quien no fue preguntado, ",
+      "así que no se puede contar «Ninguno»."),
+    p(class = "c-hint", paste0("De los ", fmt_int(sum(r)), " casos: ", fmt_int(r[["alguna"]]), " marcan alguna opción; ",
+      fmt_int(r[["ninguno"]]), " no marcan ninguna; ", fmt_int(r[["sin_contestar"]]),
+      " no marcan ninguna y dejan algo sin contestar (NS/NC), y ", fmt_int(r[["fuera"]]),
+      " no tienen ningún dato o son «No procede» (quedan fuera).")))
+}
+
+# Ninguno, NS/NC y base de cada opción (solo dicotomías) ------------------------------------------
+#   set$ninguno    TRUE: se añade la opción «Ninguno» (contestan todo y no marcan ninguna)
+#   set$fila_nsnc  TRUE: se añade la opción «NS/NC» (no marcan ninguna y dejan alguna sin contestar)
+#   set$base       "opcion": el % de cada opción es sobre quienes contestan su pregunta (las demás celdas quedan NA)
+#   set$nsnc       valores que significan NS/NC (además de las celdas vacías)
+#   set$np         valores que significan «No procede»: a esa persona no se le hizo la pregunta
+# Quien no tiene dato en ninguna variable (o solo «No procede») queda fuera del conjunto: no es «Ninguno» ni NS/NC.
+mr_opciones_campos <- c("ninguno", "fila_nsnc", "base", "nsnc", "np")
+
+mr_opciones_check <- function(d, vars, s, value) {
+  nsnc <- unique(as.character(unlist(s$nsnc))); nsnc <- nsnc[!is.na(nsnc) & nzchar(nsnc)]
+  np <- unique(as.character(unlist(s$np))); np <- np[!is.na(np) & nzchar(np)]
+  marcado <- mr_equivalent_values(d, vars, as.character(value))
+  choca <- intersect(mr_equivalentes(d, vars, c(nsnc, np)), marcado)
+  if (length(choca)) stop("El valor «", choca[1], "» cuenta como «marcado»: no puede ser a la vez NS/NC o «No procede».")
+  dos <- intersect(nsnc, np)
+  if (length(dos)) stop("El valor «", dos[1], "» no puede ser a la vez NS/NC y «No procede».")
+  compact(list(ninguno = if (isTRUE(s$ninguno)) TRUE, fila_nsnc = if (isTRUE(s$fila_nsnc)) TRUE,
+               base = if (identical(s$base, "opcion")) "opcion", nsnc = if (length(nsnc)) nsnc, np = if (length(np)) np))
+}
+
+# Todos los valores que cuentan como los elegidos; falla si alguno de los elegidos no está en ninguna variable
+mr_marcado_check <- function(d, vars, value) {
+  for (x in value) {
+    iguales <- mr_equivalent_values(d, vars, x)
+    if (!any(vapply(vars, function(v) any(as.character(d[[v]]) %in% iguales, na.rm = TRUE), logical(1)))) {
+      stop("Ninguna de las variables tiene el valor «", x, "».")
+    }
+  }
+  mr_equivalent_values(d, vars, value)
+}
+
+# Paso mrset_opciones: cambia esas opciones en un conjunto que ya existe (lleva todas, no solo las que cambian) y,
+# con s$value, las categorías que cuentan como marcadas.
+mr_set_opciones <- function(d, s) {
+  sets <- mrsets(d)
+  set <- sets[[s$name]]
+  if (is.null(set)) stop("No existe el conjunto «", s$name, "».")
+  if (set$type != "dicotomias") stop("«Ninguno», «NS/NC» y la base por pregunta solo se aplican a los conjuntos de dicotomías.")
+  value <- mr_lista_valores(s$value %||% set$value)
+  values <- mr_marcado_check(d, set$vars, value)
+  nuevas <- mr_opciones_check(d, set$vars, s, value)
+  set[mr_opciones_campos] <- NULL
+  set$value <- value; set$values <- values
+  sets[[s$name]] <- c(set, nuevas)
+  attr(d, "mrsets") <- sets
+  d
+}
+
+# Los valores que aparecen en las variables de un conjunto
+mr_valores <- function(d, vars) {
+  unique(unlist(lapply(vars, function(v) if (is.factor(d[[v]])) levels(d[[v]]) else as.character(sort(unique(stats::na.omit(d[[v]])))))))
+}
+mr_equivalentes <- function(d, vars, valores) unique(unlist(lapply(valores, function(v) mr_equivalent_values(d, vars, v))))
+
+# Para proponer qué valores son NS/NC y cuáles «No procede» por cómo se llaman
+mr_normal <- function(x) chartr("áéíóúüñ", "aeiouun", tolower(trimws(as.character(x))))
+mr_parece_nsnc <- function(x) {
+  grepl("^(n\\.? ?[sc]\\.?|n\\.?s\\.? ?/ ?n\\.?c\\.?)($|[^a-z])|^no (sabe|contesta|responde)|^no (lo )?se($| ?[/(,])|^sin respuesta|^rechaza",
+        mr_normal(x))
+}
+mr_parece_np <- function(x) grepl("^no[ _]procede|^n\\.? ?p\\.?($|[^a-z])|^no (se )?aplica|filtrad", mr_normal(x))
+
+# Qué tiene cada caso en las variables de un conjunto de dicotomías
+mr_celdas <- function(d, set) {
+  vars <- set$vars
+  n <- nrow(d)
+  txt <- matrix(unlist(lapply(vars, function(v) as.character(d[[v]])), use.names = FALSE), nrow = n, ncol = length(vars))
+  en <- function(valores) matrix(txt %in% valores, nrow = n, ncol = length(vars))
+  marca <- en(set$values %||% mr_equivalent_values(d, vars, set$value))
+  vacio <- is.na(txt)
+  nsnc <- en(mr_equivalentes(d, vars, set$nsnc))
+  np <- en(mr_equivalentes(d, vars, set$np))
+  alguna <- rowSums(marca) > 0
+  fuera <- rowSums(!(vacio | np)) == 0                        # sin ningún dato: no se le preguntó (o no consta nada)
+  dudoso <- rowSums(vacio | nsnc) > 0                         # algo se quedó sin contestar
+  list(marca = marca, vacio = vacio, nsnc = nsnc, np = np, alguna = alguna, fuera = fuera,
+       ninguno = !alguna & !fuera & !dudoso, sin_contestar = !alguna & !fuera & dudoso)
+}
+
+# Cuántos casos hay de cada clase (para la vista previa): suman todos los del fichero
+mr_reparto <- function(d, set) {
+  z <- mr_celdas(d, set)
+  c(alguna = sum(z$alguna), ninguno = sum(z$ninguno), sin_contestar = sum(z$sin_contestar), fuera = sum(z$fuera))
+}
+
+# Casos que cuentan en un conjunto (los que tienen dato en alguna de sus opciones)
+mr_validos <- function(m) rowSums(!is.na(as.matrix(m))) > 0
+
+# Para ordenar: las opciones añadidas («Ninguno», «NS/NC») van con las residuales, al final
+mr_nombres_orden <- function(nombres, extras) ifelse(nombres %in% extras, "Otros", nombres)
+
+# La explicación que acompaña a un resultado con un conjunto que lleva estas opciones
+mr_nota <- function(set) {
+  paste0("",
+    if (identical(set$base, "opcion")) " Cada % es sobre quienes contestan esa pregunta, así que la base cambia de una opción a otra.",
+    if (isTRUE(set$ninguno)) " «Ninguno»: contestan todo y no marcan ninguna opción.",
+    if (isTRUE(set$fila_nsnc)) " «NS/NC»: no marcan ninguna y dejan algo sin contestar.")
 }
 
 # Mantiene los conjuntos al cambiar nombres o eliminar variables.
@@ -124,20 +303,18 @@ mr_drop_vars <- function(d, vars) {
 }
 
 # Tabla de incidencias (0/1): una columna por opción, una fila por caso.
-# Los casos sin ninguna respuesta válida en el conjunto quedan como NA.
+# Los casos sin ninguna respuesta válida en el conjunto quedan como NA en todas. Con set$base = "opcion"
+# también quedan como NA las celdas de quien no contesta esa pregunta: no cuentan en la base de esa opción.
+# attr(, "extras"): los nombres de las opciones añadidas («Ninguno», «NS/NC»).
 mr_incidences <- function(d, set) {
   vars <- set$vars
+  z <- NULL
   if (set$type == "dicotomias") {
-    marcado <- set$values %||% mr_equivalent_values(d, vars, set$value)
-    m <- vapply(vars, function(v) {
-      x <- as.character(d[[v]])
-      ifelse(is.na(x), NA_integer_, as.integer(x %in% marcado))
-    }, integer(nrow(d)))
-    m <- matrix(m, nrow = nrow(d))
+    z <- mr_celdas(d, set)
+    m <- matrix(as.integer(z$marca), nrow = nrow(d))
     colnames(m) <- mr_option_names(d, vars)
-    all_na <- rowSums(!is.na(m)) == 0
-    m[is.na(m)] <- 0L
-    m[all_na, ] <- NA
+    if (identical(set$base, "opcion")) m[z$vacio | z$nsnc | z$np] <- NA
+    m[z$fuera, ] <- NA
   } else if (set$type == "categorias") {
     vals <- lapply(vars, function(v) as.character(d[[v]]))
     opts <- unique(unlist(lapply(vars, function(v) if (is.factor(d[[v]])) levels(d[[v]]) else sort(unique(stats::na.omit(as.character(d[[v]])))))))
@@ -154,7 +331,24 @@ mr_incidences <- function(d, set) {
     colnames(m) <- opts
     m[is.na(x), ] <- NA
   }
-  mr_apply_edit(mr_apply_merge(as.data.frame(m, check.names = FALSE), set$merge), set)
+  m <- mr_apply_merge(as.data.frame(m, check.names = FALSE), set$merge)
+  extras <- character()
+  if (!is.null(z)) {
+    anadir <- function(m, nombre, alternativa, valor) {
+      if (nombre %in% names(m)) nombre <- alternativa
+      valor[z$fuera] <- NA
+      m[[nombre]] <- valor
+      extras <<- c(extras, nombre)
+      m
+    }
+    if (isTRUE(set$ninguno)) {
+      v <- as.integer(z$ninguno)
+      if (identical(set$base, "opcion")) v[z$sin_contestar] <- NA      # no se sabe si es «ninguno»
+      m <- anadir(m, "Ninguno", "Ninguna de las anteriores", v)
+    }
+    if (isTRUE(set$fila_nsnc)) m <- anadir(m, "NS/NC", "NS/NC (sin contestar)", as.integer(z$sin_contestar))
+  }
+  mr_apply_edit(m, set, extras)
 }
 
 #' Tabla 0/1 de un conjunto de respuesta múltiple, como la calcula caring2.
@@ -164,11 +358,18 @@ mr_incidences <- function(d, set) {
 #' @param datos data.frame leído con read_any()
 #' @param tipo "dicotomias", "categorias" o "texto"
 #' @param variables variables del conjunto
-#' @param valor en las dicotomías, el valor que cuenta como marcado
+#' @param valor en las dicotomías, el valor o los valores que cuentan como marcado
 #' @param sep en las de texto, el separador de las opciones
+#' @param ninguno en las dicotomías, añadir la opción «Ninguno»
+#' @param fila_nsnc en las dicotomías, añadir la opción «NS/NC»
+#' @param base "conjunto" o "opcion" (cada opción sobre quienes contestan su pregunta)
+#' @param nsnc valores que significan NS/NC
+#' @param np valores que significan «No procede»
 #' @export
-conjunto_respuesta_multiple <- function(datos, tipo, variables, valor = NULL, sep = ";") {
-  mr_incidences(datos, list(type = tipo, vars = variables, value = valor, sep = sep))
+conjunto_respuesta_multiple <- function(datos, tipo, variables, valor = NULL, sep = ";", ninguno = FALSE,
+                                        fila_nsnc = FALSE, base = "conjunto", nsnc = NULL, np = NULL) {
+  mr_incidences(datos, list(type = tipo, vars = variables, value = valor, sep = sep, ninguno = ninguno,
+                            fila_nsnc = fila_nsnc, base = base, nsnc = nsnc, np = np))
 }
 
 # Opciones juntadas ------------------------------------------------------------------------------
@@ -181,6 +382,8 @@ mr_apply_merge <- function(m, merge) {
     src <- intersect(unlist(g$from), names(m))
     if (!length(src)) next
     nueva <- do.call(pmax, c(unname(as.list(m[src])), na.rm = TRUE))
+    # ninguna marcada y alguna sin contestar: no se sabe (solo pasa con la base por pregunta)
+    nueva[which(nueva == 0 & rowSums(is.na(m[src])) > 0)] <- NA
     pos <- min(match(src, names(m)))
     resto <- m[setdiff(names(m), src)]
     antes <- seq_len(pos - 1)
@@ -190,7 +393,7 @@ mr_apply_merge <- function(m, merge) {
 }
 
 # El conjunto tal como sale de las variables: sin juntar opciones, ni cambiar nombres ni orden.
-mr_raw_set <- function(set) { set$merge <- NULL; set$relabel <- NULL; set$order <- NULL; set }
+mr_raw_set <- function(set) { set[c("merge", "relabel", "order", "ninguno", "fila_nsnc")] <- NULL; set }
 
 # Opciones de un conjunto antes de juntar nada
 mr_raw_options <- function(d, set) names(mr_incidences(d, mr_raw_set(set)))
@@ -252,10 +455,7 @@ mr_suggest <- function(d) {
     if (!all(vapply(niveles, identical, logical(1), niveles[[1]]))) next
     lv <- as.character(niveles[[1]])
     if (length(lv) == 2) {
-      marcado <- c("Sí", "Si", "sí", "si", "1", "Mencionado", "Marcado", "Seleccionado", "Yes", "TRUE", "Mencionada")
-      value <- lv[lv %in% marcado][1]
-      if (is.na(value)) value <- lv[1]
-      out[[length(out) + 1]] <- list(name = make.names(p), type = "dicotomias", vars = vs, value = value)
+      out[[length(out) + 1]] <- compact(list(name = make.names(p), type = "dicotomias", vars = vs, value = mr_valor_marcado(lv)))
     } else if (length(lv) > 2 && length(lv) <= 60 && all(vapply(vs, function(v) is.factor(d[[v]]), logical(1)))) {
       out[[length(out) + 1]] <- list(name = make.names(p), type = "categorias", vars = vs)
     }
@@ -277,7 +477,8 @@ mr_edit_options <- function(d, set) {
   names(mr_incidences(d, set))
 }
 
-mr_apply_edit <- function(m, set) {
+mr_apply_edit <- function(m, set, extras = character()) {
+  es_extra <- names(m) %in% extras
   rl <- unlist(set$relabel)
   if (length(rl)) {
     for (k in names(rl)) {
@@ -287,8 +488,10 @@ mr_apply_edit <- function(m, set) {
       names(m)[i] <- nuevo
     }
   }
+  extras <- names(m)[es_extra]                              # con su nombre nuevo, si lo tienen
   ord <- intersect(as.character(unlist(set$order)), names(m))
   if (length(ord)) m <- m[c(ord, setdiff(names(m), ord))]
+  if (length(extras)) attr(m, "extras") <- extras
   m
 }
 
@@ -323,14 +526,19 @@ mr_set_edit <- function(d, s) {
   d
 }
 
-# Frecuencias de un conjunto: % de casos y % de respuestas.
+# Frecuencias de un conjunto: % de casos y % de respuestas. `base`: los casos sobre los que se calcula cada
+# opción. «Ninguno» y «NS/NC» no son respuestas: no entran en el % de respuestas.
 mr_freq <-function(d, set, w = rep(1, nrow(d))) {
   m <- mr_incidences(d, set)
-  ok <- stats::complete.cases(m)
-  m <- m[ok, , drop = FALSE]; ww <- w[ok]
-  n_resp <- colSums(m * ww)
-  casos <- sum(ww)
-  data.frame(opcion = names(m), n = n_resp, pct_casos = n_resp / casos, pct_resp = n_resp / sum(n_resp),
+  extras <- attr(m, "extras")
+  ok <- mr_validos(m)
+  opciones <- names(m)
+  x <- as.matrix(m)[ok, , drop = FALSE]; ww <- w[ok]
+  n <- colSums(x * ww, na.rm = TRUE)
+  base <- colSums((!is.na(x)) * ww)
+  es_resp <- !opciones %in% extras
+  resp <- sum(n[es_resp])
+  data.frame(opcion = opciones, n = n, pct_casos = n / base, pct_resp = ifelse(es_resp, n / resp, NA_real_), base = base,
              stringsAsFactors = FALSE, check.names = FALSE) |>
-    structure(casos = casos, respuestas = sum(n_resp), sin_respuesta = sum(w[!ok]))
+    structure(casos = sum(ww), respuestas = resp, sin_respuesta = sum(w[!ok]), extras = extras)
 }

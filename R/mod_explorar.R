@@ -11,6 +11,11 @@ choice_label <- function(v, d, modo = "etiqueta") {
   nombre_mostrado(v, attr(d[[v]], "label", exact = TRUE), modo)
 }
 
+# Selector múltiple de variables que respeta el orden en que se eligen y deja cambiarlo arrastrando los rectángulos
+selector_ordenado <- function(id, label, placeholder) {
+  selectizeInput(id, label, choices = NULL, multiple = TRUE, options = opciones_ordenadas(placeholder))
+}
+
 mod_explorar_ui <- function(id) {
   ns <- NS(id)
   div(class = "c-main",
@@ -24,16 +29,13 @@ mod_explorar_ui <- function(id) {
         div(class = "c-card c-card-pad",
           # Una variable: una sola se explora como siempre; con varias, una tabla conjunta (sin gráfico)
           conditionalPanel("input.mode == 'one'", ns = ns,
-            selectizeInput(ns("vs"), "Variable o variables", choices = NULL, multiple = TRUE,
-              options = list(placeholder = "Una, o varias para una tabla conjunta", plugins = list("remove_button"))),
+            selector_ordenado(ns("vs"), "Variable o variables", "Una, o varias para una tabla conjunta"),
             uiOutput(ns("vs_grp_ui"))),
           # Dos variables: un solo selector por lado, con una o varias variables; con varias en algún lado, tabla amplia
           conditionalPanel("input.mode == 'two'", ns = ns,
-            selectizeInput(ns("fs"), "Variables en filas", choices = NULL, multiple = TRUE,
-              options = list(placeholder = "Una, o varias para una tabla amplia", plugins = list("remove_button"))),
+            selector_ordenado(ns("fs"), "Variables en filas", "Una, o varias para una tabla amplia"),
             uiOutput(ns("fs_grp_ui")),
-            selectizeInput(ns("cs"), "Variables en columnas", choices = NULL, multiple = TRUE,
-              options = list(placeholder = "Una, o varias para una tabla amplia", plugins = list("remove_button"))),
+            selector_ordenado(ns("cs"), "Variables en columnas", "Una, o varias para una tabla amplia"),
             uiOutput(ns("cs_grp_ui"))),
           conditionalPanel("input.mode == 'three'", ns = ns,
             selectInput(ns("v1"), "Variable en filas", choices = NULL),
@@ -142,30 +144,29 @@ mod_explorar_server <- function(id, ctx) {
       updateSelectInput(session, "weight", choices = c("Sin ponderar" = "", nums), selected = wsel)
     })
 
-    # Las dos listas (una variable / filas) se mantienen de acuerdo en la primera variable, para no perderla al cambiar de modo
+    # Las listas de los tres modos comparten la primera variable, para no perderla al cambiar de modo. La sincronización va
+    # siempre en UN SOLO sentido, desde los selectores del modo que se está usando hacia los otros: si fuera en los dos, la
+    # copia que vuelve con retraso (mientras se calcula la tabla) reescribiría lo que el usuario acaba de elegir.
     observeEvent(input$vs, {
       if (identical(input$mode, "one") && length(input$vs) && !identical(input$v1, input$vs[1])) {
         updateSelectInput(session, "v1", selected = input$vs[1])
       }
     }, ignoreNULL = TRUE)
+    # en «Tres variables» mandan v1 y v2
     observeEvent(input$v1, {
-      if (!identical(input$mode, "one") && valid_choice(data(), input$v1) && !identical(input$vs[1], input$v1)) {
-        updateSelectizeInput(session, "vs", selected = unique(c(input$v1, input$vs[-1])))
-      }
-      if (!identical(input$mode, "one") && valid_choice(data(), input$v1) && !identical(input$fs[1], input$v1)) {
-        updateSelectizeInput(session, "fs", selected = unique(c(input$v1, input$fs[-1])))
-      }
+      if (!identical(input$mode, "three") || !valid_choice(data(), input$v1)) return()
+      if (!identical(input$vs[1], input$v1)) updateSelectizeInput(session, "vs", selected = unique(c(input$v1, input$vs[-1])))
+      if (!identical(input$fs[1], input$v1)) updateSelectizeInput(session, "fs", selected = unique(c(input$v1, input$fs[-1])))
     }, ignoreNULL = TRUE)
     observeEvent(input$v2, {
-      if (!identical(input$mode, "one") && valid_choice(data(), input$v2) && !identical(input$cs[1], input$v2)) {
-        updateSelectizeInput(session, "cs", selected = unique(c(input$v2, input$cs[-1])))
-      }
+      if (!identical(input$mode, "three") || !valid_choice(data(), input$v2)) return()
+      if (!identical(input$cs[1], input$v2)) updateSelectizeInput(session, "cs", selected = unique(c(input$v2, input$cs[-1])))
     }, ignoreNULL = TRUE)
-    # y al revés: en «Dos variables», la primera de filas y de columnas manda sobre v1 y v2 (y, por v1, sobre «Una variable»)
+    # en «Dos variables» mandan la primera de filas (sobre v1 y «Una variable») y la de columnas (sobre v2)
     observeEvent(input$fs, {
-      if (identical(input$mode, "two") && valid_choice(data(), input$fs[1]) && !identical(input$v1, input$fs[1])) {
-        updateSelectInput(session, "v1", selected = input$fs[1])
-      }
+      if (!identical(input$mode, "two") || !valid_choice(data(), input$fs[1])) return()
+      if (!identical(input$v1, input$fs[1])) updateSelectInput(session, "v1", selected = input$fs[1])
+      if (!identical(input$vs[1], input$fs[1])) updateSelectizeInput(session, "vs", selected = unique(c(input$fs[1], input$vs[-1])))
     }, ignoreNULL = TRUE)
     observeEvent(input$cs, {
       if (identical(input$mode, "two") && valid_choice(data(), input$cs[1]) && !identical(input$v2, input$cs[1])) {
@@ -174,13 +175,14 @@ mod_explorar_server <- function(id, ctx) {
     }, ignoreNULL = TRUE)
 
     # Al elegir un grupo en el desplegable de un selector, se añaden a ese selector sus variables (y los conjuntos
-    # formados solo por variables suyas). En columnas solo sirven las categóricas y los conjuntos.
+    # formados solo por variables suyas). En columnas solo sirven las categóricas y los conjuntos. Las variables del
+    # grupo quedan juntas y en su orden, detrás de las demás (también las suyas que ya estuvieran elegidas).
     anadir_grupo <- function(adder, target, solo_cat = FALSE) {
       observeEvent(input[[adder]], {
         g <- input[[adder]]
         req(nzchar(g))
         claves <- explorar_grupo_claves(data(), g, unname(var_choices(data(), mr = TRUE)), solo_cat)
-        updateSelectizeInput(session, target, selected = union(input[[target]], claves))
+        updateSelectizeInput(session, target, selected = c(setdiff(input[[target]], claves), claves))
         updateSelectInput(session, adder, selected = "")
         if (!length(claves)) showNotification("Ninguna variable de ese grupo sirve aquí.", type = "warning")
       }, ignoreInit = TRUE)
@@ -217,7 +219,8 @@ mod_explorar_server <- function(id, ctx) {
     outputOptions(output, "sin_grafico", suspendWhenHidden = FALSE)
 
     # Variables de columna que se ven (las que caben): al principio la primera y, si caben, la segunda; después, las
-    # que el usuario marque mientras quepan; las que se añaden a las columnas se ven si caben.
+    # que el usuario marque mientras quepan; las que se añaden a las columnas se ven si caben. Se pueden desmarcar todas,
+    # para cambiar una por otra que no cabe con ella.
     cols_prev <- reactiveVal(NULL)
     ncat_cols <- function(vars) stats::setNames(vapply(vars, function(v) cruces_n_categorias(data(), v), 1L), vars)
     observeEvent(list(cr_columnas(), data(), input$nombres), {
@@ -239,11 +242,11 @@ mod_explorar_server <- function(id, ctx) {
       if (!es_cruces()) return()
       vars <- cr_columnas()
       sel <- vars[vars %in% input$cols_vis]
-      if (length(sel) && cruces_caben(ncat_cols(sel))) return(cols_prev(sel))
-      # no cabe, o no queda ninguna: se vuelve a lo anterior
-      showNotification(if (length(sel)) paste0("En la pantalla caben como mucho ", cruces_max_columnas, " columnas de categorías a la vez. ",
-                                              "El Excel y el CSV llevan todas las variables.")
-                       else "Deja al menos una variable de columna.", type = "warning")
+      if (!length(sel) || cruces_caben(ncat_cols(sel))) return(cols_prev(sel))
+      # no cabe: se vuelve a lo anterior
+      showNotification(paste0("En la pantalla caben como mucho ", cruces_max_columnas, " columnas de categorías a la vez. ",
+                              "Para cambiar una variable por otra, desmarca antes la primera. ",
+                              "El Excel y el CSV llevan todas las variables."), type = "warning")
       updateCheckboxGroupInput(session, "cols_vis", selected = cols_prev())
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
@@ -316,14 +319,23 @@ mod_explorar_server <- function(id, ctx) {
           conditionalPanel("input.cr_est == 'pct_col'", ns = ns,
             tags$label(class = "control-label", "Pruebas que se muestran"),
             checkboxInput(ns("cr_chi"), "χ² (F en las numéricas)", value = !isFALSE(isolate(input$cr_chi))),
-            checkboxInput(ns("cr_sig"), "Significación (Sig.)", value = !isFALSE(isolate(input$cr_sig))),
+            checkboxInput(ns("cr_sig"), "Significación (Sig.)", value = !isFALSE(isolate(input$cr_sig)))),
+          # asteriscos por casilla: en las vistas de porcentajes; sin ellos, cursiva
+          conditionalPanel("input.cr_est != 'n' && input.cr_ast != 'no'", ns = ns,
+            checkboxInput(ns("cr_est_ast"), "Significación (***)", value = !isFALSE(isolate(input$cr_est_ast)))),
+          conditionalPanel("input.cr_est == 'pct_col'", ns = ns,
             checkboxInput(ns("cr_v"), "V de Cramér (Eta en las numéricas)", value = !isFALSE(isolate(input$cr_v)))),
-          # casillas cuyo % vertical (o media) difiere del de una referencia: asteriscos en los % horizontales, cursiva en las demás vistas
+          # casillas (% o medias) que difieren de una referencia: con asteriscos o en cursiva
           radioButtons(ns("cr_ast"), "Marcar las casillas que difieren", cruces_asteriscos,
                        selected = isolate(input$cr_ast) %||% "resto"),
-          p(class = "c-hint", style = "margin-top:-8px",
-            "Compara el % vertical (en las numéricas, la media) de cada columna con el de las demás columnas juntas o con el del total. ",
-            "Se marca con asteriscos en los % horizontales (*, ** y *** son p < 0,05, 0,01 y 0,001) y en cursiva en las demás vistas."),
+          conditionalPanel("input.cr_ast != 'no'", ns = ns,
+            p(class = "c-hint", style = "margin-top:-8px",
+              "*, ** y *** son p < 0,05, 0,01 y 0,001; en naranja por encima de la referencia y en azul por debajo. ",
+              "Sin asteriscos, las casillas que difieren van en cursiva."),
+            p(class = "c-hint", style = "margin-top:-8px",
+              "Sin ponderar, «con el resto» son los residuos ajustados de Haberman y marca las mismas casillas en todas las ",
+              "vistas. Con el total, los % verticales se comparan con la columna Total y los horizontales con el % de casos de ",
+              "cada columna; «sobre el total» usa siempre Haberman y en las frecuencias no se marca.")),
           conditionalPanel("input.weight != ''", ns = ns,
             radioButtons(ns("cr_pond"), "Datos", c("Ponderados" = "si", "Sin ponderar" = "no"), inline = TRUE,
                          selected = isolate(input$cr_pond) %||% "si")),
@@ -441,6 +453,7 @@ mod_explorar_server <- function(id, ctx) {
            estadistico = if (es_cruces()) input$cr_est %||% "pct_col", cols = if (es_cruces()) cols_prev(),
            ponderado = if (es_cruces()) !identical(input$cr_pond, "no"),
            asteriscos = if (es_cruces()) input$cr_ast %||% "resto",
+           simbolos = if (es_cruces()) if (!isFALSE(input$cr_est_ast)) cruces_vistas_ast else character(),   # character(0): en cursiva
            mostrar = if (es_cruces()) as.character(c(if (!isFALSE(input$cr_chi)) "chi", if (!isFALSE(input$cr_sig)) "sig", if (!isFALSE(input$cr_v)) "v")),   # character(0): ninguna
            weight = if (nzchar(input$weight %||% "")) input$weight, pct = input$pct %||% "col",
            chart = input$chart, counts = isTRUE(input$counts), orden = input$orden %||% "original",
@@ -451,6 +464,7 @@ mod_explorar_server <- function(id, ctx) {
       if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
       r <- result()
       if (!is.null(r$error)) return()
+      if (es_cruces() && !length(cols_prev())) return(showNotification("Marca antes una variable de columna.", type = "warning"))
       png <- tempfile(fileext = ".png")
       on.exit(unlink(png))
       if (kind == "grafico") {
@@ -485,7 +499,7 @@ mod_explorar_server <- function(id, ctx) {
         plana <- if (identical(r$kind, "cruces")) {          # todas las variables de columna, con «Variable: categoría» en la cabecera
           sp <- explore_spec()
           cruces_plana(r$cubo, sp$estadistico %||% "pct_col", !isFALSE(sp$ponderado), mostrar = sp$mostrar,
-                       asteriscos = sp$asteriscos %||% "resto")
+                       asteriscos = sp$asteriscos %||% "resto", simbolos = sp$simbolos)
         } else r$plana %||% r$table
         utils::write.csv(plana, file, row.names = FALSE, fileEncoding = "UTF-8")
       }
@@ -496,7 +510,8 @@ mod_explorar_server <- function(id, ctx) {
         r <- result()
         if (identical(r$kind, "cruces")) {
           sp <- explore_spec()
-          return(export_cruces_xlsx(r$cubo, file, mostrar = sp$mostrar, asteriscos = sp$asteriscos %||% "resto"))
+          return(export_cruces_xlsx(r$cubo, file, mostrar = sp$mostrar, asteriscos = sp$asteriscos %||% "resto",
+                                    simbolos = sp$simbolos))
         }
         if (!identical(r$kind, "super")) stop("Solo la tabla de varias variables se descarga en Excel.")
         export_super_xlsx(r, file)
@@ -506,12 +521,19 @@ mod_explorar_server <- function(id, ctx) {
 }
 
 # Variables que añade un grupo a un selector de Explorar: las del grupo que se ofrecen (categóricas y numéricas; solo
-# categóricas con `solo_cat`) y los conjuntos de respuesta múltiple formados solo por variables del grupo, en el orden
-# de las listas (`opciones`: las claves que ofrece el selector, con «mr:» en los conjuntos).
+# categóricas con `solo_cat`) y sus conjuntos de respuesta múltiple (los metidos en el grupo y los formados solo por
+# variables suyas), en el orden del grupo (los segundos, antes de la primera de sus variables). `opciones`: las claves
+# que ofrece el selector, con «mr:» en los conjuntos.
 explorar_grupo_claves <- function(d, grupo, opciones, solo_cat = FALSE) {
   gv <- vgroup_vars(d, grupo)
   tipos <- if (solo_cat) categorical_vars(d) else c(categorical_vars(d), numeric_vars(d))
   vars <- intersect(shown_vars(d, gv), tipos)
-  sets <- Filter(function(s) all(s$vars %in% gv), mr_shown_sets(d))
-  opciones[opciones %in% c(vars, paste0("mr:", names(sets)))]
+  sets <- Filter(function(s) vg_tiene_set(gv, s), mr_shown_sets(d))
+  claves <- c(vars, if (length(sets)) paste0("mr:", names(sets)))
+  pos <- c(match(vars, gv), vapply(names(sets), function(n) {
+    i <- match(paste0("mr:", n), gv)
+    if (is.na(i)) min(match(sets[[n]]$vars, gv)) - 0.5 else i
+  }, numeric(1)))
+  claves <- claves[order(pos)]
+  claves[claves %in% opciones]
 }

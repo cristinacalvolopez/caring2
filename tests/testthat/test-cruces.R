@@ -239,9 +239,11 @@ test_that("en Dos variables, añadir variables en filas o columnas da la tabla a
     expect_equal(explore_spec()$cols, c("ed", "es"))
     expect_equal(names(result()$table)[3:5], c("jov", "mad", "may"))
     expect_identical(cubo_cache$cubo, cubo0)
-    # no se puede dejar sin ninguna
+    # se puede dejar sin ninguna: la tabla se queda con el Total
     session$setInputs(cols_vis = character(0))
-    expect_equal(cols_prev(), c("ed", "es"))
+    expect_equal(cols_prev(), character(0))
+    expect_equal(names(result()$table), c("Categoría", "Total"))
+    session$setInputs(cols_vis = c("ed", "es"))
     # la receta lleva todo lo necesario para volver a dibujarla
     sp <- explore_spec()
     expect_equal(sp$filas, c("sx", "es")); expect_equal(sp$columnas, c("ed", "g", "es")); expect_equal(sp$mode, "two")
@@ -323,8 +325,15 @@ test_that("en el navegador: la tabla amplia sustituye al gráfico, con sus boton
   expect_equal(js("document.querySelectorAll('#project-explorar-cols_vis input:checked').length"), 2)    # género y educación
   # cómo comparar está siempre a la vista: en los % verticales, casillas en cursiva; en los horizontales, con asteriscos
   expect_true(visible("#project-explorar-cr_ast"))
+  expect_gt(js("document.querySelectorAll('#project-explorar-table span.ast').length"), 0)
+  expect_equal(js("document.querySelectorAll('#project-explorar-table td.sig').length"), 0)
+  app$set_inputs(`project-explorar-cr_est_ast` = FALSE); idle(2500)
   expect_gt(js("document.querySelectorAll('#project-explorar-table td.sig').length"), 0)
+  expect_equal(js("document.querySelectorAll('#project-explorar-table span.ast').length"), 0)
+  app$set_inputs(`project-explorar-cr_est_ast` = TRUE); idle(2000)
   app$set_inputs(`project-explorar-cr_est` = "pct_row"); idle(2500)
+  expect_true(visible("#project-explorar-cr_est_ast"))                                  # la misma casilla en horizontales
+  expect_false(visible("#project-explorar-cr_sig"))
   expect_true(visible("#project-explorar-cr_ast"))
   expect_gt(js("(document.querySelector('#project-explorar-table').textContent.match(/\\*/g) || []).length"), 0)
   app$set_inputs(`project-explorar-cr_ast` = "no"); idle(2500)
@@ -334,6 +343,45 @@ test_that("en el navegador: la tabla amplia sustituye al gráfico, con sus boton
   if (nzchar(Sys.getenv("CARING_SCREENSHOT_DIR"))) {            # solo para mirarla a ojo
     f <- file.path(Sys.getenv("CARING_SCREENSHOT_DIR"), "cruces.png"); unlink(f); app$get_screenshot(f)
   }
+  # sobre el total: asteriscos de Haberman, con la misma casilla y con cualquiera de las dos referencias
+  app$set_inputs(`project-explorar-cr_est` = "pct_tot"); idle(2500)
+  expect_true(visible("#project-explorar-cr_est_ast"))
+  expect_gt(js("document.querySelectorAll('#project-explorar-table span.ast').length"), 0)
+  if (nzchar(Sys.getenv("CARING_SCREENSHOT_DIR"))) {
+    f <- file.path(Sys.getenv("CARING_SCREENSHOT_DIR"), "cruces_total.png"); unlink(f); app$get_screenshot(f)
+  }
+  app$set_inputs(`project-explorar-cr_est` = "pct_row"); idle(2000)
+  # con clics: se desmarcan todas (queda el Total) y se marca otra
+  marcadas <- function() js("Array.from(document.querySelectorAll('#project-explorar-cols_vis input:checked')).map(function(i){return i.value}).join(',')")
+  pulsar <- function(v) { js(sprintf("document.querySelector('#project-explorar-cols_vis input[value=\"%s\"]').click()", v)); idle(2000) }
+  anchura <- function() js("document.querySelectorAll('#project-explorar-table tbody tr:not(.grp):first-child td').length")
+  for (v in strsplit(marcadas(), ",")[[1]]) pulsar(v)
+  expect_equal(marcadas(), "")
+  expect_equal(anchura(), 2)                                            # la categoría y el Total
+  pulsar("region")
+  expect_equal(marcadas(), "region")
+  expect_gt(anchura(), 2)
+  # las columnas salen en el orden en que se introducen, no en el de los datos
+  columnas <- function() js("Shiny.shinyapp.$inputValues['project-explorar-cs'] || Shiny.shinyapp.$inputValues['project-explorar-cs:shiny.ignore']")
+  cabecera <- function() js("Array.from(document.querySelectorAll('#project-explorar-cols_vis input')).map(function(i){return i.value}).join(',')")
+  cs <- "document.querySelector('#project-explorar-cs').selectize"
+  js(paste0(cs, ".clear()")); idle(600)
+  for (v in c("region", "genero", "educacion")) { js(sprintf("%s.addItem('%s')", cs, v)); idle(800) }
+  idle(2000)
+  expect_equal(unlist(columnas()), c("region", "genero", "educacion"))
+  expect_equal(cabecera(), "region,genero,educacion")
+  # y arrastrando un rectángulo (aquí, el último delante del primero) cambia el orden
+  centro <- function(v) js(sprintf("(function(){var r=document.querySelector('#project-explorar-cs + .selectize-control [data-value=\"%s\"]').getBoundingClientRect(); return [r.left + 8, r.top + r.height / 2]})()", v))
+  de <- unlist(centro("educacion")); a <- unlist(centro("region"))
+  raton <- function(tipo, p) app$get_chromote_session()$Input$dispatchMouseEvent(type = tipo, x = p[1], y = p[2], button = "left", buttons = 1, clickCount = 1)
+  raton("mousePressed", de)
+  for (k in 1:10) raton("mouseMoved", de + (a - c(4, 0) - de) * k / 10)
+  raton("mouseReleased", a - c(4, 0)); idle(3000)
+  expect_equal(unlist(columnas()), c("educacion", "region", "genero"))
+  expect_equal(cabecera(), "educacion,region,genero")
+  # al cambiar los nombres de las variables (las listas se rehacen) el orden se conserva
+  app$set_inputs(`project-explorar-nombres` = "nombre"); idle(3000)
+  expect_equal(unlist(columnas()), c("educacion", "region", "genero"))
   # de vuelta a una variable en cada lado
   app$set_inputs(`project-explorar-fs` = "internet", `project-explorar-cs` = "genero"); idle(2500)
   expect_true(visible("#project-explorar-plotly"))
@@ -389,7 +437,7 @@ test_that("una numérica en filas da media, desviación típica y ANOVA por cada
   expect_equal(pr$statistic, a[1, "F value"]); expect_equal(pr$p, a[1, "Pr(>F)"])
   expect_equal(pr$v, sqrt(a[1, "Sum Sq"] / sum(a[, "Sum Sq"])))
   # la tabla: Media, Desv. típica y la prueba, en su sitio
-  tab <- cruces_tabla(cu, "pct_col", ponderado = FALSE)
+  tab <- cruces_tabla(cu, "pct_col", ponderado = FALSE, simbolos = character())
   expect_equal(tab[[1]][attr(tab, "cabeceras")], c(var_label(d, "num"), "Sexo"))
   m <- cr_fila(tab, var_label(d, "num"), "Media")
   expect_equal(m$Total, fmt_num(mean(d$num))); expect_equal(m$jov, fmt_num(mean(d$num[s])))
@@ -446,7 +494,7 @@ test_that("un conjunto de respuesta múltiple en columnas: cada opción es una c
   d <- cr_mr()
   cu <- cruces_calcular(d, c("sx", "edad"), "mr:medios")
   op <- cu$columnas[["mr:medios"]]$niveles
-  tab <- cruces_tabla(cu, "pct_col")
+  tab <- cruces_tabla(cu, "pct_col", simbolos = character())
   expect_equal(names(tab), c("Categoría", "Total", op))
   expect_equal(attr(tab, "cab_superior")$texto, c("", "Medios"))
   # los que marcan la tele (12 casos, 6 H y 6 M): 50 % de cada sexo; los casos «Casos» de cada columna son los que marcan
@@ -627,8 +675,8 @@ test_that("el Excel tiene la forma del modelo: cabecera de dos filas, bases, blo
   expect_equal(c(cr_celda(l, 1, 3), cr_celda(l, 1, 6)), c("Edad", "Sexo"))
   expect_equal(unlist(lapply(3:7, function(j) cr_celda(l, 2, j))), c("jov", "mad", "may", "H", "M"))
   expect_setequal(l$merged, c("A1:A2", "B1:B2", "C1:E1", "F1:G1"))
-  # paneles inmovilizados: cabecera y primera columna (y Total)
-  expect_match(l$xml, 'topLeftCell="C3"', fixed = TRUE)
+  # paneles inmovilizados: cabecera y fila de casos; primera columna y Total
+  expect_match(l$xml, 'topLeftCell="C4"', fixed = TRUE)
   # bases: una fila (sin ponderar), y luego una línea en blanco y el primer bloque
   expect_equal(cr_celda(l, 3, 1), "Casos"); expect_equal(as.numeric(cr_celda(l, 3, 2)), 20)
   expect_equal(as.numeric(unlist(lapply(3:7, function(j) cr_celda(l, 3, j)))), c(6, 6, 8, 10, 10))
@@ -675,10 +723,38 @@ test_that("el Excel lleva todas las variables de columna y, con pesos, las dos f
   f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f); l <- cr_leer_xlsx(f)
   expect_equal(c(cr_celda(l, 3, 1), cr_celda(l, 4, 1)), c("Casos", "Casos (sin ponderar)"))
   expect_equal(as.numeric(cr_celda(l, 3, 2)), sum(d$peso)); expect_equal(as.numeric(cr_celda(l, 4, 2)), 20)
+  # con pesos quedan fijas las dos filas de casos; en la pestaña sin ponderar, la única que hay. Y en los % horizontales
+  fijo <- function(hoja) sub('.*topLeftCell="([A-Z]+[0-9]+)".*', "\\1", cr_leer_xlsx(f, hoja)$xml)
+  expect_equal(c(fijo(1), fijo(2), fijo(3), fijo(4)), c("C5", "C4", "C5", "C4"))
+  # frecuencias (pestañas 7 y 8): también en los conjuntos, la línea del nombre lleva los casos, ponderados o sin ponderar
+  for (h in 7:8) {
+    lh <- cr_leer_xlsx(f, h); b <- cu$filas[["mr:medios"]]
+    expect_equal(as.numeric(cr_celda(lh, which(lh$x[[1]] == "Medios"), 2)), if (h == 7) b$base_w else b$base_sp)
+    expect_false(any(c("Casos (n)", "Total", "Base de esta variable") %in% lh$x[[1]]))
+  }
   expect_equal(unlist(lapply(c(2, 3, 5), function(j) cr_celda(l, 1, j))), c("Total", "Sexo", "Medios"))
   op <- cu$columnas[["mr:medios"]]$niveles
   expect_true(all(op %in% unlist(l$x[2, ])))
   expect_true("Medios" %in% l$x[[1]]); expect_true(all(op %in% l$x[[1]]))
+})
+
+test_that("en las frecuencias del Excel, los casos de cada variable van una sola vez, en la línea de su nombre", {
+  d <- cr_datos()
+  cu <- cruces_calcular(d, c("es", "num", "sx"), "ed")           # es: con perdidos; num: cuantitativa
+  f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f); l <- cr_leer_xlsx(f, 4)
+  expect_equal(cr_celda(l, 1, 1), "FRECUENCIAS")
+  # la numérica ocupa una línea; las categóricas, la del nombre y una por categoría
+  expect_equal(vapply(3:13, function(i) cr_celda(l, i, 1), ""),
+               c("Casos", "", var_label(d, "es"), "bajo", "alto", "", var_label(d, "num"), "", "Sexo", "H", "M"))
+  fila <- function(i) as.numeric(unlist(lapply(2:5, function(j) cr_celda(l, i, j))))
+  expect_equal(fila(5), c(15, as.numeric(table(d$ed[!is.na(d$es)]))))                # los válidos, no todos los casos
+  expect_equal(fila(9), c(20, as.numeric(table(d$ed)))); expect_equal(fila(11), c(20, as.numeric(table(d$ed))))
+  expect_equal(fila(6) + fila(7), fila(5))
+  expect_false(any(c("Base de esta variable", "Casos con dato", "Total") %in% l$x[[1]]))
+  expect_true(any(grepl("En la línea del nombre", l$x[[1]])))
+  # en pantalla y en el resto de pestañas todo sigue igual
+  expect_true("Casos con dato" %in% cruces_tabla(cu, "n")[[1]])
+  expect_true("Base de esta variable" %in% cr_leer_xlsx(f, 1)$x[[1]])
 })
 
 test_that("el botón Excel del módulo descarga el libro de la tabla amplia", {
@@ -695,6 +771,32 @@ test_that("el botón Excel del módulo descarga el libro de la tabla amplia", {
     session$setInputs(cols_vis = "ed")
     l <- cr_leer_xlsx(output$dl_xlsx)
     expect_true(all(c("Edad", "Sexo") %in% unlist(l$x[1, ])))
+  })
+})
+
+test_that("se pueden desmarcar todas las columnas, para cambiar una por otra que no cabe con ella", {
+  d <- cr_datos()
+  d$siete <- factor(rep(letters[1:7], length.out = 20)); attr(d$siete, "label") <- "Siete"
+  # sin ninguna columna, en todas las vistas queda la tabla con el Total
+  cu <- cruces_calcular(d, c("es", "num", "ed"), c("sx", "siete"), weight = "peso")
+  for (e in c("pct_col", "pct_row", "pct_tot", "n")) {
+    expect_equal(names(cruces_tabla(cu, e, cols = character())), c("Categoría", "Total"))
+  }
+  shiny::testServer(mod_explorar_server, args = list(ctx = cr_ctx(d)), {
+    session$setInputs(mode = "two", vs = "sx", v1 = "sx", v2 = "ed", v3 = "es", weight = "", vgroup = "", nombres = "etiqueta",
+                      fs = c("es", "ed"), cs = c("sx", "siete"))
+    expect_equal(cols_prev(), "sx")                                   # 2 + 7 > 8
+    session$setInputs(cols_vis = c("sx", "siete"))
+    expect_equal(cols_prev(), "sx")
+    session$setInputs(cols_vis = character(0))
+    expect_equal(cols_prev(), character(0))
+    expect_null(result()$error)
+    expect_no_error(session$setInputs(add_table = 1))                 # sin columnas no se añade al informe
+    l <- cr_leer_xlsx(output$dl_xlsx)                                 # el Excel las sigue llevando todas
+    expect_true(all(c("Sexo", "Siete") %in% unlist(l$x[1, ])))
+    session$setInputs(cols_vis = "siete")
+    expect_equal(cols_prev(), "siete")
+    expect_equal(names(result()$table), c("Categoría", "Total", letters[1:7]))
   })
 })
 
@@ -757,7 +859,7 @@ test_that("con pesos se usan los tamaños efectivos de Kish", {
   expect_true(all(cruces_t_casillas(b3$cruces$sx, b3$total_sp, b3$base_sp)$estrellas == 0))
 })
 
-test_that("los % horizontales llevan asteriscos en pantalla, y solo ellos", {
+test_that("los % verticales y horizontales llevan asteriscos; las demás vistas, no", {
   d <- cr_t_datos()
   cu <- cruces_calcular(d, "p", "sx")
   th <- cruces_tabla(cu, "pct_row")
@@ -765,19 +867,21 @@ test_that("los % horizontales llevan asteriscos en pantalla, y solo ellos", {
   expect_equal(cr_fila(th, "Pregunta", "sí")$Total, "55")                                  # el Total lleva la frecuencia y no se marca
   expect_equal(cr_fila(th, "Pregunta", "Total")$H, fmt_pct(60 / 100))
   expect_equal(cr_fila(cruces_tabla(cu, "pct_row", asteriscos = "no"), "Pregunta", "sí")$H, fmt_pct(45 / 55))
-  expect_false(grepl("\\*", cr_fila(cruces_tabla(cu, "pct_col"), "Pregunta", "sí")$H))      # los verticales no
-  expect_false(grepl("\\*", cr_fila(cruces_tabla(cu, "pct_tot"), "Pregunta", "sí")$H))
+  expect_match(cr_fila(cruces_tabla(cu, "pct_col"), "Pregunta", "sí")$H, "[*]{3}$")
+  expect_false(grepl("[*]", cr_fila(cruces_tabla(cu, "pct_col", simbolos = "pct_row"), "Pregunta", "sí")$H))
+  expect_false(grepl("[*]", cr_fila(cruces_tabla(cu, "pct_row", simbolos = character()), "Pregunta", "sí")$H))
+  expect_match(cr_fila(cruces_tabla(cu, "pct_tot"), "Pregunta", "sí")$H, "[*]{3}$")        # residuos de Haberman
   expect_false(grepl("\\*", cr_fila(cruces_tabla(cu, "n"), "Pregunta", "sí")$H))
   # con el total (más conservador) también marca este caso, que es muy claro
   tt <- cruces_tabla(cu, "pct_row", asteriscos = "total")
   expect_match(cr_fila(tt, "Pregunta", "sí")$H, "\\*")
   # la nota lo explica según la referencia
   expect_match(explore_cruces(d, "p", "sx", estadistico = "pct_row")$stats, "demás columnas juntas")
-  expect_match(explore_cruces(d, "p", "sx", estadistico = "pct_row", asteriscos = "total")$stats, "columna Total, tomado como valor de referencia")
+  expect_match(explore_cruces(d, "p", "sx", estadistico = "pct_row", asteriscos = "total")$stats, "% horizontal de la fila en esa columna")
   expect_no_match(explore_cruces(d, "p", "sx", estadistico = "pct_row", asteriscos = "no")$stats, "prueba t")
   # por la receta
   sp <- list(mode = "two", v1 = "p", v2 = "sx", filas = c("p", "sx"), columnas = "sx", estadistico = "pct_row", asteriscos = "total")
-  expect_match(explore_from_spec(d, sp)$stats, "Total, tomado")
+  expect_match(explore_from_spec(d, sp)$stats, "horizontal de la fila")
   sp$asteriscos <- NULL
   expect_match(explore_from_spec(d, sp)$stats, "demás columnas")                           # recetas sin la opción: «con el resto»
 })
@@ -839,11 +943,17 @@ test_that("en el módulo, el modo de comparar aparece con los % horizontales y l
     expect_match(as.character(output$options$html), "Marcar las casillas que difieren")
     expect_equal(explore_spec()$asteriscos, "resto")
     expect_match(result()$stats, "demás columnas")
+    expect_equal(explore_spec()$simbolos, c("pct_col", "pct_row", "pct_tot"))
+    expect_match(as.character(output$options$html), "Significación (***)", fixed = TRUE)
+    session$setInputs(cr_est_ast = FALSE)
+    expect_equal(explore_spec()$simbolos, character())
+    expect_match(result()$stats, "La cursiva indica")
+    session$setInputs(cr_est_ast = TRUE)
     session$setInputs(cr_ast = "total")
     expect_equal(explore_spec()$asteriscos, "total")
-    expect_match(result()$stats, "Total, tomado")
+    expect_match(result()$stats, "horizontal de la fila")
     l <- cr_leer_xlsx(output$dl_xlsx, 2)                                                    # %Horizontal
-    expect_match(paste(l$x[[1]], collapse = " "), "columna Total, tomado como valor de referencia")
+    expect_match(paste(l$x[[1]], collapse = " "), "horizontal de la fila en esa columna")
     session$setInputs(cr_ast = "no")
     expect_no_match(result()$stats, "prueba t")
   })
@@ -860,7 +970,7 @@ test_that("un grupo de variables añade sus variables a un selector, sin filtrar
   ch <- c("tv", "radio", "mr:medios", "sx", "edad", "peso", "extra")
   expect_equal(explorar_grupo_claves(d, "Demo", ch), c("sx", "edad", "extra"))
   expect_equal(explorar_grupo_claves(d, "Demo", ch, solo_cat = TRUE), c("sx", "extra"))                 # en columnas, sin numéricas
-  expect_equal(explorar_grupo_claves(d, "Medios", ch), c("tv", "radio", "mr:medios"))                  # y el conjunto formado por ellas
+  expect_equal(explorar_grupo_claves(d, "Medios", ch), c("mr:medios", "tv", "radio"))                  # y el conjunto formado por ellas
   expect_equal(explorar_grupo_claves(d, "Nada", ch), character())
   # las ocultas no se añaden
   attr(d, "hidden") <- "extra"
@@ -906,35 +1016,102 @@ test_that("en los % horizontales la primera fila lleva %, y la primera columna, 
   expect_equal(b$Total, "80"); expect_equal(b$H, fmt_pct(40 / 80)); expect_equal(b$M, fmt_pct(40 / 80))
 })
 
-test_that("las casillas que difieren se ven en cursiva en todas las vistas, y los asteriscos solo en los horizontales", {
+test_that("las casillas que difieren llevan el signo, con asteriscos en color o, sin ellos, en cursiva", {
   d <- cr_t_datos()
   cu <- cruces_calcular(d, "p", "sx")
   tv <- cruces_tabla(cu, "pct_col")
   sig <- attr(tv, "sig_celdas")
   expect_equal(dim(sig), dim(tv))
   i <- which(tv[[1]] == "sí")
-  expect_equal(unname(sig[i, ]), c(0, 0, 3, 3))                                          # Total no; H y M, p < 0,001
-  expect_false(grepl("\\*", tv$H[i]))                                                    # sin asteriscos en pantalla
+  expect_equal(unname(sig[i, ]), c(0, 0, 3, -3))                                         # Total no; H por encima, M por debajo
+  expect_match(tv$H[i], "[*]{3}$"); expect_true(attr(tv, "sig_ast"))
   expect_match(attr(tv, "sig_texto"), "resto")
   expect_match(attr(cruces_tabla(cu, "pct_col", asteriscos = "total"), "sig_texto"), "total")
   expect_null(attr(cruces_tabla(cu, "pct_col", asteriscos = "no"), "sig_celdas"))
   for (v in c("pct_tot", "n", "pct_row")) expect_false(is.null(attr(cruces_tabla(cu, v), "sig_celdas")))
-  # la tabla HTML las marca (con su explicación al pasar el ratón) y solo ellas
+  # HTML: asteriscos naranjas (por encima) y azules (por debajo), sin cursiva
   h <- as.character(html_table(tv, num_cols = names(tv)[-1]))
-  expect_equal(lengths(regmatches(h, gregexpr('class="num +sig"', h))), 4)               # 2 categorías × 2 columnas
-  expect_match(h, 'title="Difiere del resto de las columnas (p &lt; 0,001)"', fixed = TRUE)
-  th <- as.character(html_table(cruces_tabla(cu, "pct_col", asteriscos = "no"), num_cols = names(tv)[-1]))
-  expect_no_match(th, "sig")
-  # la imagen del informe, en cursiva
-  ft <- flextable_caring(tv)
-  it <- ft$body$styles$text$italic$data
+  expect_equal(lengths(regmatches(h, gregexpr("color:#B45309", h))), 2)
+  expect_equal(lengths(regmatches(h, gregexpr("color:#0B63B0", h))), 2)
+  expect_no_match(h, 'class="num +sig"')
+  expect_match(h, 'title="Por encima del resto de las columnas (p &lt; 0,001)"', fixed = TRUE)
+  expect_match(h, 'title="Por debajo del resto de las columnas (p &lt; 0,001)"', fixed = TRUE)
+  # sin asteriscos: cursiva
+  tc <- cruces_tabla(cu, "pct_col", simbolos = character())
+  hc <- as.character(html_table(tc, num_cols = names(tc)[-1]))
+  expect_equal(lengths(regmatches(hc, gregexpr('class="num +sig"', hc))), 4)
+  expect_no_match(hc, "%[*]")
+  it <- flextable_caring(tc)$body$styles$text$italic$data
   expect_true(all(it[i, 3:4])); expect_false(any(it[i, 1:2])); expect_false(any(it[1, ]))
+  # la imagen del informe, con los asteriscos en color
+  trozos <- flextable::information_data_chunk(flextable_caring(tv))
+  expect_setequal(trozos$color[grepl("^[*]+$", trozos$txt)], unname(cruces_colores))
   # ninguna casilla marcada: sin atributo (las tablas sin diferencias salen como siempre)
   d2 <- d; d2$p <- factor(rep(c("sí", "no"), 50), levels = c("sí", "no"))
   expect_null(attr(cruces_tabla(cruces_calcular(d2, "p", "sx"), "pct_col"), "sig_celdas"))
   # la nota lo explica
-  expect_match(explore_cruces(d, "p", "sx")$stats, "La cursiva indica")
-  expect_match(explore_cruces(d, "p", "sx", estadistico = "pct_row")$stats, "\\(y la cursiva\\)")
+  expect_match(explore_cruces(d, "p", "sx")$stats, "en naranja")
+  expect_match(explore_cruces(d, "p", "sx", simbolos = character())$stats, "La cursiva indica")
+  expect_no_match(explore_cruces(d, "p", "sx", simbolos = character())$stats, "naranja")
+})
+
+test_that("sobre el total, las marcas son los residuos ajustados de Haberman y son simétricas", {
+  set.seed(3)
+  n <- 300
+  a <- sample(c("a1", "a2", "a3"), n, TRUE, c(.5, .3, .2))
+  d <- data.frame(a = factor(a), w = stats::runif(n, .3, 2),
+                  b = factor(ifelse(a == "a1" & stats::runif(n) < .5, "b1", sample(c("b1", "b2", "b3"), n, TRUE))))
+  cu <- cruces_calcular(d, "a", "b")
+  h <- cruces_haberman(cu$filas$a$cruces$b)
+  ref <- stats::chisq.test(table(d$a, d$b))$stdres                        # los residuos ajustados, según R
+  expect_equal(c(h$t), c(ref))
+  p <- 2 * stats::pt(-abs(ref), n - 2); est <- (p < .05) + (p < .01) + (p < .001)
+  expect_equal(c(h$estrellas), c(est))
+  expect_true(any(est * sign(ref) > 0) && any(est * sign(ref) < 0))       # las hay positivas y negativas
+  marcas <- function(x, niveles, k) unname(attr(x, "sig_celdas")[x[[1]] %in% niveles, k])
+  tt <- cruces_tabla(cu, "pct_tot")
+  expect_equal(c(marcas(tt, levels(d$a), 3:5)), c(est * sign(ref)))
+  # simétricas: al cambiar filas por columnas, la tabla de marcas se traspone (también con pesos)
+  tr <- cruces_tabla(cruces_calcular(d, "b", "a"), "pct_tot")
+  expect_equal(marcas(tr, levels(d$b), 3:5), t(marcas(tt, levels(d$a), 3:5)))
+  cw <- cruces_calcular(d, "a", "b", weight = "w"); cw2 <- cruces_calcular(d, "b", "a", weight = "w")
+  expect_equal(cruces_haberman(cw$filas$a$cruces$b, TRUE)$t, t(cruces_haberman(cw2$filas$b$cruces$a, TRUE)$t))
+  # cómo se explica, en la nota y al pasar por encima; y «No marcar» las quita
+  expect_match(explore_cruces(d, "a", "b", estadistico = "pct_tot")$stats, "Haberman")
+  expect_no_match(explore_cruces(d, "a", "b", estadistico = "pct_tot")$stats, "prueba t")
+  expect_match(as.character(html_table(tt, num_cols = names(tt)[-1])), "de lo esperado sin asociación")
+  expect_null(attr(cruces_tabla(cu, "pct_tot", asteriscos = "no"), "sig_celdas"))
+  # en el Excel, la pestaña %Total los lleva en color
+  f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f); l <- cr_leer_xlsx(f, 3)
+  expect_equal(cr_celda(l, 1, 1), "% TOTAL")
+  expect_true("***" %in% unlist(l$x)); expect_match(l$styles, "B45309"); expect_match(l$styles, "0B63B0")
+})
+
+test_that("con el total, cada vista contrasta su propio porcentaje", {
+  d <- cr_t_datos()
+  cu <- cruces_calcular(d, "p", "sx"); cr <- cu$filas$p$cruces$sx
+  r <- cruces_t_filas(cr)
+  # % horizontal de «sí» en H (45 de 55) frente al % de H en el total (60 de 100)
+  t <- (45 / 55 - 0.6) / sqrt(0.6 * 0.4 / 55)
+  expect_equal(unname(r$t["sí", "H"]), t)
+  expect_equal(unname(r$p["sí", "H"]), 2 * stats::pt(-abs(t), 54))
+  expect_equal(dimnames(r$t), dimnames(cr$n_sp))
+  # las marcas de cada vista salen de su propia prueba
+  marcas <- function(v) { x <- cruces_tabla(cu, v, asteriscos = "total"); unname(attr(x, "sig_celdas")[x[[1]] == "sí", 3:4]) }
+  col <- cruces_t_casillas(cr, cu$filas$p$total_sp, cu$filas$p$base_sp, FALSE, "total")
+  expect_equal(marcas("pct_col"), unname((col$estrellas * sign(col$t))["sí", ]))
+  expect_equal(marcas("pct_row"), unname((r$estrellas * sign(r$t))["sí", ]))
+  # frecuencias: sin marcas (ni frase en la nota); sobre el total, Haberman, que no depende de la referencia
+  expect_null(attr(cruces_tabla(cu, "n", asteriscos = "total"), "sig_celdas"))
+  expect_no_match(explore_cruces(d, "p", "sx", estadistico = "n", asteriscos = "total")$stats, "prueba t")
+  expect_equal(attr(cruces_tabla(cu, "pct_tot", asteriscos = "total"), "sig_celdas"), attr(cruces_tabla(cu, "pct_tot"), "sig_celdas"))
+  # Excel: con asteriscos, columna aparte y color también en los verticales; sin ellos, cursiva
+  f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f, asteriscos = "total")
+  v <- cr_leer_xlsx(f, 1)
+  expect_true("***" %in% unlist(v$x)); expect_match(v$styles, "B45309"); expect_match(v$styles, "0B63B0")
+  export_cruces_xlsx(cu, f, simbolos = character())
+  v <- cr_leer_xlsx(f, 1)
+  expect_false("***" %in% unlist(v$x)); expect_match(v$styles, "<i ?/>|<i val")
 })
 
 test_that("en las numéricas, la media de cada columna se compara con el resto o con el total (prueba t)", {
@@ -954,10 +1131,11 @@ test_that("en las numéricas, la media de cada columna se compara con el resto o
   # la fila de la media lleva la marca (cursiva, sin asteriscos) y la nota lo explica
   tab <- cruces_tabla(cu, "pct_col")
   i <- which(tab[[1]] == "Media")
-  expect_equal(unname(attr(tab, "sig_celdas")[i, 3]), 3L)
-  expect_false(any(grepl("\\*", unlist(tab[i, ]))))
+  expect_equal(unname(attr(tab, "sig_celdas")[i, 3]), 3)
+  expect_match(tab[i, 3], "[*]{3}$")
   expect_null(attr(cruces_tabla(cu, "pct_col", asteriscos = "no"), "sig_celdas"))
-  expect_match(explore_cruces(d, "y", "g")$stats, "la media en cursiva difiere")
+  expect_match(explore_cruces(d, "y", "g")$stats, "la media con asteriscos difiere")
+  expect_match(explore_cruces(d, "y", "g", simbolos = character())$stats, "la media en cursiva difiere")
   expect_match(explore_cruces(d, "y", "g", asteriscos = "total")$stats, "media total")
   # con pesos, medias y desviaciones ponderadas; con todos los pesos iguales, lo mismo que sin ponderar
   d$uno <- 2

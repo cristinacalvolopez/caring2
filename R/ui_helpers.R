@@ -70,6 +70,21 @@ steps_nav <- function(active, input_id = "project-step") {
 # Escapa el resto del texto, así que sirve para cualquier cadena.
 c2 <- function(s) htmltools::HTML(gsub("caring2", "<em>caring2</em>", htmltools::htmlEscape(s), fixed = TRUE))
 
+# Opciones de los selectores de varias variables: se quitan una a una (×) o todas (aspa de arriba a la derecha,
+# caringAspa en www/caring.js) y se cambian de sitio arrastrando sus rectángulos; se reciben en ese orden.
+opciones_ordenadas <- function(placeholder = NULL) {
+  c(list(plugins = list("remove_button", "drag_drop"), onInitialize = I("function() { caringAspa(this); }")),
+    if (!is.null(placeholder)) list(placeholder = placeholder))
+}
+
+# Las opciones de un selector con las ya elegidas delante, en su orden: una caja que se abre con variables elegidas las
+# muestra en el orden de sus opciones, no en el de `selected`.
+elegidas_primero <- function(choices, selected) {
+  i <- match(selected, choices)
+  i <- i[!is.na(i)]
+  choices[c(i, setdiff(seq_along(choices), i))]
+}
+
 # Tabla HTML con el estilo de caring2.
 # Si la tabla lleva attr(, "cabeceras") (filas que encabezan un bloque, como cada variable en la tabla conjunta de
 # Explorar), esas filas se muestran con el texto de la primera columna combinado a todo el ancho.
@@ -80,8 +95,10 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
   if (is.null(num_cols)) num_cols <- names(df)[-1]
   sup <- attr(df, "cab_superior", exact = TRUE)
-  sig <- attr(df, "sig_celdas", exact = TRUE)             # casillas que difieren de la referencia (0 a 3), en cursiva
+  # casillas que difieren de la referencia (de -3 a 3, con el signo de la diferencia): asteriscos en color, o en cursiva
+  sig <- attr(df, "sig_celdas", exact = TRUE)
   sig_txt <- attr(df, "sig_texto", exact = TRUE)
+  sig_ast <- isTRUE(attr(df, "sig_ast", exact = TRUE))
   # cabecera de dos filas (tabla amplia de cruces): arriba la variable de columna, combinada sobre sus categorías
   thead <- if (!is.null(sup) && nrow(sup)) {
     cubierta <- rep(FALSE, ncol(df))                       # columnas que tienen su nombre en la fila de arriba (combinadas hacia abajo)
@@ -111,9 +128,12 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
                 n <- names(df)[j]
                 v <- as.character(df[i, n])
                 k <- if (!is.null(sig) && j > 1) sig[i, j] else 0L
-                tags$td(class = paste(if (n %in% num_cols) "num", if (identical(n, "Total")) "tot", if (k > 0) "sig"),
-                        title = if (k > 0) paste0(sig_txt %||% "Difiere de la referencia", " (p < ", c("0,05", "0,01", "0,001")[k], ")"),
-                        if (is.na(v)) "" else v)
+                tags$td(class = paste(if (n %in% num_cols) "num", if (identical(n, "Total")) "tot", if (k != 0 && !sig_ast) "sig"),
+                        title = if (k != 0) paste0("Por ", if (k > 0) "encima " else "debajo ", sig_txt %||% "de la referencia",
+                                                   " (p < ", c("0,05", "0,01", "0,001")[abs(k)], ")"),
+                        if (is.na(v)) "" else if (k != 0 && sig_ast) tagList(sub("[*]+$", "", v), tags$span(
+                          class = "ast", style = paste0("font-weight:700;color:", cruces_colores[[if (k > 0) "arriba" else "abajo"]]),
+                          strrep("*", abs(k)))) else v)
               }))
     }))
   )

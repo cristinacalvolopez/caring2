@@ -131,9 +131,8 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-chip.num { background: #E3E3E3; color: #333; }
 .c-chip.txt { background: #FFF2D6; color: #7A5200; }
 .c-chip.mr { background: #ECE8FA; color: #3F2D8A; }
-/* filas de conjuntos de respuesta múltiple en la lista de variables: sin casilla (solo las variables se eligen) */
+/* filas de conjuntos de respuesta múltiple en la lista de variables */
 .c-mr-row { background: #FAF9FE; }
-.c-mr-row .rt-select, .c-mr-row .rt-select-input { visibility: hidden; pointer-events: none; }
 .c-chip.ok { background: #E3F4E8; color: var(--c-ok); }
 .c-chip.warn { background: #FFF2D6; color: #7A5200; }
 .c-chip.err { background: #FDE4E2; color: var(--c-error); }
@@ -527,3 +526,10 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .c-seg .checkbox-inline input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .c-seg .checkbox-inline span { display: inline-block; padding: 6px 14px; border-radius: 3px; cursor: pointer; }
 .c-seg .checkbox-inline input:focus-visible + span { outline: 2px solid var(--c-blue); outline-offset: 1px; }
+
+/* Cajas de varias variables: aspa para quitarlas todas, arriba a la derecha y solo si hay alguna */
+.selectize-control .c-vaciar { display: none; position: absolute; top: 3px; right: 4px; z-index: 2; padding: 2px 6px;
+  border: 0; border-radius: 3px; background: transparent; color: #6B6B6B; font-size: 19px; line-height: 1; cursor: pointer; }
+.selectize-control .c-vaciar:hover, .selectize-control .c-vaciar:focus-visible { color: #B3261E; background: #F5F5F5; }
+.selectize-input.has-items ~ .c-vaciar { display: block; }
+.selectize-control .selectize-input.has-items { padding-right: 30px !important; }

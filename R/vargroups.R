@@ -8,20 +8,31 @@
 # actualiza en su sitio para no llenar el historial (ctx$upsert_step).
 #
 #   - Una variable puede estar en varios grupos.
+#   - En `vars` van nombres de variables y, para los conjuntos de respuesta múltiple metidos en el grupo, sus claves
+#     «mr:nombre» (las mismas de las listas de variables). Además, un conjunto cuenta como del grupo si están todas
+#     sus variables. La clave de un conjunto que ya no existe se ignora.
 #   - Una variable oculta sigue en los datos, pero no se ofrece en Explorar, Redes
 #     ni en las herramientas.
 #   - Al renombrar o eliminar variables, grupos y ocultas se actualizan solos.
 
-vgroups <- function(d) attr(d, "vgroups", exact = TRUE) %||% list()
+vgroups <- function(d) {
+  g <- attr(d, "vgroups", exact = TRUE) %||% list()
+  hay <- vg_claves_mr(d)
+  lapply(g, function(x) { x$vars <- x$vars[!startsWith(x$vars, "mr:") | x$vars %in% hay]; x })
+}
+vg_claves_mr <- function(d) { n <- names(mrsets(d)); if (length(n)) paste0("mr:", n) else character() }
+# ¿Es el conjunto `set` de un grupo con estos miembros? Porque se metió él o porque están todas sus variables.
+vg_tiene_set <- function(miembros, set) paste0("mr:", set$name) %in% miembros || all(set$vars %in% miembros)
 hidden_vars <- function(d) intersect(attr(d, "hidden", exact = TRUE) %||% character(), names(d))
 
 # Variables que se ofrecen en los análisis: todas menos las ocultas.
 shown_vars <- function(d, vars = names(d)) setdiff(vars, hidden_vars(d))
 
-# Variables de unos grupos (unión), en el orden de los datos.
+# Miembros de unos grupos (unión), en el orden en que están en cada grupo: variables y claves «mr:» de conjuntos.
 vgroup_vars <- function(d, groups) {
   g <- vgroups(d)
-  intersect(names(d), unique(unlist(lapply(g[intersect(groups, names(g))], `[[`, "vars"))))
+  vs <- as.character(unlist(lapply(g[intersect(groups, names(g))], `[[`, "vars")))
+  unique(vs[vs %in% c(names(d), vg_claves_mr(d))])
 }
 
 valid_group_name <- function(nm) {
@@ -38,7 +49,9 @@ vg_set <- function(d, s) {
     valid_group_name(nm)
     if (!is.null(out[[nm]])) stop("Hay dos grupos con el nombre «", nm, "».")
     vars <- unique(as.character(unlist(g$vars)))
-    for (v in vars) need_var(d, v)
+    # un conjunto que ya no existe (p. ej., se quitó del historial el paso que lo creó) se deja fuera sin más
+    vars <- vars[!startsWith(vars, "mr:") | vars %in% vg_claves_mr(d)]
+    for (v in vars[!startsWith(vars, "mr:")]) need_var(d, v)
     out[[nm]] <- list(name = nm, vars = vars)
   }
   attr(d, "vgroups") <- if (length(out)) out
@@ -139,8 +152,11 @@ order_by <- function(d, how, groups = NULL, patterns = NULL, top = TRUE, origina
     za = v[order(tolower(v), decreasing = TRUE)],
     original = c(intersect(original %||% character(), v), setdiff(v, original %||% character())),
     groups = {
-      g <- vgroups(d)
-      c(intersect(unique(unlist(lapply(g, `[[`, "vars"))), v), setdiff(v, unlist(lapply(g, `[[`, "vars"))))
+      sets <- mrsets(d)
+      # un conjunto metido en un grupo trae sus variables
+      en <- unlist(lapply(vgroups(d), function(x) unlist(lapply(x$vars, function(k)
+        if (startsWith(k, "mr:")) sets[[sub("^mr:", "", k)]]$vars else k))))
+      c(intersect(unique(en), v), setdiff(v, en))
     },
     regex = {
       pats <- trimws(unlist(strsplit(patterns %||% "", ",")))
@@ -161,7 +177,7 @@ order_by <- function(d, how, groups = NULL, patterns = NULL, top = TRUE, origina
 # Por prefijo común (P3A, P3B, P3C...; valoralideres_1, _2...) con 3 variables o más, y,
 # en los estudios del CIS armonizados, las armonizadas y las escalas y Likert convertidas.
 vgroup_suggest <- function(d, recipe = list(), dir = NULL) {
-  ya <- vapply(vgroups(d), function(g) paste(sort(g$vars), collapse = "\r"), "")
+  ya <- vapply(vgroups(d), function(g) paste(sort(g$vars[!startsWith(g$vars, "mr:")]), collapse = "\r"), "")
   out <- list()
   add <- function(name, vars) {
     vars <- intersect(names(d), vars)
@@ -201,13 +217,19 @@ group_adder_ui <- function(id, d) {
                   stats::setNames(names(g), paste0(names(g), " (", vapply(g, function(x) length(x$vars), 1L), ")")))))
 }
 
-# Al elegir un grupo, añade sus variables (las que están entre las opciones) a la selección.
+# Al elegir un grupo, añade sus variables (las que están entre las opciones) a la selección: juntas y en el orden del
+# grupo, detrás de las demás (también las suyas que ya estuvieran elegidas).
 group_adder_server <- function(input, session, adder, target, data, choices) {
   observeEvent(input[[adder]], {
     g <- input[[adder]]
     req(nzchar(g))
-    vs <- intersect(vgroup_vars(data(), g), unname(unlist(choices())))
-    updateSelectizeInput(session, target, selected = union(input[[target]], vs))
+    d <- data()
+    ch <- unname(unlist(choices()))
+    # un conjunto del grupo que este selector no ofrece aporta sus variables
+    miembros <- unlist(lapply(vgroup_vars(d, g), function(k)
+      if (startsWith(k, "mr:") && !k %in% ch) mrsets(d)[[sub("^mr:", "", k)]]$vars else k))
+    vs <- intersect(miembros, ch)
+    updateSelectizeInput(session, target, selected = c(setdiff(input[[target]], vs), vs))
     updateSelectInput(session, adder, selected = "")
     if (!length(vs)) showNotification("Ninguna variable de ese grupo sirve aquí.", type = "warning")
   }, ignoreInit = TRUE)
