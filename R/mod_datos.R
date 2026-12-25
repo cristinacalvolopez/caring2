@@ -5,8 +5,7 @@ mod_datos_ui <- function(id) {
   div(class = "c-main",
     div(class = "c-page-title",
       div(tags$h1("Datos"), div(class = "text-2", textOutput(ns("summary"), inline = TRUE))),
-      seg_radio(ns("view"), label = "Vista de los datos", c("Variables" = "variables", "Tabla de casos" = "casos", "Filtrar casos" = "filtro",
-                              "Revisar" = "revisar"))
+      seg_radio(ns("view"), label = "Vista de los datos", datos_vistas)
     ),
     conditionalPanel("input.view == 'variables'", ns = ns,
       div(class = "row g-4",
@@ -421,7 +420,7 @@ mod_datos_server <- function(id, ctx) {
       tagList(
         tags$h2("Respuesta múltiple"),
         if (!length(sets)) p(class = "c-hint", "Agrupa en un conjunto las variables de una pregunta de respuesta múltiple ",
-                             "para analizarlas juntas en Explorar y en Analizar."),
+                             "para analizarlas juntas en Tablas y en Análisis."),
         if (length(sets)) tags$ul(class = "list-unstyled mb-2", lapply(sets, function(s) tags$li(
           class = "d-flex justify-content-between align-items-start mb-2",
           div(tags$strong(mr_label(s)), if (mr_is_hidden(s)) tagList(" ", span(class = "c-chip warn", "oculto")),
@@ -713,7 +712,7 @@ mod_datos_server <- function(id, ctx) {
         if (!ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_edit") && identical(prev$name, s$name))) return()
       }
       removeModal()
-      showNotification("Conjunto editado. Se usa así en Explorar y en Analizar.", type = "message")
+      showNotification("Conjunto editado. Se usa así en Tablas y en Análisis.", type = "message")
     })
 
     # Juntar opciones de un conjunto ------------------------------------------------------
@@ -808,7 +807,7 @@ mod_datos_server <- function(id, ctx) {
       s$merge <- mrsets(x)[[mm$name]]$merge %||% list()          # con los nombres ya completados
       if (ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_merge") && identical(prev$name, mm$name))) {
         removeModal()
-        showNotification("Opciones juntadas. Se usan así en Explorar y en Analizar.", type = "message")
+        showNotification("Opciones juntadas. Se usan así en Tablas y en Análisis.", type = "message")
       }
     })
 
@@ -887,7 +886,7 @@ mod_datos_server <- function(id, ctx) {
     })
 
     observeEvent(input$mr_create, {
-      if (ctx$add_step(mr_draft())) { removeModal(); showNotification("Conjunto creado. Ya puedes usarlo en Explorar y en Analizar.", type = "message") }
+      if (ctx$add_step(mr_draft())) { removeModal(); showNotification("Conjunto creado. Ya puedes usarlo en Tablas y en Análisis.", type = "message") }
     })
 
     # Historial -------------------------------------------------------------------------

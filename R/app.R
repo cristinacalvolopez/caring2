@@ -164,6 +164,7 @@ app_server <- function(input, output, session) {
       state$user <- u
       state$token <- input$auth_token
       state$page <- "projects"
+      volver(u)
     } else {
       state$page <- "login"
     }
@@ -180,12 +181,14 @@ app_server <- function(input, output, session) {
     state$notice <- NULL
     state$page <- "projects"
     if (identical(user$rol, "invitado")) state$open_new_modal <- TRUE
+    volver(user)
   }
 
   do_logout <- function() {
     removeModal()
     delete_session(con, state$token)
     session$sendCustomMessage("caring-clear-cookie", list())
+    session$sendCustomMessage("caring-lugar", FALSE)    # quien entre después empieza por el principio (NULL no se enviaría)
     state$user <- NULL; state$token <- NULL; state$project <- NULL
     state$page <- "login"
   }
@@ -196,6 +199,7 @@ app_server <- function(input, output, session) {
     state$step_on_open <- "datos"
     state$page <- "project"
   }
+  volver <- volver_server(input, session, con, state, open_project)
 
   mod_login_server("login", con, state, base_url, on_login)
   mod_projects_server("projects", con, state, open_project)
@@ -222,7 +226,7 @@ app_server <- function(input, output, session) {
       account = mod_account_ui("account", user))
     div(style = "min-height:100vh; display:flex; flex-direction:column",
       skip_link(),
-      topbar(user, active),
+      topbar(user, active, steps = if (page == "project") steps_nav()),
       tags$main(id = "main", tabindex = "-1", style = "flex-grow:1; outline:none", body),
       footer_bar())
   })
@@ -340,11 +344,11 @@ help_text <- function() {
     tags$ol(
       tags$li(tags$strong("Datos. "), "Sube tu archivo (SPSS, Stata, R, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. ",
               c2("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios.")),
-      tags$li(tags$strong("Explorar. "), c2("Elige una, dos o tres variables para describirlas o cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística.")),
-      tags$li(tags$strong("Analizar. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
+      tags$li(tags$strong("Tablas. "), c2("Elige una, dos o tres variables para describirlas o cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística.")),
+      tags$li(tags$strong("Análisis. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
       tags$li(tags$strong("Informes. "), "Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML.")
     ),
-    tags$h3(class = "c-help-h", "Explorar"),
+    tags$h3(class = "c-help-h", "Tablas"),
     tags$ul(
       tags$li(tags$strong("Una variable. "), "Su distribución, con gráfico y tabla. Si eliges varias, salen todas en una tabla conjunta, una detrás de otra y sin gráfico."),
       tags$li(tags$strong("Dos variables. "), "Su cruce, con gráfico, tabla y prueba estadística. Con varias en filas o en columnas sale una tabla amplia, sin gráfico, que cruza cada una de las filas con cada una de las columnas: ",
@@ -357,11 +361,11 @@ help_text <- function() {
     tags$h3(class = "c-help-h", "Organizar las variables"),
     tags$ul(
       tags$li(tags$strong("Elegir varias. "), "En la lista de Datos, marca las casillas: aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas."),
-      tags$li(tags$strong("Grupos. "), "Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Explorar, Analizar y las herramientas, para elegir un grupo entero de una vez. No cambian los datos."),
+      tags$li(tags$strong("Grupos. "), "Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Tablas, Análisis y las herramientas, para elegir un grupo entero de una vez. No cambian los datos."),
       tags$li(tags$strong("Ocultar. "), "Una variable oculta sigue en los datos, pero no aparece en las listas de los análisis. No es lo mismo que eliminarla."),
       tags$li(tags$strong("Renombrar y ordenar. "), "En Herramientas: renombra muchas variables con una expresión regular (con vista previa antes de aplicar) y ordénalas arrastrándolas, de la A a la Z, por grupos…"),
       tags$li(tags$strong("Respuesta múltiple. "), "Con «+ Conjunto de respuesta múltiple», en Datos, juntas las variables de una pregunta en la que se puede marcar más de una opción ",
-              "(una variable por opción, una por mención o un texto con separador) para analizarlas en Explorar y en Analizar. Con una variable por opción eliges qué categorías cuentan como «marcado» ",
+              "(una variable por opción, una por mención o un texto con separador) para analizarlas en Tablas y en Análisis. Con una variable por opción eliges qué categorías cuentan como «marcado» ",
               "y puedes añadir «Ninguno» y «NS/NC». Después se pueden cambiar los nombres y el orden de las opciones, o juntar varias."),
       tags$li("Todo queda en el historial, se puede quitar y aparece en el script de R.")),
     p(class = "c-hint", "Las redes se calculan con el paquete de R netCoin, del proyecto netCoin de la Universidad de Salamanca. ",

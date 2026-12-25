@@ -58,9 +58,12 @@ test_that("recorrido completo en el navegador", {
   expect_match(app$get_text("#project-explorar-stats"), "Cramér")
   app$click("project-explorar-add_plot"); idle(3000)
 
-  # Red de coincidencias
-  js("Shiny.setInputValue('project-step', 'redes', {priority:'event'})"); idle(2500)
-  app$set_inputs(`project-redes-type` = "coincidencias"); idle(1500)        # la nube de puntos es la opción por defecto
+  # Red de coincidencias, elegida en el menú del paso en la barra azul (la nube de puntos es la opción por defecto)
+  js("document.querySelector('.c-step[data-step=redes]').click()"); idle(2500)
+  expect_true(app$get_js("document.querySelector('.c-step[data-step=redes] + .dropdown-menu').classList.contains('show')"))
+  js("document.querySelector('.c-step[data-step=redes] + .dropdown-menu [data-value=coincidencias]').click()"); idle(2500)
+  expect_equal(app$get_js("document.getElementById('project-redes-type').value"), "coincidencias")
+  expect_equal(app$get_js("document.querySelector('.c-step.active').dataset.step"), "redes")
   app$set_inputs(`project-redes-vars` = c("genero", "educ3", "internet", "prensa")); idle()
   app$click("project-redes-go"); idle(5000)
   expect_match(app$get_text("#project-redes-net_info"), "nodos")
@@ -75,6 +78,18 @@ test_that("recorrido completo en el navegador", {
   expect_gt(n_el, 2)
   f <- app$get_download("project-informes-dl_pptx")
   expect_gt(file.size(f), 20000)
+
+  # El menú del paso lista los documentos: con un informe además, desde otro paso se vuelve a las diapositivas
+  menu <- "document.querySelector('.c-step[data-step=informes] + .dropdown-menu')"
+  diapos <- app$get_js("document.getElementById('project-informes-doc').value")
+  js(paste0(menu, ".querySelector('[data-value=report]').click()")); idle(3000)
+  expect_equal(app$get_js(paste0(menu, ".querySelectorAll('.c-doc-item').length")), 2)
+  expect_false(identical(app$get_js("document.getElementById('project-informes-doc').value"), diapos))
+  js("Shiny.setInputValue('project-step', 'datos', {priority:'event'})"); idle(2000)
+  js(sprintf("%s.querySelector('[data-doc=\"%s\"]').click()", menu, diapos)); idle(3000)
+  expect_equal(app$get_js("document.querySelector('.c-step.active').dataset.step"), "informes")
+  expect_equal(app$get_js("document.getElementById('project-informes-doc').value"), diapos)
+  expect_gt(app$get_js("document.querySelectorAll('.ed-thumb').length"), 1)   # el informe nuevo tiene una sola página
 
   logs <- as.data.frame(app$get_logs())
   errores <- logs[grepl("Error", logs$message) & !grepl("Deprecated|deprecated", logs$message), ]

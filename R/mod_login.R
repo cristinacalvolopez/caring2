@@ -2,8 +2,8 @@
 
 mod_login_ui <- function(id, notice = NULL, reset_token = NULL, registro_abierto = TRUE) {
   ns <- NS(id)
-  steps <- list(c("1", "Datos", "Carga y limpia"), c("2", "Explorar", "Tablas y gráficos"),
-                c("3", "Analizar", "Coincidencias"), c("4", "Informes", "Diapositivas"))
+  steps <- list(c("1", "Datos", "Carga y limpia"), c("2", "Tablas", "Cruces y gráficos"),
+                c("3", "Análisis", "Modelos y redes"), c("4", "Informes", "Diapositivas"))
   tags$main(class = "c-login",
     div(class = "left",
       div(logo_img(50)),

@@ -14,11 +14,41 @@
     try { document.cookie = value; } catch (e) { /* sin cookies */ }
   }
 
+  // Dónde está cada cual (ver R/volver.R): en la pestaña, para reconectar o recargar, y una copia en el navegador
+  // para cuando se ha cerrado del todo, que solo vale unas horas.
+  var LUGAR = "caring_lugar", VALE = 12 * 3600 * 1000;
+  function guardarLugar(m) {
+    try {
+      if (m) {
+        sessionStorage.setItem(LUGAR, JSON.stringify(m));
+        localStorage.setItem(LUGAR, JSON.stringify({ cuando: Date.now(), lugar: m }));
+      } else {
+        sessionStorage.removeItem(LUGAR);
+        localStorage.removeItem(LUGAR);
+      }
+    } catch (e) { /* sin almacenamiento */ }
+  }
+  function leerLugar() {
+    try {
+      var propio = JSON.parse(sessionStorage.getItem(LUGAR));
+      if (propio) return propio;
+      var copia = JSON.parse(localStorage.getItem(LUGAR));
+      return copia && Date.now() - copia.cuando < VALE ? copia.lugar : null;
+    } catch (e) { return null; }
+  }
+  Shiny.addCustomMessageHandler("caring-lugar", guardarLugar);
+  // las horas cuentan desde que se cierra, no desde el último cambio de sitio
+  window.addEventListener("pagehide", function () {
+    try { var m = JSON.parse(sessionStorage.getItem(LUGAR)); if (m) guardarLugar(m); } catch (e) { /* sin almacenamiento */ }
+  });
+
   // Al conectar, el servidor recibe el token de sesión guardado (si existe).
   var sent = false;
   function sendAuth() {
     if (sent || !window.Shiny || !Shiny.setInputValue) return;
     sent = true;
+    // antes que el token: con él, el servidor ya puede devolver a cada cual donde estaba
+    Shiny.setInputValue("lugar_previo", leerLugar(), { priority: "event" });
     Shiny.setInputValue("auth_token", getCookie(COOKIE) || "", { priority: "event" });
   }
   $(document).on("shiny:connected", sendAuth);
@@ -42,6 +72,17 @@
   Shiny.addCustomMessageHandler("caring-clear-cookie", function (m) {
     setCookie(COOKIE + "=; path=" + cookiePath() + "; max-age=0; SameSite=Lax");
     setCookie(COOKIE + "=; path=/; max-age=0; SameSite=Lax");
+  });
+
+  // El paso marcado en la barra azul es siempre el del panel que se ve (se haya pulsado el paso, una opción
+  // de su menú o abierto el proyecto directamente en él).
+  $(document).on("shown.bs.tab", "#project-panels [data-value]", function () {
+    var paso = this.getAttribute("data-value");
+    document.querySelectorAll(".c-step[data-step]").forEach(function (b) {
+      var es = b.getAttribute("data-step") === paso;
+      b.classList.toggle("active", es);
+      if (es) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    });
   });
 
   // Quita ?verificar= / ?recuperar= de la barra de direcciones una vez usados.
@@ -509,3 +550,44 @@ window.caringAspa = function (sel) {
   aspa.on("click", function (e) { e.preventDefault(); e.stopPropagation(); sel.clear(); sel.close(); });
   sel.$wrapper.append(aspa);
 };
+
+// Conexión perdida ----------------------------------------------------------------------
+// En lugar de la pantalla gris sin explicación, un aviso con un botón para volver a conectar; también se intenta
+// solo al volver a la pestaña. La página se recarga únicamente si el servidor responde, para no cambiar el aviso
+// por un error del navegador; el sitio donde se estaba lo repone el servidor (R/volver.R). Las páginas públicas
+// de solo lectura se dejan como están.
+(function () {
+  var cortada = false, intentando = false, saliendo = false;
+  window.addEventListener("pagehide", function () { saliendo = true; });
+  window.addEventListener("pageshow", function () { saliendo = false; });
+  function reconectar() {
+    var a = document.getElementById("c-offline");
+    if (intentando || !a) return;
+    var boton = a.querySelector("button"), estado = a.querySelector(".c-offline-estado");
+    intentando = true; boton.disabled = true; estado.textContent = "Conectando…";
+    fetch(location.href, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); location.reload(); })
+      .catch(function () {
+        intentando = false; boton.disabled = false;
+        estado.textContent = "El servidor no responde. Comprueba la red (o que la aplicación siga en marcha) y vuelve a intentarlo.";
+      });
+  }
+  $(document).on("shiny:disconnected", function () {
+    if (cortada || saliendo || document.querySelector(".c-public")) return;
+    cortada = true;
+    var a = document.createElement("div");
+    a.id = "c-offline"; a.className = "c-offline";
+    a.setAttribute("role", "alertdialog"); a.setAttribute("aria-modal", "true");
+    a.setAttribute("aria-labelledby", "c-offline-titulo"); a.setAttribute("aria-describedby", "c-offline-texto");
+    a.innerHTML = '<div class="c-offline-caja"><h2 id="c-offline-titulo">Se ha perdido la conexión</h2>' +
+      '<p id="c-offline-texto">Tus cambios están guardados. Al reconectar volverás al mismo proyecto y paso; ' +
+      'las variables elegidas en pantalla tendrás que elegirlas de nuevo.</p>' +
+      '<p class="c-offline-estado" role="status"></p>' +
+      '<button type="button" class="btn btn-primary">Reconectar</button></div>';
+    document.body.appendChild(a);
+    var boton = a.querySelector("button");
+    boton.addEventListener("click", reconectar);
+    boton.focus();
+  });
+  document.addEventListener("visibilitychange", function () { if (cortada && !document.hidden) reconectar(); });
+})();

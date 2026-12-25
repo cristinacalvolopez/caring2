@@ -14,9 +14,9 @@ En un mismo proyecto se puede:
    fórmulas, filtrar casos y definir conjuntos de respuesta múltiple (dicotomías,
    menciones o texto con separador; *caring2* sugiere los que detecta). El archivo original nunca se modifica: cada cambio queda
    en un historial que se puede deshacer y exportar como script de R.
-2. **Explorar.** Ver tablas, gráficos y pruebas estadísticas de una o dos variables,
+2. **Tablas.** Ver tablas, gráficos y pruebas estadísticas de una a tres variables,
    con ponderación opcional.
-3. **Analizar.** Hacer redes de coincidencias, correlaciones, mapas factoriales, modelos
+3. **Análisis.** Hacer redes de coincidencias, correlaciones, mapas factoriales, modelos
    log-lineales, regresión en red y respuesta múltiple, todo con
    [netCoin](https://CRAN.R-project.org/package=netCoin).
 4. **Informes.** Montar diapositivas o informes con los resultados, en lienzo libre o

@@ -564,7 +564,7 @@ mod_redes_server <- function(id, ctx) {
         on.exit(unlink(png))
         save_table_png(tab, titulo, png)
         obj <- list(table = tab, subtitle = current$title, spec = sp, stats = pv$nota(data(), current$net, sp))
-        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Analizar", data_hash = recipe_hash(ctx$proj$recipe))
+        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Análisis", data_hash = recipe_hash(ctx$proj$recipe))
         ctx$results_changed()
         if (!avisar_sin_imagen(png, "La tabla"))
           showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
@@ -643,7 +643,7 @@ mod_redes_server <- function(id, ctx) {
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
         save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
                     list(spec = current$spec, summary = net_summary(current$net)),
-                    png = r$png, html = current$html, source = "Analizar")
+                    png = r$png, html = current$html, source = "Análisis")
         sin_imagen <- avisar_sin_imagen(r$png, "La red")      # antes de borrar la imagen temporal
         unlink(c(png, r$html))
       })

@@ -67,11 +67,36 @@ mod_informes_server <- function(id, ctx) {
       updateSelectInput(session, "doc", choices = ch, selected = sel)
     })
 
+    # El menú del paso, en la barra azul, lleva todos los documentos del proyecto
+    output$menu_docs <- renderUI({
+      d <- docs()
+      if (!nrow(d)) return(NULL)
+      grupo <- function(tipo, titulo) {
+        x <- d[d$type == tipo, ]
+        if (!nrow(x)) return(NULL)
+        nombres <- ifelse(nzchar(x$title), x$title, "Sin título")
+        tagList(tags$li(tags$h6(class = "dropdown-header", titulo)),
+          lapply(seq_len(nrow(x)), function(i) tags$li(tags$button(
+            type = "button", class = "dropdown-item c-doc-item", title = nombres[i], `data-doc` = x$id[i],
+            onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", ns("open_doc"), x$id[i]),
+            nombres[i]))))
+      }
+      tags$ul(class = "list-unstyled mb-0", tags$li(tags$hr(class = "dropdown-divider")),
+              grupo("slides", "Diapositivas"), grupo("report", "Informes"))
+    })
+    outputOptions(output, "menu_docs", suspendWhenHidden = FALSE)   # el menú está cerrado hasta que se pulsa
+
+    observeEvent(input$open_doc, {
+      req(input$open_doc %in% docs()$id)
+      updateSelectInput(session, "doc", selected = input$open_doc)
+      ctx$state$goto_step <- "informes"
+    })
+
     output$empty <- renderUI({
       if (nrow(docs())) return(NULL)
       div(class = "c-card c-empty",
         tags$h2("Todavía no hay documentos"),
-        p("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Explorar y Analizar."),
+        p("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Tablas y Análisis."),
         div(class = "d-flex justify-content-center gap-2",
           actionButton(ns("new_slides2"), "Nuevas diapositivas", class = "btn-primary"),
           actionButton(ns("new_report2"), "Nuevo informe", class = "btn-light-c")))
@@ -211,6 +236,12 @@ mod_informes_server <- function(id, ctx) {
     observeEvent(input$new_slides2, create_doc("slides"))
     observeEvent(input$new_report, create_doc("report"))
     observeEvent(input$new_report2, create_doc("report"))
+    # «Nuevas diapositivas» o «Nuevo informe» desde el menú del paso, en la barra azul
+    observeEvent(ctx$state$informes_nuevo, {
+      tipo <- ctx$state$informes_nuevo
+      ctx$state$informes_nuevo <- NULL
+      create_doc(tipo)
+    })
 
     observeEvent(input$rename_doc, {
       req(current())

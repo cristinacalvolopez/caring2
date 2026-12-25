@@ -38,16 +38,16 @@ tour_steps <- function(where = "proyecto") {
   }
   if (identical(where, "variables")) return(tour_vars_steps(paso, novedad = TRUE))
   list(
-    paso(".c-steps", "Cuatro pasos", "Datos → Explorar → Analizar → Informes. Puedes ir y volver cuando quieras: todo se guarda solo."),
+    paso(".c-steps", "Cuatro pasos", "Datos → Tablas → Análisis → Informes. Al pulsar cada uno salen sus opciones. Puedes ir y volver cuando quieras: todo se guarda solo."),
     paso("#project-datos-vars", "Tus variables", "Pulsa una variable para cambiar su nombre, su etiqueta o sus categorías, recodificarla, marcar perdidos o cambiar su tipo."),
     tour_vars_steps(paso)[[1]],
     tour_vars_steps(paso)[[2]],
     paso("#project-datos-tools", "Herramientas", "Renombrar muchas variables con una expresión regular, ordenarlas, recodificar varias a la vez, invertir escalas, crear índices (con alfa de Cronbach), unir otro archivo y descargar el libro de códigos."),
     paso("#project-datos-view", "Revisar los datos", "En «Revisar» caring2 busca casos repetidos, variables vacías o códigos como 99 que en realidad son «No sabe»."),
     paso(".c-history", "Historial", "Cada cambio queda aquí y se puede quitar. El archivo original nunca se modifica."),
-    paso(".c-steps .c-step:nth-of-type(2)", "Explorar", "Elige una, dos o tres variables: caring2 propone el gráfico, la tabla y la prueba estadística. Si eliges varias a la vez, salen juntas en una tabla. Con «+ Añadir al informe» guardas el resultado."),
-    paso(".c-steps .c-step:nth-of-type(3)", "Analizar", "Coincidencias, correlaciones, nube de puntos, evolución temporal, ecuaciones estructurales… calculadas con netCoin."),
-    paso(".c-steps .c-step:nth-of-type(4)", "Informes", "Monta diapositivas o un informe con tus resultados y descárgalo en PowerPoint, Word, PDF o HTML, o compártelo con un enlace."),
+    paso(".c-steps [data-step='explorar']", "Tablas", "Elige una, dos o tres variables: caring2 propone el gráfico, la tabla y la prueba estadística. Si eliges varias a la vez, salen juntas en una tabla. Con «+ Añadir al informe» guardas el resultado."),
+    paso(".c-steps [data-step='redes']", "Análisis", "Coincidencias, correlaciones, nube de puntos, evolución temporal, ecuaciones estructurales… calculadas con netCoin."),
+    paso(".c-steps [data-step='informes']", "Informes", "Monta diapositivas o un informe con tus resultados y descárgalo en PowerPoint, Word, PDF o HTML, o compártelo con un enlace."),
     paso("#project-code", "Código R", "El script de R que reproduce todos los cambios que has hecho en los datos."))
 }
 
@@ -58,7 +58,7 @@ tour_vars_steps <- function(paso, novedad = FALSE) {
     paso("#project-datos-vars .rt-td-select", if (novedad) "Novedad: elegir varias variables" else "Elegir varias variables",
          "Marca las casillas para elegir varias. Aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas."),
     paso(".c-vgroups-card", "Grupos de variables",
-         "Reúne las variables que van juntas (una puede estar en varios grupos). Filtra con ellos esta lista y, en Explorar, Analizar y las herramientas, añade un grupo entero de una vez. Las variables ocultas siguen en los datos, pero no aparecen en los análisis."))
+         "Reúne las variables que van juntas (una puede estar en varios grupos). Filtra con ellos esta lista y, en Tablas, Análisis y las herramientas, añade un grupo entero de una vez. Las variables ocultas siguen en los datos, pero no aparecen en los análisis."))
   if (novedad) pasos <- c(pasos, list(
     paso("#project-datos-tools", "Renombrar y ordenar",
          "En Herramientas puedes renombrar muchas variables con una expresión regular y ordenarlas arrastrándolas o con un orden rápido. Todo queda en el historial y en el script de R.")))

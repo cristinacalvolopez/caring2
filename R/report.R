@@ -167,7 +167,9 @@ editor_assets <- function(dir, results) {
     tab_html <- if (identical(r$kind, "tabla") && !is.null(full$object$table))
       as.character(html_table(full$object$table)) else NULL
     fig <- full$object$fig
-    list(id = r$id, kind = r$kind, title = r$title, source = r$source,
+    list(id = r$id, kind = r$kind, title = r$title,
+         # los resultados guardados antes de cambiar el nombre de los pasos llevan el antiguo
+         source = switch(r$source %||% "", Explorar = "Tablas", Analizar = "Análisis", r$source),
          png = if (file.exists(png)) data_uri(png, "image/png"), html = tab_html,
          fig = if (identical(r$kind, "grafico") && is.character(fig) && nzchar(fig)) fig,
          figs = if (identical(r$kind, "grafico") && length(full$object$figs)) Filter(function(x) is.character(x) && nzchar(x), full$object$figs),

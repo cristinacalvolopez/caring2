@@ -11,13 +11,18 @@ initials <- function(name) {
   toupper(paste0(substr(p[1], 1, 1), if (length(p) > 1) substr(p[length(p)], 1, 1) else ""))
 }
 
-topbar <- function(user, active = "projects") {
+# Barra azul. Con un proyecto abierto lleva además los pasos (`steps`) y se queda fija al desplazarse; como no
+# debe pasar de una línea, en pantallas estrechas «Mis proyectos», «Administración» y «Ayuda» pasan al menú del usuario.
+topbar <- function(user, active = "projects", steps = NULL) {
   guest <- identical(user$rol, "invitado")
-  tags$header(class = "c-topbar",
+  en_menu <- function(id, texto) tags$li(class = "c-solo-estrecho",
+    tags$button(type = "button", class = "dropdown-item", onclick = sprintf("document.getElementById('%s').click()", id), texto))
+  tags$header(class = paste("c-topbar", if (!is.null(steps)) "c-topbar-fixed"),
     actionLink("nav_home", logo_img(), `aria-label` = "caring, mis proyectos"),
+    steps,
     div(class = "c-nav",
       if (guest) span(class = "c-guest-badge", "Modo invitado · ",
-                      actionLink("nav_register", "crea una cuenta para guardar")),
+                      actionLink("nav_register", tagList("crea una cuenta", span(class = "c-largo", "para guardar")))),
       actionLink("nav_projects", "Mis proyectos", class = paste("c-navlink", if (active == "projects") "active")),
       if (identical(user$rol, "admin"))
         actionLink("nav_admin", "Administración", class = paste("c-navlink", if (active == "admin") "active")),
@@ -30,6 +35,9 @@ topbar <- function(user, active = "projects") {
           tags$li(tags$span(class = "dropdown-item-text fw-bold", user$nombre %||% "")),
           if (!guest) tags$li(tags$span(class = "dropdown-item-text small-2", user$email)),
           tags$li(tags$hr(class = "dropdown-divider")),
+          if (!is.null(steps)) tagList(en_menu("nav_projects", "Mis proyectos"),
+                                       if (identical(user$rol, "admin")) en_menu("nav_admin", "Administración"),
+                                       en_menu("nav_help", "Ayuda")),
           tags$li(actionLink("nav_account", if (guest) "Crear cuenta" else "Mi cuenta", class = "dropdown-item")),
           tags$li(actionLink("nav_logout", "Cerrar sesión", class = "dropdown-item"))
         )
@@ -51,17 +59,46 @@ footer_bar <- function() {
   )
 }
 
-step_defs <- c(datos = "Datos", explorar = "Explorar", redes = "Analizar", informes = "Informes")
+step_defs <- c(datos = "Datos", explorar = "Tablas", redes = "Análisis", informes = "Informes")
 
-steps_nav <- function(active, input_id = "project-step") {
+# Opciones de cada paso: las mismas que ofrece su pantalla, para elegirlas también desde la barra
+datos_vistas <- c("Variables" = "variables", "Tabla de casos" = "casos", "Filtrar casos" = "filtro", "Revisar" = "revisar")
+explorar_modos <- c("Una variable" = "one", "Dos variables" = "two", "Tres variables" = "three")
+step_options <- function(paso) {
+  switch(paso,
+    datos = datos_vistas,
+    explorar = explorar_modos,
+    redes = stats::setNames(names(net_types), vapply(net_types, function(x) x$titulo, "")),
+    informes = c("Nuevas diapositivas" = "slides", "Nuevo informe" = "report"))
+}
+
+# Pasos del proyecto en la barra azul. Al pulsar uno se va a él y se despliegan sus opciones (entrada
+# `<input_id>_opt`). Se dibujan una sola vez, para que el menú no se cierre al cambiar de paso: el que queda
+# marcado lo pone caring.js según el panel que se ve. En pantallas estrechas, cada paso es su inicial.
+steps_nav <- function(active = "datos", input_id = "project-step", docs_output = "project-informes-menu_docs") {
   items <- list()
   for (i in seq_along(step_defs)) {
     key <- names(step_defs)[i]
+    nombre <- step_defs[[i]]
+    opciones <- step_options(key)
     if (i > 1) items <- c(items, list(span(class = "sep", `aria-hidden` = "true")))
-    items <- c(items, list(tags$button(
-      type = "button", class = paste("c-step", if (key == active) "active"),
-      onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", input_id, key),
-      span(class = "num", i), step_defs[[i]])))
+    items <- c(items, list(div(class = "dropdown",
+      tags$button(
+        type = "button", class = paste("c-step dropdown-toggle", if (key == active) "active"),
+        `data-step` = key, `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+        `aria-current` = if (key == active) "step", `aria-label` = nombre, title = nombre,
+        onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", input_id, key),
+        span(class = "num", span(class = "n", i), span(class = "l", substr(nombre, 1, 1))),
+        span(class = "lbl", nombre)),
+      tags$ul(class = "dropdown-menu",
+        tags$li(class = "c-step-name", tags$h6(class = "dropdown-header", nombre)),
+        lapply(seq_along(opciones), function(j) tags$li(tags$button(
+          type = "button", class = "dropdown-item", `data-value` = opciones[[j]],
+          onclick = sprintf("Shiny.setInputValue('%s_opt', {step: '%s', value: '%s'}, {priority: 'event'})",
+                            input_id, key, opciones[[j]]),
+          names(opciones)[j]))),
+        # en Informes, además, los documentos del proyecto (los pone mod_informes sin redibujar la barra)
+        if (key == "informes") uiOutput(docs_output, container = tags$li)))))
   }
   tags$nav(class = "c-steps", `aria-label` = "Pasos del proyecto", items)
 }

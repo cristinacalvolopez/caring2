@@ -67,6 +67,8 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-card h2, .c-card h3 { font-size: 18px; margin: 0 0 6px; }
 .c-toolbar { background: #fff; border: 1px solid var(--c-border); border-radius: 5px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
 .c-toolbar .shiny-input-container { margin: 0; }
+/* la etiqueta es solo para lectores de pantalla: sin ocupar renglón, que descuadraría la fila */
+.c-toolbar .control-label { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Panel de proyectos */
 .c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
@@ -85,17 +87,55 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-new:hover { background: var(--c-blue-soft); }
 .c-new .plus { width: 56px; height: 56px; border-radius: 50%; background: var(--c-blue); color: #fff; font-size: 32px; line-height: 56px; }
 
-/* Barra del proyecto y pasos */
+/* Barra del proyecto */
 .c-projectbar { background: #fff; border-bottom: 1px solid var(--c-border); padding: 10px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .c-projectbar .pname { font-size: 18px; font-weight: 700; }
-.c-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.c-steps .sep { width: 40px; border-bottom: 1px dashed var(--c-blue); }
-.c-step { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 6px 4px; min-height: 44px; color: var(--c-text); font-size: 16px; cursor: pointer; }
-.c-step .num { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--c-blue); color: var(--c-blue); background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.c-projectactions { margin-left: auto; justify-content: flex-end; }
+
+/* Pasos del proyecto, en la barra azul: la barra se queda fija al desplazarse y no pasa de una línea */
+:root { --c-topbar-h: 64px; }
+.c-topbar-fixed { position: sticky; top: 0; z-index: 1020; flex-wrap: nowrap; height: var(--c-topbar-h); padding-top: 0; padding-bottom: 0; }
+.c-topbar-fixed .c-nav { flex-wrap: nowrap; white-space: nowrap; }
+html:has(.c-topbar-fixed) { scroll-padding-top: var(--c-topbar-h); }
+.c-steps { display: flex; align-items: center; gap: 6px; }
+.c-steps .sep { width: 32px; border-bottom: 1px dashed rgba(255,255,255,.7); }
+.c-step { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 5px; padding: 6px 4px; min-height: 44px; color: #fff; font-size: 16px; white-space: nowrap; cursor: pointer; }
+.c-step.dropdown-toggle::after { margin-left: -2px; opacity: .8; }
+.c-step .num { flex: 0 0 30px; height: 30px; border-radius: 50%; border: 1px solid #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.c-step .num .l, .c-steps .c-step-name, .c-solo-estrecho { display: none; }
 .c-step.active { font-weight: 700; }
-.c-step.active .num { background: var(--c-blue); color: #fff; }
-.c-step:hover .num { background: var(--c-blue-soft); }
-.c-step.active:hover .num { background: var(--c-blue); }
+.c-step:hover .num { background: var(--c-blue-dark); }
+.c-step.active .num { background: #fff; color: var(--c-blue-dark); }
+.c-topbar .dropdown-menu a:focus-visible, .c-topbar .dropdown-menu button:focus-visible { outline-color: #F5A623 !important; outline-offset: -3px; }
+/* el menú de Informes lleva los documentos del proyecto: puede ser largo y con nombres largos */
+.c-steps .dropdown-menu { max-height: calc(100vh - var(--c-topbar-h) - 12px); overflow-y: auto; }
+.c-doc-item { max-width: min(320px, 80vw); overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1399.98px) {
+  .c-topbar-fixed .sep { width: 12px; }
+  .c-topbar-fixed .c-largo { display: none; }
+  .c-topbar-fixed .c-nav { gap: 16px; }
+}
+/* Sin sitio para los nombres: cada paso es su inicial (el nombre sale al pasar el cursor y encabeza su menú) */
+@media (max-width: 1199.98px) {
+  .c-step .lbl, .c-step .num .n, .c-step.dropdown-toggle::after { display: none; }
+  .c-step .num .l { display: inline; }
+  .c-steps .c-step-name { display: list-item; }
+}
+@media (max-width: 991.98px) { .c-topbar-fixed .c-guest-badge { display: none; } }
+/* Móvil: lo demás de la barra pasa al menú del usuario */
+@media (max-width: 799.98px) {
+  .c-topbar.c-topbar-fixed { padding-left: 10px; padding-right: 10px; gap: 6px; }
+  .c-topbar.c-topbar-fixed img.logo { width: auto; height: 28px !important; }
+  .c-topbar-fixed .c-nav > .c-navlink { display: none; }
+  .c-topbar-fixed .c-solo-estrecho { display: list-item; }
+  .c-steps { gap: 3px; }
+  .c-topbar-fixed .sep { width: 6px; }
+}
+@media (max-width: 359.98px) {
+  .c-steps { gap: 1px; }
+  .c-step { padding-left: 1px; padding-right: 1px; }
+  .c-topbar-fixed .sep { width: 4px; }
+}
 
 .c-page-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
 .c-page-title h1 { font-size: 28px; margin: 0 0 4px; }
@@ -201,7 +241,6 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
   .c-topbar, .c-projectbar, .c-hero { padding-left: 16px; padding-right: 16px; }
   .c-main { padding: 16px; }
   .c-login .left { padding: 24px; }
-  .c-steps .sep { width: 12px; }
 }
 
 /* Editor de informes */
@@ -311,7 +350,7 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 
 /* Datos: la columna del editor flota y acompaña al desplazamiento por la lista de variables */
 @media (min-width: 992px) {
-  .c-sticky-col { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto;
+  .c-sticky-col { position: sticky; top: calc(var(--c-topbar-h) + 12px); max-height: calc(100vh - var(--c-topbar-h) - 24px); overflow-y: auto;
                   padding-right: 4px; scrollbar-width: thin; }
   .c-sticky-col::-webkit-scrollbar { width: 6px; }
   .c-sticky-col::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 3px; }
@@ -535,3 +574,10 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .selectize-control .c-vaciar:hover, .selectize-control .c-vaciar:focus-visible { color: #B3261E; background: #F5F5F5; }
 .selectize-input.has-items ~ .c-vaciar { display: block; }
 .selectize-control .selectize-input.has-items { padding-right: 30px !important; }
+
+/* Aviso de conexión perdida (en lugar del velo gris de Shiny) */
+.c-offline { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10, 20, 40, .45); }
+.c-offline-caja { background: #fff; border-radius: 10px; padding: 24px 28px; max-width: 440px; box-shadow: 0 12px 40px rgba(0,0,0,.3); text-align: center; }
+.c-offline-caja h2 { font-size: 20px; margin: 0 0 12px; }
+.c-offline-estado:empty { display: none; }
+body:has(.c-offline) #shiny-disconnected-overlay { display: none; }

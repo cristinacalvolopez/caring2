@@ -1,4 +1,4 @@
-# Proyecto abierto: barra de pasos + los cuatro módulos -------------------------------------
+# Proyecto abierto: barra del proyecto + los cuatro módulos (los pasos van en la barra azul) ---
 
 mod_project_ui <- function(id) {
   ns <- NS(id)
@@ -7,8 +7,7 @@ mod_project_ui <- function(id) {
       div(style = "min-width:200px",
         div(class = "pname", textOutput(ns("name"), inline = TRUE)),
         div(class = "small-2", textOutput(ns("status"), inline = TRUE))),
-      uiOutput(ns("steps"), inline = TRUE),
-      div(class = "d-flex gap-2 flex-wrap",
+      div(class = "c-projectactions d-flex gap-2 flex-wrap",
         actionButton(ns("code"), "Código R", class = "btn-light-c"),
         div(class = "dropdown",
           tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
@@ -140,7 +139,6 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       paste0(ro, fmt_int(nrow(d)), " casos · ", ncol(d), " variables · guardado ",
              time_ago(format(proj$saved, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")))
     })
-    output$steps <- renderUI(steps_nav(state$step %||% "datos", ns("step")))
     output$share_btn <- renderUI({
       if (identical(proj$permiso, "propietario") && !identical(state$user$rol, "invitado"))
         actionButton(ns("share"), "Compartir", class = "btn-light-c")
@@ -149,6 +147,18 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
     observeEvent(input$step, {
       state$step <- input$step
       bslib::nav_select("panels", input$step)
+    })
+    # Opción elegida en el menú de un paso: se va al paso y se cambia el mismo control que hay en su pantalla
+    observeEvent(input$step_opt, {
+      o <- input$step_opt
+      req(o$step %in% names(step_defs), o$value %in% step_options(o$step))
+      state$step <- o$step
+      bslib::nav_select("panels", o$step)
+      switch(o$step,
+        datos = updateRadioButtons(session, "datos-view", selected = o$value),
+        explorar = updateRadioButtons(session, "explorar-mode", selected = o$value),
+        redes = updateSelectInput(session, "redes-type", selected = o$value),
+        informes = state$informes_nuevo <- o$value)
     })
     observeEvent(state$goto_step, {
       req(state$goto_step)
