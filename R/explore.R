@@ -670,7 +670,7 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
   # casillas que difieren de la referencia (cruces múltiples): asteriscos en color, o en cursiva si no los lleva
   sig <- attr(tab, "sig_celdas", exact = TRUE)
   if (!is.null(sig) && isTRUE(attr(tab, "sig_ast", exact = TRUE))) {
-    letra <- function(...) officer::fp_text(font.family = "Arial", font.size = 10, ...)
+    letra <- function(...) officer::fp_text_lite(...)   # sin tamaño ni tipo: los de la celda, aunque luego se reduzcan
     for (i in which(rowSums(sig != 0) > 0)) for (j in which(sig[i, ] != 0)) {
       v <- as.character(tab[i, j])
       ft <- flextable::compose(ft, i = i, j = j, part = "body", value = flextable::as_paragraph(
@@ -686,9 +686,8 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
   if (!is.null(inter)) for (i in which(rowSums(inter != 0) > 0)) for (j in which(inter[i, ] != 0)) {
     ft <- if (isTRUE(attr(tab, "sig_ast", exact = TRUE))) {
       flextable::compose(ft, i = i, j = j, part = "body", value = flextable::as_paragraph(
-        flextable::as_chunk(sub("†+$", "", as.character(tab[i, j])), props = officer::fp_text(font.family = "Arial", font.size = 10)),
-        flextable::as_chunk(strrep("†", inter[i, j]), props = officer::fp_text(font.family = "Arial", font.size = 10, bold = TRUE,
-                                                                              color = cruces_color_inter))))
+        flextable::as_chunk(sub("†+$", "", as.character(tab[i, j])), props = officer::fp_text_lite()),
+        flextable::as_chunk(strrep("†", inter[i, j]), props = officer::fp_text_lite(bold = TRUE, color = cruces_color_inter))))
     } else flextable::italic(ft, i = i, j = j, part = "body")
   }
   ft <- flextable::autofit(ft)

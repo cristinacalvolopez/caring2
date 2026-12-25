@@ -201,6 +201,7 @@ leer_texto <- function(f) {
 
 export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interactive = present) {
   doc <- clean_document(doc)           # segunda barrera: el documento puede venir de un .caring o del cliente
+  doc <- paginar_documento(dir, doc, "html")   # las tablas que no caben, en páginas de continuación
   sz <- page_size(doc$type)
   nets <- list()
   figs <- list()                     # gráficos interactivos (solo en el modo Presentar)
@@ -236,7 +237,17 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
             } else img
           } else if (identical(r$kind, "tabla")) {
             tc <- table_colors(v_choice(e$style$palette, names(chart_palettes)))
-            paste0('<div class="tbl" style="--th:', tc$head, ';--thc:', tc$head_text, '">', as.character(html_table(r$object$table)), "</div>")
+            parte <- e$parte
+            ley <- leyenda_marcas(r$object$table)
+            ajuste <- ""
+            if (!is.null(parte$letra)) {                   # repartida o reducida: letra, márgenes y ancho de las etiquetas
+              m <- medidas(parte$letra)
+              ajuste <- sprintf("font-size:%spx;--px:%spx;--py:%spx;--c1:%spx;", parte$letra, m$lado, m$arriba,
+                                floor(parte$anchos[1] - 2 * m$lado))
+            }
+            paste0('<div class="tbl', if (nzchar(ajuste)) " fit", '" style="', ajuste, '--th:', tc$head, ';--thc:', tc$head_text, '">',
+                   as.character(html_table(tabla_de_parte(r$object$table, parte %||% list()))),
+                   if (!is.null(ley)) paste0('<div class="ley">', htmltools::htmlEscape(ley), "</div>"), "</div>")
           } else if (interactive && !static && is.character(r$object$fig) && nzchar(r$object$fig)) {
             pal <- v_choice(e$style$palette, names(chart_palettes))
             fg <- if (!is.null(pal) && is.character(r$object$figs[[pal]]) && nzchar(r$object$figs[[pal]])) r$object$figs[[pal]] else r$object$fig
@@ -282,12 +293,17 @@ body{margin:0;background:%s;font-family:Roboto,Arial,sans-serif}
 .mk{border-radius:2px;padding:0 1px}
 .c-table{width:100%%;border-collapse:collapse}.c-table th{background:var(--th,#236CDB);color:var(--thc,#fff);padding:4px 8px;text-align:left}
 .c-table td{padding:4px 8px;border-top:1px solid #E3E3E3}.c-table .num{text-align:right}
+.c-table tr.grp td{font-weight:700;background:#F7FAFF}.c-table td.sig{font-style:italic}.c-table th.gh{text-align:center}
+.c-table th.bloque,.c-table td.bloque{border-left:2px solid #9E9E9E}
+.tbl.fit .c-table th,.tbl.fit .c-table td{padding:var(--py) var(--px);white-space:nowrap}
+.tbl.fit .c-table td:first-child{white-space:normal;min-width:var(--c1)}
+.ley{font-size:8px;line-height:1.25;color:#555555;margin-top:4px}
 .net-open{position:absolute;right:6px;bottom:6px;background:#236CDB;color:#fff;border:0;border-radius:5px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 .net-open:hover{background:#1257C2}
 #netbox{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:99;padding:3vh 3vw}
 #netbox.on{display:block}#netbox iframe{width:100%%;height:100%%;border:0;background:#fff;border-radius:5px}
 #netbox button{position:absolute;top:calc(3vh - 14px);right:calc(3vw - 14px);width:32px;height:32px;border-radius:50%%;border:0;background:#fff;font-size:18px;cursor:pointer}
-@media print{.net-open{display:none}}
+@media print{.net-open{display:none}.tbl{overflow:hidden}}
 @media print{body{background:#fff}.page{margin:0;box-shadow:none;page-break-after:always}}
 @page{size:%dpx %dpx;margin:0}
 %s',
@@ -364,6 +380,7 @@ html_to_pdf <- function(html, file, w, h) {
 
 # PowerPoint 16:9. Las unidades del editor son puntos: 960 pt = 13,333 pulgadas.
 export_pptx <- function(dir, doc, file) {
+  doc <- paginar_documento(dir, clean_document(doc), "pptx")
   tpl <- app_file("templates", "caring_16x9.pptx")
   pp <- officer::read_pptx(tpl)
   inch <- function(v) as.numeric(v) / 72
@@ -372,7 +389,7 @@ export_pptx <- function(dir, doc, file) {
     pp <- officer::add_slide(pp, layout = "Blank", master = "Office Theme")
     if (!is.null(p$bg) && !identical(toupper(p$bg), "#FFFFFF")) {
       pp <- officer::ph_with(pp, officer::block_list(officer::fpar("")),
-                             location = officer::ph_location(left = 0, top = 0, width = 13.333, height = 7.5, bg = p$bg))
+                             location = officer::ph_location(left = 0, top = 0, width = 13.333, height = 7.5, bg = p$bg, geom = "rect"))
     }
     marca <- if (ip == 1) list(list(kind = "brand", bg = p$bg))
     if (isTRUE(doc$page_numbers) && ip > 1) {
@@ -410,11 +427,11 @@ export_pptx <- function(dir, doc, file) {
           pp <- officer::ph_with(pp, officer::external_img(img, width = inch(e$w), height = inch(e$h)),
                                  location = do.call(officer::ph_location, loc_args), use_loc_size = TRUE)
         } else {
-          loc <- do.call(officer::ph_location, c(loc_args, list(bg = css_color(e$style$bg, "#236CDB"))))
+          loc <- do.call(officer::ph_location, c(loc_args, list(bg = css_color(e$style$bg, "#236CDB"), geom = "rect")))
           pp <- officer::ph_with(pp, officer::block_list(officer::fpar("")), location = loc)
         }
       } else if (e$kind == "text") {
-        loc <- do.call(officer::ph_location, c(loc_args, if (!is.null(e$style$bg)) list(bg = e$style$bg)))
+        loc <- do.call(officer::ph_location, c(loc_args, if (!is.null(e$style$bg)) list(bg = e$style$bg, geom = "rect")))
         pp <- officer::ph_with(pp, office_text(e), location = loc)
       } else if (e$kind == "image") {
         f <- image_file(dir, e$src)
@@ -433,8 +450,18 @@ export_pptx <- function(dir, doc, file) {
           loc_args <- list(left = inch(e$x), top = inch(e$y), width = inch(e$w), height = inch(e$h))
         }
         if (identical(r$kind, "tabla") && !is.null(r$object$table)) {
-          ft <- quiet_ft(flextable::fit_to_width(flextable_caring(r$object$table, e$style$palette), max_width = inch(e$w)))
+          parte <- e$parte
+          ft <- flextable_caring(tabla_de_parte(r$object$table, parte %||% list()), e$style$palette)
+          ft <- if (is.null(parte$letra)) quiet_ft(flextable::fit_to_width(ft, max_width = inch(e$w))) else ajustar_flextable(ft, parte)
           pp <- quiet_ft(officer::ph_with(pp, ft, location = do.call(officer::ph_location, loc_args)))
+          ley <- leyenda_marcas(r$object$table)
+          if (!is.null(ley)) {                           # qué significan los asteriscos, debajo de la tabla
+            fondo <- css_color(v_color(e$style$bg) %||% p$bg, "#FFFFFF")
+            y <- e$y + (parte$alto_tabla %||% (flextable::flextable_dim(ft)$heights * 72)) + 2
+            pp <- officer::ph_with(pp, officer::block_list(officer::fpar(officer::ftext(ley,
+                     officer::fp_text(font.size = 8, color = if (is_light(fondo)) "#555555" else "#FFFFFF", font.family = "Arial")))),
+                     location = officer::ph_location(left = inch(e$x), top = inch(y), width = inch(e$w), height = inch(alto_leyenda(ley, e$w))))
+          }
         } else {
           png <- palette_png(dir, r$id, e$style$palette)
           if (file.exists(png)) {
@@ -557,7 +584,8 @@ fit_image <- function(png, w, h) {
   list(w = nw, h = nh, dx = (w - nw) / 2, dy = (h - nh) / 2)
 }
 
-# Word: los elementos se colocan en orden de lectura (página, de arriba abajo).
+# Word: los elementos se colocan en orden de lectura (página, de arriba abajo). Una página del documento con una
+# tabla que no cabe en vertical va entera apaisada (es una sección de Word).
 export_docx <- function(dir, doc, file) {
   dx <- officer::read_docx()
   # Pie de la primera página: «Elaborado con» y el logo de caring2; en las demás, el número de página
@@ -569,12 +597,18 @@ export_docx <- function(dir, doc, file) {
     officer::block_list(officer::fpar(officer::run_word_field("PAGE", prop = officer::fp_text(font.size = 9, color = "#555555")),
                                       fp_p = officer::fp_par(text.align = "center")))
   } else officer::block_list(officer::fpar(""))
-  dx <- officer::body_set_default_section(dx, officer::prop_section(footer_default = pie, footer_first = marca,
-                                                                    page_size = officer::page_size(orient = "portrait")))
-  first <- TRUE
-  for (p in doc$pages) {
-    if (!first) dx <- officer::body_add_break(dx)
-    first <- FALSE
+  # la marca va en el pie de la primera página, que es de la primera sección
+  seccion <- function(orient, primera) officer::prop_section(page_size = officer::page_size(orient = orient), type = "nextPage",
+                                                             footer_default = pie, footer_first = if (primera) marca)
+  orient <- vapply(doc$pages, function(p) orientacion_word(tablas_de_pagina(dir, p)), "")
+  cerradas <- 0L
+  for (i in seq_along(doc$pages)) {
+    p <- doc$pages[[i]]
+    if (i > 1 && orient[i] == orient[i - 1]) dx <- officer::body_add_break(dx)
+    else if (i > 1) {                                 # cambia la orientación: se cierra la sección (y salta de página)
+      dx <- officer::body_end_block_section(dx, officer::block_section(seccion(orient[i - 1], cerradas == 0)))
+      cerradas <- cerradas + 1L
+    }
     els <- p$elements
     if (!length(els)) next
     ord <- order(vapply(els, function(e) as.numeric(e$y), 0), vapply(els, function(e) as.numeric(e$x), 0))
@@ -601,7 +635,7 @@ export_docx <- function(dir, doc, file) {
         if (is.null(r)) next
         if (identical(r$kind, "tabla") && !is.null(r$object$table)) {
           dx <- officer::body_add_par(dx, r$title, style = "table title")
-          dx <- quiet_ft(flextable::body_add_flextable(dx, flextable::fit_to_width(flextable_caring(r$object$table, e$style$palette), 6.3)))
+          dx <- tabla_word(dx, r$object$table, e$style$palette, orient[i])
         } else {
           png <- palette_png(dir, r$id, e$style$palette)
           if (file.exists(png)) {
@@ -613,8 +647,18 @@ export_docx <- function(dir, doc, file) {
       }
     }
   }
+  dx <- officer::body_set_default_section(dx, seccion(if (length(orient)) orient[length(orient)] else "portrait", cerradas == 0))
   quiet_ft(print(dx, target = file))
   invisible(file)
+}
+
+# Las tablas (data.frame) que lleva una página del documento.
+tablas_de_pagina <- function(dir, p) {
+  compact(lapply(p$elements, function(e) {
+    if (!identical(e$kind, "result")) return(NULL)
+    r <- load_result(dir, e$ref %||% "")
+    if (!is.null(r) && identical(r$kind, "tabla") && !is.null(r$object$table) && nrow(r$object$table)) r$object$table
+  }))
 }
 
 # Marca «Elaborado con caring2» de la primera diapositiva: logo azul sobre fondos claros y
@@ -657,6 +701,9 @@ export_tables_xlsx <- function(dir, doc, file) {
   sub <- openxlsx::createStyle(fontColour = "#555555", fontSize = 10, wrapText = FALSE)
   hs_de <- function(pal) { tc <- table_colors(pal); openxlsx::createStyle(textDecoration = "bold", fgFill = tc$head, fontColour = tc$head_text, border = "bottom", wrapText = TRUE) }
   tot <- openxlsx::createStyle(textDecoration = "bold", border = "top")
+  centrada <- function(pal) { tc <- table_colors(pal); openxlsx::createStyle(textDecoration = "bold", fgFill = tc$head, fontColour = tc$head_text,
+                                                                             halign = "center", valign = "center", wrapText = TRUE) }
+  nota <- openxlsx::createStyle(fontColour = "#555555", fontSize = 10, wrapText = TRUE, valign = "top")
   usados <- character()
   for (i in seq_along(tabs)) {
     t <- tabs[[i]]
@@ -668,16 +715,23 @@ export_tables_xlsx <- function(dir, doc, file) {
     openxlsx::writeData(wb, hoja, paste(c(t$subtitle, paste0("Página ", t$page, if (identical(t$kind, "grafico")) " · tabla del gráfico")), collapse = " · "), startRow = 2)
     openxlsx::addStyle(wb, hoja, sub, rows = 2, cols = 1)
     tab <- t$table
-    # tabla con variable de control: en una sola fila de cabecera, cada columna dice su categoría y su variable
-    if (!is.null(attr(tab, "cab_control", exact = TRUE))) names(tab) <- cruces_nombres_planos(tab)
-    openxlsx::writeData(wb, hoja, tab, startRow = 4, headerStyle = hs_de(t$palette))
-    filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + 4
+    nh <- cabecera_xlsx(wb, hoja, tab, centrada(t$palette))        # tabla amplia: cabecera de varias filas
+    if (nh > 0) openxlsx::writeData(wb, hoja, tab, startRow = 4 + nh, colNames = FALSE)
+    else openxlsx::writeData(wb, hoja, tab, startRow = 4, headerStyle = hs_de(t$palette))
+    antes <- 3L + max(nh, 1L)                                      # filas que hay antes de los datos
+    filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + antes
     if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
     for (i in attr(t$table, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)
-      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = i + 4)
-      openxlsx::addStyle(wb, hoja, tot, rows = i + 4, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
+      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = i + antes)
+      openxlsx::addStyle(wb, hoja, tot, rows = i + antes, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
     }
-    if (nzchar(t$stats)) openxlsx::writeData(wb, hoja, t$stats, startRow = nrow(t$table) + 6)
+    if (nzchar(t$stats)) {                                         # la nota, ajustada al ancho de la tabla
+      fila <- nrow(t$table) + antes + 2L
+      openxlsx::writeData(wb, hoja, t$stats, startRow = fila)
+      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = fila)
+      openxlsx::addStyle(wb, hoja, nota, rows = fila, cols = seq_len(ncol(t$table)), gridExpand = TRUE)
+      openxlsx::setRowHeights(wb, hoja, fila, heights = 14 * ceiling(nchar(t$stats) / (28 + 14 * (ncol(t$table) - 1))) + 4)
+    }
     openxlsx::setColWidths(wb, hoja, seq_len(ncol(t$table)), c(28, rep(14, ncol(t$table) - 1)))
   }
   openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
@@ -688,13 +742,18 @@ export_tables_docx <- function(dir, doc, file) {
   tabs <- doc_tables(dir, doc)
   if (!length(tabs)) stop("Este documento no tiene tablas ni gráficos con tabla.")
   dx <- officer::read_docx()
+  seccion <- function(orient) officer::prop_section(page_size = officer::page_size(orient = orient), type = "nextPage")
+  orient <- vapply(tabs, function(t) orientacion_word(list(t$table)), "")
   dx <- officer::body_add_par(dx, paste("Tablas ·", doc$title), style = "heading 1")
-  for (t in tabs) {
+  for (i in seq_along(tabs)) {
+    t <- tabs[[i]]
+    if (i > 1 && orient[i] != orient[i - 1]) dx <- officer::body_end_block_section(dx, officer::block_section(seccion(orient[i - 1])))
     dx <- officer::body_add_par(dx, t$title, style = "heading 2")
     if (nzchar(t$subtitle)) dx <- officer::body_add_par(dx, t$subtitle, style = "Normal")
-    dx <- quiet_ft(flextable::body_add_flextable(dx, flextable::fit_to_width(flextable_caring(t$table, t$palette), 6.3)))
+    dx <- tabla_word(dx, t$table, t$palette, orient[i], leyenda = FALSE)      # la nota completa va debajo
     if (nzchar(t$stats)) dx <- officer::body_add_par(dx, t$stats, style = "Normal")
   }
+  dx <- officer::body_set_default_section(dx, seccion(orient[length(orient)]))
   quiet_ft(print(dx, target = file))
   invisible(file)
 }

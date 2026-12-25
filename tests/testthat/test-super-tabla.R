@@ -447,7 +447,7 @@ test_that("la tabla conjunta dentro de un informe: HTML, Word, PowerPoint y Exce
   html <- paste(readLines(h, warn = FALSE), collapse = "")
   expect_match(html, "colspan=\"4\""); expect_match(html, "Nivel educativo")
   x <- withr::local_tempfile(fileext = ".xlsx"); export_tables_xlsx(dir, doc, x)
-  expect_length(openxlsx::loadWorkbook(x)$worksheets[[1]]$mergeCells, 3)              # una celda combinada por variable
+  expect_length(openxlsx::loadWorkbook(x)$worksheets[[1]]$mergeCells, 4)              # una celda combinada por variable, y la nota
   w <- withr::local_tempfile(fileext = ".docx"); export_tables_docx(dir, doc, w)
   expect_true(any(grepl("Nivel educativo", officer::docx_summary(officer::read_docx(w))$text)))
   dx <- withr::local_tempfile(fileext = ".docx"); export_docx(dir, doc, dx)
