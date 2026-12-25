@@ -44,7 +44,7 @@ skip_link <- function() tags$a(class = "c-skip", href = "#main", "Saltar al cont
 footer_bar <- function() {
   tags$footer(class = "c-footer",
     span("© 2026 proyecto netCoin · Universidad de Salamanca"),
-    span(tags$a(href = "https://sociocav.usal.es/blog/nca/", target = "_blank", rel = "noopener", "El proyecto"),
+    span(tags$a(href = "https://sociocav.usal.es/me/Galerias/", target = "_blank", rel = "noopener", "El proyecto"),
          " · ", tags$a(href = "mailto:gas@usal.es", "Contacto: gas@usal.es"),
          " · ", tags$a(href = "#", onclick = "Shiny.setInputValue('show_privacy', Date.now()); return false;",
                        "Privacidad"))

@@ -5,7 +5,7 @@
 Aplicación web, hecha en R con Shiny, que convierte una base de datos en una red
 interactiva de coincidencias. Es la nueva versión de
 [caring.usal.es](https://caring.usal.es), del
-[proyecto netCoin](https://sociocav.usal.es/blog/nca/) (Universidad de Salamanca).
+[proyecto netCoin](https://sociocav.usal.es/me/Galerias/) (Universidad de Salamanca).
 
 En un mismo proyecto se puede:
 
@@ -119,14 +119,14 @@ app.R          punto de entrada (shiny::runApp)
 
 ## Equipo
 
-*caring2* es parte del [proyecto netCoin](https://sociocav.usal.es/blog/nca/)
+*caring2* es parte del [proyecto netCoin](https://sociocav.usal.es/me/Galerias/)
 (Análisis reticular de coincidencias) de la Universidad de Salamanca. Las redes se
 calculan con el paquete [netCoin](https://CRAN.R-project.org/package=netCoin), de
 Modesto Escobar, David Barrios, Carlos Prieto, Luis Martínez-Uribe, Pablo
 Cabrera-Álvarez y Cristina Calvo-López.
 
 **Contacto:** [gas@usal.es](mailto:gas@usal.es) ·
-**Más sobre el proyecto:** https://sociocav.usal.es/blog/nca/
+**Más sobre el proyecto:** https://sociocav.usal.es/me/Galerias/
 
 *caring2* se desarrolla en el proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de
 coincidencias y regresión para el estudio de la identidad», financiado por

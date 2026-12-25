@@ -63,3 +63,46 @@ test_that("«Sobre tus datos» explica cada tipo de red: papeles de las variable
   sp <- list(type = "evolucion", name = "name", start = "birth", end = "death", group = "school")
   expect_match(as.character(explain_network(e$sociologists, sp, net_build(e$sociologists, sp))), "periodo")
 })
+
+test_that("«Sobre tus datos» explica la tabla conjunta y la tabla amplia de dos variables", {
+  d <- read_any(demo_sav())
+  d$pw <- runif(nrow(d), 0.5, 2)
+  d <- apply_step(d, list(op = "mrset", name = "medios", type = "dicotomias", vars = c("internet", "prensa", "tv"), value = "Sí"))
+  explica <- function(sp) as.character(explain_explore(d, sp, explore_from_spec(d, sp)))
+  # conjunta: nombra todas las variables y solo cuenta lo que la tabla lleva
+  conj <- list(mode = "one", v1 = "educacion", vars = c("educacion", "edad", "mr:medios"), totales = TRUE)
+  h <- explica(conj)
+  for (x in c("educacion", "edad", "medios", "cada una por separado", "categóricas", "numérica", "respuesta múltiple",
+              "La fila <strong>Total</strong>", "no lleva pruebas de relación")) expect_match(h, x, fixed = TRUE, info = x)
+  h <- explica(list(mode = "one", v1 = "educacion", vars = c("educacion", "internet")))
+  expect_no_match(h, "numérica|respuesta múltiple|La fila <strong>Total")
+  # amplia: las variables de cada lado y las pruebas que están en la tabla
+  amplia <- list(mode = "two", v1 = "internet", v2 = "genero", filas = c("internet", "edad"), columnas = c("genero", "educacion"))
+  h <- explica(amplia)
+  for (x in c("En las filas", "En las columnas", "educacion", "verticales", "Chi-cuadrado (χ²)", "F (ANOVA)",
+              "V de Cramér", "Eta", "asteriscos")) expect_match(h, x, fixed = TRUE, info = x)
+  h <- explica(c(amplia, list(estadistico = "pct_row", simbolos = character())))
+  expect_match(h, "horizontales"); expect_match(h, "cursiva")
+  expect_match(h, "se ven en los porcentajes verticales")
+  expect_no_match(h, "Chi-cuadrado (χ²)", fixed = TRUE)
+  h <- explica(c(amplia, list(mostrar = character(), asteriscos = "no")))
+  expect_match(h, "la tabla no lleva pruebas")
+  # ponderación: la tabla amplia se puede ver sin ponderar
+  expect_match(explica(c(amplia, list(weight = "pw"))), "Rao-Scott")
+  h <- explica(c(amplia, list(weight = "pw", ponderado = FALSE)))
+  expect_match(h, "sin ponderar"); expect_no_match(h, "Rao-Scott|están ponderados")
+})
+
+test_that("«Sobre tus datos» está también en las tablas sin gráfico", {
+  d <- read_any(demo_sav())
+  visto <- NULL
+  testthat::local_mocked_bindings(about_modal = function(contenido) visto <<- as.character(contenido))
+  expect_match(as.character(mod_explorar_ui("x")), 'id="x-about_tabla"', fixed = TRUE)
+  ctx <- list(data = shiny::reactive(d), can_edit = shiny::reactive(TRUE), proj = NULL, results_changed = function() NULL)
+  shiny::testServer(mod_explorar_server, args = list(ctx = ctx), {
+    session$setInputs(mode = "one", vs = c("educacion", "edad"), weight = "", nombres = "etiqueta")
+    expect_equal(output$sin_grafico, "si")
+    session$setInputs(about_tabla = 1)
+    expect_match(visto, "cada una por separado")
+  })
+})

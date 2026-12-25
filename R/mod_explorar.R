@@ -67,7 +67,10 @@ mod_explorar_ui <- function(id) {
         div(class = "c-card c-card-pad",
           div(class = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2",
             uiOutput(ns("tabla_head")),
-            div(class = "d-flex gap-2",
+            div(class = "d-flex gap-2 flex-wrap",
+              # sin gráfico no está su tarjeta, que es la que lleva «Sobre tus datos»: va con los botones de la tabla
+              conditionalPanel("output.sin_grafico == 'si'", ns = ns,
+                actionButton(ns("about_tabla"), "Sobre tus datos", class = "btn-light-c c-about-btn")),
               downloadButton(ns("dl_csv"), "CSV", class = "btn-light-c", icon = NULL),
               conditionalPanel("output.es_super == 'si' || output.es_cruces == 'si'", ns = ns,
                 downloadButton(ns("dl_xlsx"), "Excel", class = "btn-light-c", icon = NULL)),
@@ -391,10 +394,11 @@ mod_explorar_server <- function(id, ctx) {
       paste0("Gráfico: ", r$title %||% "", ". Los datos están en la tabla de abajo.")
     })
 
-    observeEvent(input$about, {
-      about_modal(tryCatch(explain_explore(data(), explore_spec(), result()),
-                           error = function(e) p("No se ha podido preparar la explicación: ", error_es(e))))
-    })
+    # «Sobre tus datos»: el botón de la tarjeta del gráfico o, sin gráfico, el de la tabla
+    explicar <- function() about_modal(tryCatch(explain_explore(data(), explore_spec(), result()),
+                                                error = function(e) p("No se ha podido preparar la explicación: ", error_es(e))))
+    observeEvent(input$about, explicar())
+    observeEvent(input$about_tabla, explicar())
 
     output$plotly <- plotly::renderPlotly({
       req(!identical(input$view_mode, "estatico"))

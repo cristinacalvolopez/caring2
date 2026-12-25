@@ -45,11 +45,27 @@ chart_text <- c(
   densidad2d = "La cuadrícula cuenta los casos de cada zona: más oscura donde hay más casos.",
   tramos = "Cada punto es la media de la variable vertical en un décimo de la horizontal, con su intervalo de confianza del 95 %.")
 
+# El párrafo que avisa de que las categorías se han ordenado por frecuencia (nada con el orden de los datos).
+ex_orden <- function(spec) {
+  if (!(spec$orden %||% "original") %in% c("desc", "asc")) return(NULL)
+  ex_p("Las categorías van ordenadas <strong>", if (identical(spec$orden, "desc")) "de más a menos" else "de menos a más",
+       " frecuentes</strong>, y no en el orden de los datos",
+       if (!isFALSE(spec$finales)) ", salvo «NS/NC», «Otros» y similares, que van al final" else "",
+       ". ", if (isTRUE(spec$ordinales)) "También se han ordenado las variables ordinales, aunque su escala tiene un orden propio."
+             else "Las variables ordinales conservan el orden de su escala.")
+}
+
 explain_explore <- function(d, spec, r) {
   if (is.null(r) || !is.null(r$error)) return(p("No hay ningún resultado que explicar."))
   modo <- spec$mode %||% "one"
-  pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(" Los resultados están ponderados por ", ex_var(d, spec$weight),
-    ": cada caso cuenta según su peso, para que la muestra se parezca a la población.") else ""
+  pond <- if (!length(spec$weight) || !nzchar(spec$weight)) ""
+    else if (identical(r$kind, "cruces") && isFALSE(spec$ponderado)) paste0(" Has elegido ver los datos <strong>sin ponderar</strong>: ",
+      "cada caso cuenta como uno, sin aplicar los pesos de ", ex_var(d, spec$weight), ".")
+    else paste0(" Los resultados están ponderados por ", ex_var(d, spec$weight),
+      ": cada caso cuenta según su peso, para que la muestra se parezca a la población.")
+  # las tablas con varias variables a la vez tienen su propia explicación
+  if (identical(r$kind, "super")) return(explain_super(d, spec, r, pond))
+  if (modo == "two" && identical(r$kind, "cruces")) return(explain_cruces(d, spec, r, pond))
   k <- r$kind %||% (if (modo == "one") chart_kind(d, spec$v1) else chart_kind(d, spec$v1, spec$v2))
   if (modo == "three") k <- r$grafico %||% "tres"              # el gráfico por paneles que acompaña a la tabla, si lo hay
   que <- switch(modo,
@@ -141,17 +157,117 @@ explain_explore <- function(d, spec, r) {
     mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     NULL)
   tagList(
-    ex_sec("Qué se analiza", que,
-           if (spec$orden %||% "original" %in% c("desc", "asc") && !k %in% c("num", "numnum"))
-             ex_p("Las categorías van ordenadas <strong>", if (identical(spec$orden, "desc")) "de más a menos" else "de menos a más",
-                  " frecuentes</strong>, y no en el orden de los datos",
-                  if (!isFALSE(spec$finales)) ", salvo «NS/NC», «Otros» y similares, que van al final" else "",
-                  ". ", if (isTRUE(spec$ordinales)) "También se han ordenado las variables ordinales, aunque su escala tiene un orden propio."
-                        else "Las variables ordinales conservan el orden de su escala.")),
+    ex_sec("Qué se analiza", que, if (!k %in% c("num", "numnum")) ex_orden(spec)),
     ex_sec("Cómo leer la tabla", tabla),
     ex_sec("Cómo leer el gráfico", graf),
     ex_sec("Los estadísticos", est,
            if (nzchar(r$stats %||% "")) div(class = "c-about-res", tags$strong("Resultado: "), r$stats)))
+}
+
+# Tabla conjunta: «Una variable» con varias elegidas. Solo se explica lo que la tabla lleva (tipos y filas opcionales).
+explain_super <- function(d, spec, r, pond) {
+  tipos <- vapply(spec$vars, function(v) {
+    if (startsWith(v, "mr:")) "mr" else if (is.factor(d[[v]])) "cat" else if (is.numeric(d[[v]])) "num" else "txt"
+  }, "")
+  usadas <- spec$vars[tipos != "txt"]                         # las de texto no entran en la tabla
+  roles <- r$raw$rol
+  tagList(
+    ex_sec("Qué se analiza",
+      ex_p("Se resumen ", length(usadas), if (length(usadas) == 1) " variable" else " variables, <strong>cada una por separado</strong>,",
+           " en una sola tabla: ", ex_vars(d, usadas), ".", pond),
+      if (length(r$saltadas)) ex_p("No se incluyen, por ser de texto: ", htmltools::htmlEscape(paste(r$saltadas, collapse = ", ")), "."),
+      if (any(tipos %in% c("cat", "mr"))) ex_orden(spec)),
+    ex_sec("Cómo leer la tabla",
+      ex_p("Cada variable empieza con una fila que lleva su nombre. La columna <strong>n</strong> es el número de casos",
+           if (length(spec$weight) && nzchar(spec$weight)) " (ponderados)", "."),
+      if ("cat" %in% tipos) ex_p("En las variables <strong>categóricas</strong> hay una fila por categoría: en <strong>% / Media</strong> va su ",
+                                 "porcentaje sobre todos los casos y en <strong>% válido</strong>, sin contar los perdidos."),
+      if ("num" %in% tipos) ex_p("Cada variable <strong>numérica</strong> ocupa una fila: <strong>n</strong> son los casos con dato, en ",
+                                 "<strong>% / Media</strong> va la media (el promedio) y en <strong>Desv. típica</strong>, cuánto se alejan ",
+                                 "los casos de la media, en sus mismas unidades."),
+      if ("mr" %in% tipos) ex_p("En los <strong>conjuntos de respuesta múltiple</strong> hay una fila por opción: cuántos casos la marcan, ",
+                                "su porcentaje sobre todos los casos y sobre los que responden. Suman más de 100 % porque se puede marcar más de una."),
+      if ("perdidos" %in% roles) ex_p("La fila <strong>Perdidos</strong> son los casos sin dato en esa variable (no respuesta)."),
+      if ("total" %in% roles) ex_p("La fila <strong>Total</strong> son todos los casos de la variable, incluidos los perdidos."),
+      if (isTRUE(spec$listwise)) ex_p("Solo se usan los casos con dato en <strong>todas</strong> las variables, así que n es el mismo en ",
+                                      "todas y no hay perdidos.")),
+    ex_sec("Los estadísticos",
+      ex_p("Esta tabla solo describe las variables: no lleva pruebas de relación entre ellas. Para saber si dos variables están ",
+           "relacionadas, crúzalas en «Dos variables».")))
+}
+
+# Tabla amplia de «Dos variables»: varias en filas o en columnas. Las pruebas y las marcas que se explican son las que
+# la tabla lleva de verdad en la vista elegida.
+explain_cruces <- function(d, spec, r, pond) {
+  estadistico <- spec$estadistico %||% "pct_col"
+  tipos_filas <- vapply(r$cubo$filas, function(b) b$tipo, "")
+  tipos_cols <- vapply(r$cubo$columnas, function(b) b$tipo, "")
+  hay_mr <- "mr" %in% c(tipos_filas, tipos_cols)
+  etiquetas <- r$table[[1]][attr(r$table, "roles") %in% c("chi", "sig", "v")]     # las filas de prueba que hay
+  chi <- "Chi-cuadrado" %in% etiquetas; anova <- "F (ANOVA)" %in% etiquetas; sig <- "Sig." %in% etiquetas
+  v <- "V de Cramér" %in% etiquetas; eta <- "Eta" %in% etiquetas
+  marcas <- !is.null(attr(r$table, "sig_celdas"))
+  con_ast <- isTRUE(attr(r$table, "sig_ast"))
+  ponderado <- isTRUE(r$cubo$ponderado) && !isFALSE(spec$ponderado)
+
+  lectura <- switch(estadistico,
+    pct_col = paste0("Porcentajes <strong>verticales</strong>: dentro de cada bloque, cada columna suma 100 %. Para ver si hay relación, ",
+                     "compara los porcentajes de una misma fila entre las categorías de una variable de las columnas."),
+    pct_row = paste0("Porcentajes <strong>horizontales</strong>: en cada fila, las categorías de cada variable de las columnas suman 100 %. ",
+                     "Para ver si hay relación, compara los porcentajes de una misma columna entre las filas de un bloque."),
+    pct_tot = paste0("Porcentajes <strong>sobre el total</strong>: en cada cruce de una variable de las filas con una de las columnas, ",
+                     "todas sus casillas juntas suman 100 %."),
+    "Cada casilla es el número de casos (<strong>frecuencias</strong>).")
+  pruebas <- tagList(
+    if (chi || anova) ex_p("Cada prueba cruza una variable de las filas con una de las columnas, así que hay una por cada pareja; su ",
+                           "valor aparece bajo la primera categoría de la variable de las columnas."),
+    if (chi) ex_p("<strong>Chi-cuadrado (χ²)</strong>: compara la tabla de la pareja con la que habría si las dos variables no tuvieran nada ",
+                  "que ver: cuanto mayor, más se aleja de esa independencia.",
+                  if (ponderado) " Como los datos están ponderados, la p se calcula con la corrección de Rao-Scott, que tiene en cuenta los pesos."),
+    if (anova) ex_p("<strong>F (ANOVA)</strong>: en las variables numéricas, compara la diferencia entre las medias de las columnas con la ",
+                    "variación dentro de cada una."),
+    if (sig) ex_p("<strong>Sig.</strong>: la p, probabilidad de encontrar una relación así de grande por azar si no existiera. Con * es menor ",
+                  "que 0,05: la relación es <strong>estadísticamente significativa</strong>. <code>.a</code> indica que no se puede calcular",
+                  if (chi) "; <code>c</code> y <code>d</code>, que hay pocos casos esperados en algunas casillas y la prueba es menos fiable",
+                  "."),
+    if (v) ex_p("<strong>V de Cramér</strong>: fuerza de la relación, de 0 (ninguna) a 1 (total). Hasta 0,10 es muy débil, hasta 0,30 débil, ",
+                "hasta 0,50 moderada y por encima, fuerte."),
+    if (eta) ex_p("<strong>Eta</strong>: en las numéricas, la fuerza de la relación, de 0 (las medias de las columnas son iguales) a 1."),
+    if (estadistico == "pct_col" && hay_mr) ex_p("Los conjuntos de respuesta múltiple no llevan χ², porque sus opciones no se excluyen ",
+                                                  "entre sí."),
+    if (marcas) ex_p("Las casillas ", if (con_ast) "con <strong>asteriscos</strong>" else "en <strong>cursiva</strong>", " difieren ",
+                     attr(r$table, "sig_texto"), " más de lo que cabría esperar por azar",
+                     if (con_ast) paste0(" (* p < 0,05, ** p < 0,01, *** p < 0,001): en naranja si están por encima y en azul si están ",
+                                         "por debajo.")
+                     else " (p < 0,05). Pasa el ratón por una de ellas para saber si está por encima o por debajo."),
+    if ((chi || anova) && length(r$cubo$filas) * length(r$cubo$columnas) > 1) ex_p("Al hacer muchas pruebas a la vez, alguna puede salir ",
+      "significativa por puro azar: fíjate también en la fuerza de cada relación."),
+    if (estadistico != "pct_col" && any(tipos_cols != "mr")) {
+      ex_p("El chi-cuadrado, su significación y la V de Cramér se ven en los porcentajes verticales.")
+    } else if (!(chi || anova || sig || v || eta || marcas)) ex_p("Con las opciones elegidas, la tabla no lleva pruebas."))
+
+  tagList(
+    ex_sec("Qué se analiza",
+      ex_p("Se cruza cada variable de las filas con cada variable de las columnas, de dos en dos.", pond),
+      ex_p("En las filas: ", ex_vars(d, spec$filas), "."),
+      ex_p("En las columnas: ", ex_vars(d, spec$columnas), "."),
+      ex_orden(spec)),
+    ex_sec("Cómo leer la tabla",
+      ex_p("Arriba está cada variable de las columnas, con sus categorías debajo; a la izquierda, un bloque de filas por cada variable, ",
+           "que empieza con su nombre. La columna <strong>Total</strong> ",
+           if (estadistico == "pct_row") "lleva el número de casos de cada fila."
+           else "resume todos los casos con dato en la variable de las filas."),
+      ex_p(lectura),
+      if (hay_mr) ex_p("En los conjuntos de respuesta múltiple un caso puede estar en varias filas o columnas a la vez",
+                       if (estadistico == "n") "." else ", así que en sus cruces los porcentajes pueden sumar más de 100 %."),
+      if ("num" %in% tipos_filas) ex_p(switch(estadistico,
+        pct_col = paste0("De las variables <strong>numéricas</strong> se dan, en cada columna, la media (el promedio) y la desviación típica ",
+                         "(cuánto se alejan los casos de la media)."),
+        n = "De las variables <strong>numéricas</strong> se dan los casos con dato.",
+        "Las variables <strong>numéricas</strong> no salen en esta vista: solo en los porcentajes verticales y en las frecuencias.")),
+      if (length(spec$columnas) > 1) ex_p("Encima de la tabla se eligen las variables de las columnas que se ven; el Excel y el CSV ",
+                                          "las llevan todas.")),
+    ex_sec("Los estadísticos", pruebas))
 }
 
 # Redes --------------------------------------------------------------------------------------------
