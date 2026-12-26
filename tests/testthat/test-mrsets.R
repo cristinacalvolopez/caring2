@@ -92,7 +92,7 @@ test_that("Explorar: frecuencias y cruce con una categórica", {
   r <- explore_mr(d, "mr:medios")
   expect_equal(r$title, "Medios")
   expect_true(all(c("Opción", "n", "% de casos", "% de respuestas") %in% names(r$table)))
-  expect_equal(tail(r$table$`% de respuestas`, 1), "100,0 %")
+  expect_equal(tail(r$table$`% de respuestas`, 1), "100,0%")
   for (ch in chart_choices("mr")) expect_s3_class(explore_mr(d, "mr:medios", chart = ch)$plot, "ggplot")
   c2 <- explore_mr_cat(d, "mr:medios", "grupo_edad", weight = NULL)
   expect_true(all(c("18-34", "35+", "Total") %in% names(c2$table)))
@@ -137,9 +137,9 @@ test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
   expect_equal(nrow(r2$table), 6)
   expect_true(all(c("Casos (n)") %in% names(r2$table)))
   expect_equal(tail(r2$table[[1]], 1), "Total")
-  # cada casilla es un porcentaje (entre 0 y 100 %) y sin huecos
+  # cada casilla es un porcentaje (entre 0 y 100%) y sin huecos
   celdas <- unlist(r2$table[-c(1, ncol(r2$table))][-nrow(r2$table), ])
-  p <- as.numeric(sub(",", ".", sub(" %", "", celdas)))
+  p <- as.numeric(sub(",", ".", sub("%", "", celdas)))
   expect_false(anyNA(p)); expect_true(all(p >= 0 & p <= 100))
   for (ch in chart_choices("mrmr")) {
     f <- tempfile(fileext = ".png")

@@ -21,7 +21,7 @@ formatos_proyecto <- setdiff(names(formatos_admitidos), formatos_r)
 # Datos de un proyecto en formato R → .sav, para que el .caring se pueda importar. Conserva nombres
 # (aunque lleven ñ o acentos), etiquetas y tipos; los pasos del historial siguen valiendo.
 datos_r_a_sav <- function(path, destino) {
-  d <- read_any(path)
+  d <- read_any_app(path)                       # en el servidor no se abren archivos de R
   tryCatch(haven::write_sav(datos_a_haven(d, ascii = FALSE), destino),
            error = function(e) stop("No se pueden exportar los datos de este proyecto, que están en formato R: ", conditionMessage(e),
                                     " Conviértelos a .sav o .csv.", call. = FALSE))

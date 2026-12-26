@@ -310,9 +310,6 @@ mod_explorar_server <- function(id, ctx) {
             radioButtons(ns("cr_todos"), "Bloque «Todos» (sin la variable de control)",
                          c("No" = "no", "A la izquierda" = "izq", "A la derecha" = "der"), inline = TRUE,
                          selected = isolate(input$cr_todos) %||% "no"),
-            p(class = "c-hint", style = "margin-top:-8px",
-              "En «Todos» las pruebas son de interacción (†): si la relación entre filas y columnas es igual en todas las ",
-              "categorías de control."),
             conditionalPanel("input.cr_todos != 'no'", ns = ns,
               checkboxInput(ns("cr_medio"), "Sumar 0,5 a las casillas vacías antes de la prueba de interacción",
                             value = isTRUE(isolate(input$cr_medio))))),
@@ -331,26 +328,28 @@ mod_explorar_server <- function(id, ctx) {
           # casillas (% o medias) que difieren de una referencia: con asteriscos o en cursiva
           radioButtons(ns("cr_ast"), "Marcar las casillas que difieren", cruces_asteriscos,
                        selected = isolate(input$cr_ast) %||% "resto"),
-          conditionalPanel("input.cr_ast != 'no'", ns = ns,
-            p(class = "c-hint", style = "margin-top:-8px",
-              "*, ** y *** son p < 0,05, 0,01 y 0,001; en naranja por encima de la referencia y en azul por debajo. ",
-              "Sin asteriscos, las casillas que difieren van en cursiva."),
-            p(class = "c-hint", style = "margin-top:-8px",
-              "Sin ponderar, «con el resto» son los residuos ajustados de Haberman y marca las mismas casillas en todas las ",
-              "vistas. Con el total, los % verticales se comparan con la columna Total y los horizontales con el % de casos de ",
-              "cada columna; «sobre el total» usa siempre Haberman y en las frecuencias no se marca.")),
           conditionalPanel("input.weight != ''", ns = ns,
             radioButtons(ns("cr_pond"), "Datos", c("Ponderados" = "si", "Sin ponderar" = "no"), inline = TRUE,
                          selected = isolate(input$cr_pond) %||% "si")),
-          p(class = "c-hint", style = "margin-top:-8px",
-            if (identical(input$mode, "three")) paste0(
-              "Porcentajes y pruebas se calculan dentro de cada categoría de control. Si no caben todas las columnas en la ",
-              "pantalla, hay una pestaña por categoría. El gráfico solo sale con una variable en filas y otra en columnas.")
-            else "Con varias variables a la vez no hay gráfico. Usa los botones de arriba de la tabla para elegir qué variables de columna se ven.")),
+          # las explicaciones largas, plegadas para que el panel no se llene de texto
+          ayuda_detalle("¿Cómo se lee?",
+            if (identical(input$mode, "three")) tagList(
+              p("Porcentajes y pruebas se calculan dentro de cada categoría de control. Si no caben todas las columnas en la ",
+                "pantalla, hay una pestaña por categoría. El gráfico solo sale con una variable en filas y otra en columnas."),
+              p("En el bloque «Todos» las pruebas son de interacción (†): si la relación entre filas y columnas es igual en ",
+                "todas las categorías de control."))
+            else p("Con varias variables a la vez no hay gráfico. Usa los botones de arriba de la tabla para elegir qué ",
+                   "variables de columna se ven."),
+            conditionalPanel("input.cr_ast != 'no'", ns = ns,
+              p("*, ** y *** son p < 0,05, 0,01 y 0,001; en naranja por encima de la referencia y en azul por debajo. ",
+                "Sin asteriscos, las casillas que difieren van en cursiva."),
+              p("Sin ponderar, «con el resto» son los residuos ajustados de Haberman y marca las mismas casillas en todas las ",
+                "vistas. Con el total, los % verticales se comparan con la columna Total y los horizontales con el % de casos de ",
+                "cada columna; «sobre el total» usa siempre Haberman y en las frecuencias no se marca.")))),
         if (k %in% c("mrcat", "mrmr")) checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts))),
         if (identical(k, "catcat")) tagList(
           radioButtons(ns("pct"), "Porcentajes",
-            c("Verticales (cada columna suma 100 %)" = "col", "Horizontales (cada fila suma 100 %)" = "row",
+            c("Verticales (cada columna suma 100%)" = "col", "Horizontales (cada fila suma 100%)" = "row",
               "Sobre el total" = "total"),
             selected = isolate(input$pct) %||% "col"),
           checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts)))))
@@ -441,14 +440,14 @@ mod_explorar_server <- function(id, ctx) {
         return(div(style = "overflow-x:auto", html_table(r$table)))
       }
       dir_note <- if (input$mode == "two" && identical(kind(), "mrcat")) {
-        "↓ % de casos de cada grupo: las columnas suman más de 100 % porque se puede marcar más de una opción."
+        "↓ % de casos de cada grupo: las columnas suman más de 100% porque se puede marcar más de una opción."
       } else if (input$mode == "two" && identical(kind(), "mrmr")) {
-        "→ % de los casos que marcan la opción de cada fila: las filas suman más de 100 % porque se puede marcar más de una opción."
+        "→ % de los casos que marcan la opción de cada fila: las filas suman más de 100% porque se puede marcar más de una opción."
       } else if (input$mode == "two" && identical(kind(), "catcat")) {
         switch(input$pct %||% "col",
-          col = "↓ Porcentajes verticales: cada columna suma 100 % (fila Total).",
-          row = "→ Porcentajes horizontales: cada fila suma 100 % (columna Total).",
-          "Porcentajes sobre el total: todas las casillas juntas suman 100 %.")
+          col = "↓ Porcentajes verticales: cada columna suma 100% (fila Total).",
+          row = "→ Porcentajes horizontales: cada fila suma 100% (columna Total).",
+          "Porcentajes sobre el total: todas las casillas juntas suman 100%.")
       }
       tagList(
         if (!is.null(dir_note)) div(class = "c-dir-note", dir_note),

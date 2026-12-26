@@ -79,7 +79,7 @@ test_that("la tabla de % verticales lleva bases, bloques, Total y la prueba deba
   expect_equal(b$Total, "15")
   expect_equal(cr_fila(tab, "Estudios", "bajo")$Total, fmt_pct(8 / 15))
   # la prueba: dos filas al final del bloque, con el valor en la primera columna de cada variable de columna
-  chi <- cr_fila(tab, "Sexo", "Chi-cuadrado"); sig <- cr_fila(tab, "Sexo", "Sig.")
+  chi <- cr_fila(tab, "Sexo", "χ²"); sig <- cr_fila(tab, "Sexo", "Sig.")
   expect_equal(chi$jov, fmt_num(cu$filas$sx$cruces$ed$prueba_w$statistic)); expect_equal(chi$mad, ""); expect_equal(chi$Total, "")
   expect_equal(sig$jov, cruces_sig_txt(cu$filas$sx$cruces$ed$prueba_w$p, "d"))
   expect_equal(sig$H, ".a"); expect_equal(chi$H, "")                              # Sexo con Sexo: no se calcula
@@ -103,7 +103,7 @@ test_that("con ponderación hay dos filas de bases y se puede ver la versión si
   expect_equal(cruces_tabla(sin, "n", ponderado = TRUE), cruces_tabla(sin, "n", ponderado = FALSE))
 })
 
-test_that("los % horizontales y totales suman 100 % y llevan su fila de Total (sin prueba)", {
+test_that("los % horizontales y totales suman 100% y llevan su fila de Total (sin prueba)", {
   d <- cr_datos()
   cu <- cruces_calcular(d, "sx", "ed")
   th <- cruces_tabla(cu, "pct_row")
@@ -147,7 +147,7 @@ test_that("explore_cruces devuelve un resultado con la forma de los demás", {
   expect_equal(r$kind, "cruces"); expect_null(r$plot)
   expect_equal(r$title, "Cruce de 2 variables en filas por 1 variable en columnas")
   expect_match(r$subtitle, "% verticales (por columna) · 20 casos · ponderado", fixed = TRUE)
-  expect_match(r$stats, "Rao-Scott"); expect_match(r$stats, "\\.a: no se puede calcular"); expect_match(r$stats, "más del 20 %")
+  expect_match(r$stats, "Rao-Scott"); expect_match(r$stats, "\\.a: no se puede calcular"); expect_match(r$stats, "más del 20%")
   expect_equal(r$cabeceras, attr(r$table, "cabeceras"))
   expect_match(explore_cruces(d, "sx", "ed", weight = "peso", ponderado = FALSE)$subtitle, "sin ponderar")
 })
@@ -469,7 +469,7 @@ test_that("un conjunto de respuesta múltiple en filas: una fila por opción, % 
   tab <- cruces_tabla(cu, "pct_col")
   expect_equal(tab[[1]][attr(tab, "cabeceras")], "Medios")
   tv <- cr_fila(tab, "Medios", op[1]); rd <- cr_fila(tab, "Medios", op[2])
-  expect_equal(tv$Total, fmt_pct(12 / 18)); expect_equal(rd$Total, fmt_pct(5 / 18))        # suman más de 100 %
+  expect_equal(tv$Total, fmt_pct(12 / 18)); expect_equal(rd$Total, fmt_pct(5 / 18))        # suman más de 100%
   expect_equal(tv$H, fmt_pct(6 / 9)); expect_equal(tv$M, fmt_pct(6 / 9))
   expect_equal(rd$H, fmt_pct(3 / 9)); expect_equal(rd$M, fmt_pct(2 / 9))
   expect_false(any(c("chi", "sig", "v") %in% attr(tab, "roles")))                           # sin χ²
@@ -497,11 +497,11 @@ test_that("un conjunto de respuesta múltiple en columnas: cada opción es una c
   tab <- cruces_tabla(cu, "pct_col", simbolos = character())
   expect_equal(names(tab), c("Categoría", "Total", op))
   expect_equal(attr(tab, "cab_superior")$texto, c("", "Medios"))
-  # los que marcan la tele (12 casos, 6 H y 6 M): 50 % de cada sexo; los casos «Casos» de cada columna son los que marcan
+  # los que marcan la tele (12 casos, 6 H y 6 M): 50% de cada sexo; los casos «Casos» de cada columna son los que marcan
   expect_equal(unname(cu$columnas[["mr:medios"]]$n_sp), c(12, 5))
   h <- cr_fila(tab, "Sexo", "H")
   expect_equal(h[[op[1]]], fmt_pct(0.5)); expect_equal(h[[op[2]]], fmt_pct(3 / 5))
-  expect_false("Chi-cuadrado" %in% tab[[1]])                                                # con múltiples en columnas no hay χ²
+  expect_false("χ²" %in% tab[[1]])                                                # con múltiples en columnas no hay χ²
   # la numérica por opción: media de edad de quienes ven la tele (casos 1-12)
   m <- cr_fila(tab, "Edad", "Media")
   expect_equal(m[[op[1]]], fmt_num(mean(21:32)))
@@ -571,34 +571,34 @@ test_that("en Dos variables se pueden añadir numéricas y múltiples a la tabla
 test_that("las marcas c y d son independientes y pueden salir juntas, como en el modelo", {
   y <- factor(rep(c("u", "v"), length.out = 201))
   marca <- function(x, y) cruces_prueba(factor(x), y, NULL)$marca
-  # c sola: una categoría con 1 caso (esperada 0,5) pero solo 2 de las 12 casillas (17 %) por debajo de 5
+  # c sola: una categoría con 1 caso (esperada 0,5) pero solo 2 de las 12 casillas (17%) por debajo de 5
   x <- c(rep(letters[1:5], each = 40), "f")
   expect_equal(marca(x, y), "c")
-  # c y d: la categoría de 1 caso (esperada 0,5) son 2 de las 6 casillas (33 %)
+  # c y d: la categoría de 1 caso (esperada 0,5) son 2 de las 6 casillas (33%)
   x2 <- c(rep("a", 100), rep("b", 100), "c")
   expect_equal(marca(x2, y), "c,d")
-  # d sola: esperadas entre 1 y 5 en más del 20 % de las casillas, ninguna por debajo de 1
+  # d sola: esperadas entre 1 y 5 en más del 20% de las casillas, ninguna por debajo de 1
   x3 <- rep(c("a", "b"), c(97, 3)); y3 <- factor(rep(c("u", "v"), 50))
   expect_equal(marca(x3, y3), "d")
   # sin aviso
   expect_equal(marca(rep(c("a", "b"), each = 100), factor(rep(c("u", "v"), 100))), "")
   # en el texto de la significación
-  expect_equal(cruces_sig_txt(0.0004, "c,d"), "0,000*,c,d")
+  expect_equal(cruces_sig_txt(0.0004, "c,d"), "< 0,001*,c,d")
 })
 
 test_that("las pruebas de la tabla amplia se pueden quitar por separado", {
   d <- cr_datos()
   cu <- cruces_calcular(d, c("sx", "num"), "ed")
   filas <- function(...) cruces_tabla(cu, "pct_col", ...)[[1]]
-  expect_equal(filas()[filas() %in% c("Chi-cuadrado", "F (ANOVA)", "Sig.", "V de Cramér", "Eta")],
-               c("Chi-cuadrado", "Sig.", "V de Cramér", "F (ANOVA)", "Sig.", "Eta"))
-  expect_false(any(c("Chi-cuadrado", "F (ANOVA)") %in% filas(mostrar = c("sig", "v"))))
+  expect_equal(filas()[filas() %in% c("χ²", "F (ANOVA)", "Sig.", "V de Cramér", "Eta")],
+               c("χ²", "Sig.", "V de Cramér", "F (ANOVA)", "Sig.", "Eta"))
+  expect_false(any(c("χ²", "F (ANOVA)") %in% filas(mostrar = c("sig", "v"))))
   expect_true(all(c("Sig.", "V de Cramér", "Eta") %in% filas(mostrar = c("sig", "v"))))
   expect_false(any(c("Sig.") %in% filas(mostrar = c("chi", "v"))))
-  expect_true(all(c("Chi-cuadrado", "F (ANOVA)", "V de Cramér", "Eta") %in% filas(mostrar = c("chi", "v"))))
+  expect_true(all(c("χ²", "F (ANOVA)", "V de Cramér", "Eta") %in% filas(mostrar = c("chi", "v"))))
   expect_false(any(c("V de Cramér", "Eta") %in% filas(mostrar = c("chi", "sig"))))
   # ninguna: sin filas de prueba (y la nota bajo la tabla no las explica)
-  expect_false(any(c("Chi-cuadrado", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% filas(mostrar = character())))
+  expect_false(any(c("χ²", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% filas(mostrar = character())))
   r <- explore_cruces(d, "sx", "ed", mostrar = character())
   expect_no_match(r$stats, "Sig\\.")
   expect_match(explore_cruces(d, "sx", "ed", mostrar = "v")$stats, "V de Cramér")
@@ -606,10 +606,10 @@ test_that("las pruebas de la tabla amplia se pueden quitar por separado", {
   # por la receta
   sp <- list(mode = "two", v1 = "sx", v2 = "ed", filas = c("sx", "es"), columnas = "ed", mostrar = "sig")
   tb <- explore_from_spec(d, sp)$table
-  expect_equal(sum(tb[[1]] == "Sig."), 2); expect_false(any(tb[[1]] %in% c("Chi-cuadrado", "V de Cramér")))
+  expect_equal(sum(tb[[1]] == "Sig."), 2); expect_false(any(tb[[1]] %in% c("χ²", "V de Cramér")))
   # las recetas guardadas antes no tienen «mostrar»: salen las tres
   sp$mostrar <- NULL
-  expect_true(all(c("Chi-cuadrado", "Sig.", "V de Cramér") %in% explore_from_spec(d, sp)$table[[1]]))
+  expect_true(all(c("χ²", "Sig.", "V de Cramér") %in% explore_from_spec(d, sp)$table[[1]]))
   # el CSV también lo respeta
   cu2 <- cruces_calcular(d, "sx", "ed")
   expect_false("V de Cramér" %in% cruces_plana(cu2, "pct_col", mostrar = c("chi", "sig"))$Categoría)
@@ -628,7 +628,7 @@ test_that("en el módulo, cada prueba tiene su casilla y todas empiezan marcadas
     expect_false("V de Cramér" %in% result()$table[[1]])
     session$setInputs(cr_chi = FALSE, cr_sig = FALSE)
     expect_equal(explore_spec()$mostrar, character())
-    expect_false(any(c("Chi-cuadrado", "Sig.") %in% result()$table[[1]]))
+    expect_false(any(c("χ²", "Sig.") %in% result()$table[[1]]))
     session$setInputs(cr_chi = TRUE, cr_sig = TRUE, cr_v = TRUE)
     expect_true("V de Cramér" %in% result()$table[[1]])
   })
@@ -658,8 +658,7 @@ cr_leer_xlsx <- function(f, hoja = 1) {
   x <- openxlsx::read.xlsx(f, sheet = hoja, colNames = FALSE, skipEmptyRows = FALSE, skipEmptyCols = FALSE)
   wb <- openxlsx::loadWorkbook(f)
   list(x = x, merged = sub('.*ref="([^"]+)".*', "\\1", unlist(wb$worksheets[[hoja]]$mergeCells)), hojas = names(wb),
-       xml = paste(readLines(unz(f, paste0("xl/worksheets/sheet", hoja, ".xml")), warn = FALSE), collapse = ""),
-       styles = paste(readLines(unz(f, "xl/styles.xml"), warn = FALSE), collapse = ""))
+       xml = zip_texto(f, paste0("xl/worksheets/sheet", hoja, ".xml")), styles = zip_texto(f, "xl/styles.xml"))
 }
 cr_celda <- function(l, fila, col) { v <- l$x[fila, col]; if (is.na(v)) "" else as.character(v) }
 
@@ -685,7 +684,7 @@ test_that("el Excel tiene la forma del modelo: cabecera de dos filas, bases, blo
   expect_equal(cr_celda(l, 6, 1), "H")
   expect_equal(as.numeric(cr_celda(l, 6, 2)), 50); expect_equal(as.numeric(cr_celda(l, 6, 3)), 4 / 6 * 100)
   # la prueba, debajo de su bloque: valor en la primera columna de cada variable de columna
-  expect_equal(unlist(lapply(7:10, function(i) cr_celda(l, i, 1))), c("M", "Chi-cuadrado", "Sig.", "V de Cramér"))
+  expect_equal(unlist(lapply(7:10, function(i) cr_celda(l, i, 1))), c("M", "χ²", "Sig.", "V de Cramér"))
   p <- cu$filas$sx$cruces$ed$prueba_w
   expect_equal(as.numeric(cr_celda(l, 8, 3)), p$statistic)
   expect_equal(cr_celda(l, 9, 3), cruces_sig_txt(p$p, p$marca))
@@ -704,12 +703,12 @@ test_that("el Excel respeta las tres casillas de las pruebas", {
   cu <- cruces_calcular(d, c("sx", "num"), "ed")
   filas_de <- function(...) { f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f, ...); cr_leer_xlsx(f)$x[[1]] }
   todas <- filas_de()
-  expect_true(all(c("Chi-cuadrado", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% todas))
+  expect_true(all(c("χ²", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% todas))
   solo_sig <- filas_de(mostrar = "sig")
-  expect_false(any(c("Chi-cuadrado", "F (ANOVA)", "V de Cramér", "Eta") %in% solo_sig)); expect_true("Sig." %in% solo_sig)
+  expect_false(any(c("χ²", "F (ANOVA)", "V de Cramér", "Eta") %in% solo_sig)); expect_true("Sig." %in% solo_sig)
   expect_false(any(c("Sig.") %in% filas_de(mostrar = c("chi", "v"))))
   ninguna <- filas_de(mostrar = character())
-  expect_false(any(c("Chi-cuadrado", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% ninguna))
+  expect_false(any(c("χ²", "F (ANOVA)", "Sig.", "V de Cramér", "Eta") %in% ninguna))
   expect_equal(cr_celda(list(x = data.frame(a = filas_de(mostrar = character()))), 1, 1), "% VERTICAL")     # sin pruebas, sin «con estadísticos»
   # numéricas: media y desviación, como números
   f <- withr::local_tempfile(fileext = ".xlsx"); export_cruces_xlsx(cu, f); l <- cr_leer_xlsx(f)
@@ -766,7 +765,7 @@ test_that("el botón Excel del módulo descarga el libro de la tabla amplia", {
     expect_true(file.exists(f))
     l <- cr_leer_xlsx(f)
     expect_equal(l$hojas[1], "%Vertical")
-    expect_true("V de Cramér" %in% l$x[[1]]); expect_false(any(c("Sig.", "Chi-cuadrado") %in% l$x[[1]]))   # respeta las casillas
+    expect_true("V de Cramér" %in% l$x[[1]]); expect_false(any(c("Sig.", "χ²") %in% l$x[[1]]))   # respeta las casillas
     # lleva todas las variables de columna aunque en pantalla se vea solo una
     session$setInputs(cols_vis = "ed")
     l <- cr_leer_xlsx(output$dl_xlsx)
@@ -931,8 +930,8 @@ test_that("el Excel lleva todas las pestañas, con y sin ponderar, y los asteris
   h2 <- cr_leer_xlsx(f2, 3)
   expect_false(is.na(suppressWarnings(as.numeric(cr_celda(h2, i, 4)))))                    # la 4 es el valor de M
   # la prueba solo en los verticales
-  expect_false(any(c("Chi-cuadrado", "Sig.") %in% h$x[[1]]))
-  expect_true("Chi-cuadrado" %in% cr_leer_xlsx(f, 1)$x[[1]])
+  expect_false(any(c("χ²", "Sig.") %in% h$x[[1]]))
+  expect_true("χ²" %in% cr_leer_xlsx(f, 1)$x[[1]])
 })
 
 test_that("en el módulo, el modo de comparar aparece con los % horizontales y llega a la receta y al Excel", {

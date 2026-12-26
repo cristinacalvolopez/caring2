@@ -218,7 +218,7 @@ read_annex <- function(dir, file) {
   f <- annex_file(dir, file)
   key <- paste(normalizePath(f), file.mtime(f))
   if (!is.null(.annex_cache[[key]])) return(.annex_cache[[key]])
-  d <- read_any(f)
+  d <- read_any_app(f)
   .annex_cache[[key]] <- d
   d
 }
@@ -226,7 +226,8 @@ read_annex <- function(dir, file) {
 # Guarda un archivo subido como anexo del proyecto (comprueba tamaño y cuota).
 save_annex <- function(con, user, dir, file_path, file_name) {
   ext <- file_ext(file_name)
-  if (!ext %in% names(formatos_admitidos)) return(list(ok = FALSE, error = paste0("Formato no admitido (.", ext, ").")))
+  err <- error_formato_app(ext)
+  if (!is.null(err)) return(list(ok = FALSE, error = err))
   max_mb <- as.numeric(get_setting(con, "max_mb"))
   if (isTRUE(file.size(file_path) > max_mb * 1024^2)) {
     return(list(ok = FALSE, error = paste0("El archivo pesa ", fmt_bytes(file.size(file_path)),
@@ -235,7 +236,7 @@ save_annex <- function(con, user, dir, file_path, file_name) {
   if (!is.null(user) && user_bytes(con, user$id) + file.size(file_path) > user_quota_mb(con, user) * 1024^2) {
     return(list(ok = FALSE, error = "No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota."))
   }
-  d <- tryCatch(read_any(file_path, ext), error = function(e) e)
+  d <- tryCatch(read_any_app(file_path, ext), error = function(e) e)
   if (inherits(d, "error")) return(list(ok = FALSE, error = paste("No se ha podido leer el archivo:", error_es(d))))
   dir.create(annex_dir(dir), showWarnings = FALSE)
   name <- paste0(substr(gsub("-", "", new_id()), 1, 16), ".", ext)

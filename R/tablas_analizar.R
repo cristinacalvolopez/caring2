@@ -123,7 +123,7 @@ loglin_reactable <- function(net, ocultas = character()) {
 # traen p y valor S exactos del modelo.
 
 coef_tipos <- c("b" = "Coeficiente", "EE" = "Error estándar", "est" = "Estadístico (t o z)", "p" = "p",
-                "S" = "Valor S (−log₂ p)", "IC" = "Intervalo de confianza 95 %", "OR" = "Odds ratio (e^b)",
+                "S" = "Valor S (−log₂ p)", "IC" = "Intervalo de confianza 95%", "OR" = "Odds ratio (e^b)",
                 "Sig." = "Significación")
 
 # Nombre legible de la variable explicada a partir del «Target» de glmCoin: «ingresos», «internet_Sí:1»
@@ -202,7 +202,7 @@ coef_df <- function(d, net, spec, tipos = NULL) {
   if ("est" %in% tipos) df[[fam_nom]] <- fmt_num(pr$est, 2)
   if ("p" %in% tipos) df$p <- fmt_p_tabla(pr$p)
   if ("S" %in% tipos) df$S <- fmt_num(pr$s, 1)
-  if ("IC" %in% tipos) df$`IC 95 %` <- paste0("[", fmt_num(pr$lo, 3), "; ", fmt_num(pr$hi, 3), "]")
+  if ("IC" %in% tipos) df$`IC 95%` <- paste0("[", fmt_num(pr$lo, 3), "; ", fmt_num(pr$hi, 3), "]")
   if ("OR" %in% tipos && any(!is.na(pr$or))) df$`Odds ratio` <- ifelse(is.na(pr$or), "", fmt_num(pr$or, 3))
   if ("Sig." %in% tipos) df$`Sig.` <- stars_p(pr$p)
   df
@@ -221,8 +221,8 @@ coef_reactable <- function(d, net, spec, ocultas = character()) {
     list(id = "c5", name = "t / z", tipo = "est", minWidth = 60, cell = function(v) fmt_num(v, 2)),
     list(id = "c6", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
     list(id = "c7", name = "S", tipo = "S", minWidth = 60, cell = function(v) fmt_num(v, 1)),
-    list(id = "c8", name = "IC 95 % inf.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
-    list(id = "c9", name = "IC 95 % sup.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
+    list(id = "c8", name = "IC 95% inf.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
+    list(id = "c9", name = "IC 95% sup.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
     list(id = "c10", name = "Odds ratio", tipo = "OR", minWidth = 90, show = any(!is.na(pr$or)),
          cell = function(v) if (is.na(v)) "" else fmt_num(v, 3)),
     list(id = "c11", name = "Sig.", tipo = "Sig.", minWidth = 60, cell = function(v) strrep("*", v)))

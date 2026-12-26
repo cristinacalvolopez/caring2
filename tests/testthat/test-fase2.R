@@ -72,6 +72,7 @@ test_that("índices y alfa de Cronbach", {
 })
 
 test_that("unir archivos: añadir casos y variables", {
+  withr::local_options(caring2.local = TRUE)           # anexos en .rds: solo en local (ver formatos_r_permitidos())
   dir <- withr::local_tempdir()
   dir.create(file.path(dir, "anexos"))
   b <- d[1:40, c("id", "edad", "genero")]

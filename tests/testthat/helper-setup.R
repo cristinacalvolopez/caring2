@@ -33,3 +33,11 @@ demo_sav <- function() {
   if (!nzchar(f)) f <- testthat::test_path("..", "..", "inst", "extdata", "demo_encuesta.sav")
   f
 }
+
+# Texto de un archivo dentro de un .zip (.xlsx, .docx, .pptx). Se descomprime con unzip() y no se lee con unz(): en
+# R 4.3 unz() devuelve vacío con los .xlsx que escribe openxlsx, aunque el archivo esté bien.
+zip_texto <- function(f, entrada) {
+  dir <- tempfile("zip-"); on.exit(unlink(dir, recursive = TRUE))
+  utils::unzip(f, files = entrada, exdir = dir)
+  paste(readLines(file.path(dir, entrada), warn = FALSE, encoding = "UTF-8"), collapse = "")
+}

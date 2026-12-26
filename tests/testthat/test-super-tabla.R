@@ -103,7 +103,7 @@ test_that("la fila de perdidos y la de total se pueden mostrar o no, en todas la
     for (v in c("Pregunta F", "Números", "Escala")) {
       b <- bloque(t, v)
       expect_equal(b$Categoría[nrow(b)], "Total"); expect_equal(b$n[nrow(b)], "15")
-      expect_equal(b[[3]][nrow(b)], "100,0 %"); expect_equal(b[[4]][nrow(b)], "")
+      expect_equal(b[[3]][nrow(b)], "100,0%"); expect_equal(b[[4]][nrow(b)], "")
     }
   }
   expect_match(explore_super(d, c("f", "n"), totales = TRUE)$stats, "El total de cada variable cuenta todos sus casos")

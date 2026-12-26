@@ -9,8 +9,8 @@ doc_prueba <- function(dir, type = "slides") {
   doc <- new_document("Prueba", type)
   doc$pages[[1]]$elements <- c(doc$pages[[1]]$elements, list(
     list(id = "t1", kind = "text", x = 40, y = 380, w = 500, h = 60, style = list(size = 16, color = "#000000"),
-         text = "Lo más importante: el 88 % usa internet",
-         runs = list(list(t = "Lo más importante: ", m = NULL), list(t = "el 88 % usa internet", m = "#FFF176")))))
+         text = "Lo más importante: el 88% usa internet",
+         runs = list(list(t = "Lo más importante: ", m = NULL), list(t = "el 88% usa internet", m = "#FFF176")))))
   doc$pages[[2]] <- list(id = "p2", bg = "#FFFFFF", elements = list(
     list(id = "r2", kind = "result", ref = t, x = 40, y = 300, w = 400, h = 200),
     list(id = "r1", kind = "result", ref = g, x = 40, y = 40, w = 400, h = 200),
@@ -23,7 +23,7 @@ test_that("el subrayador se conserva en HTML, PowerPoint y Word", {
   dir <- withr::local_tempdir(); x <- doc_prueba(dir)
   f <- withr::local_tempfile(fileext = ".html"); export_html(dir, x$doc, f)
   h <- paste(readLines(f, warn = FALSE), collapse = "")
-  expect_match(h, 'class="mk" style="background:#FFF176">el 88 % usa internet</span>')
+  expect_match(h, 'class="mk" style="background:#FFF176">el 88% usa internet</span>')
   pp <- withr::local_tempfile(fileext = ".pptx"); export_pptx(dir, x$doc, pp)
   xml <- paste(readLines(unz(pp, "ppt/slides/slide1.xml"), warn = FALSE), collapse = "")
   expect_match(xml, "FFF176")

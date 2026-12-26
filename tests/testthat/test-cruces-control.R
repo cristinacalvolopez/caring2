@@ -221,12 +221,12 @@ test_that("las de interacción van en «Todos», en lugar de las de dos variable
   otros <- setdiff(2:ncol(con), todos)
   fila <- function(etq) which(con[[1]] == etq)
   inter <- which(grepl("interacción", con[[1]]))
-  expect_equal(unname(con[[1]][inter]), c("Chi-cuadrado de interacción", "Sig. de la interacción", "F de interacción",
+  expect_equal(unname(con[[1]][inter]), c("χ² de interacción", "Sig. de la interacción", "F de interacción",
                                           "Sig. de la interacción"))
   # las filas de interacción, solo en «Todos»; las de dos variables, solo en los bloques
   expect_true(all(con[inter, otros] == ""))
-  expect_true(all(con[c(fila("Chi-cuadrado"), fila("F (ANOVA)"), fila("Sig."), fila("V de Cramér"), fila("Eta")), todos] == ""))
-  expect_match(con[fila("Sig. de la interacción")[1], todos[2]], "^0,000\\*$")
+  expect_true(all(con[c(fila("χ²"), fila("F (ANOVA)"), fila("Sig."), fila("V de Cramér"), fila("Eta")), todos] == ""))
+  expect_match(con[fila("Sig. de la interacción")[1], todos[2]], "^< 0,001\\*$")
   # los bloques de control, como sin «Todos»
   expect_equal(unname(as.matrix(con[-inter, otros])), unname(as.matrix(sin[otros])))
   # las casillas: cruces en «Todos» y asteriscos solo fuera
@@ -247,9 +247,9 @@ test_that("la pestaña «Todos» sola, el Excel, la pantalla y la imagen llevan 
   d <- cc_inter()
   cu <- cruces_calcular(d, c("resp", "mr:m"), "trat", control = "zona")
   solo <- cruces_tabla(cruces_bloque(cu, cruces_todos))
-  expect_false(any(solo[[1]] %in% c("Chi-cuadrado", "Sig.", "V de Cramér")))
-  expect_true(all(c("Chi-cuadrado de interacción", "Sig. de la interacción") %in% solo[[1]]))
-  expect_equal(sum(solo[[1]] == "Chi-cuadrado de interacción"), 1)            # el conjunto solo lleva la de cada casilla
+  expect_false(any(solo[[1]] %in% c("χ²", "Sig.", "V de Cramér")))
+  expect_true(all(c("χ² de interacción", "Sig. de la interacción") %in% solo[[1]]))
+  expect_equal(sum(solo[[1]] == "χ² de interacción"), 1)            # el conjunto solo lleva la de cada casilla
   # con el conjunto en columnas no hay prueba global, tampoco en las numéricas
   cm <- cruces_calcular(d, c("num", "trat"), "mr:m", control = "zona")
   expect_false(any(grepl("interacción|ANOVA|Chi", cruces_tabla(cm, todos = "der")[[1]])))
@@ -265,7 +265,7 @@ test_that("la pestaña «Todos» sola, el Excel, la pantalla y la imagen llevan 
   f <- tempfile(fileext = ".xlsx"); on.exit(unlink(f))
   export_cruces_xlsx(cu, f, todos = "izq")
   x <- openxlsx::read.xlsx(f, sheet = 1, colNames = FALSE, skipEmptyRows = FALSE, skipEmptyCols = FALSE)
-  expect_true("Chi-cuadrado de interacción" %in% x[[1]])
+  expect_true("χ² de interacción" %in% x[[1]])
   expect_true(any(grepl("†", unlist(x[-1]))))
   export_cruces_xlsx(cu, f)                                                    # sin «Todos», nada
   x <- openxlsx::read.xlsx(f, sheet = 1, colNames = FALSE, skipEmptyRows = FALSE, skipEmptyCols = FALSE)
@@ -379,7 +379,7 @@ test_that("la opción de sumar 0,5 a las casillas vacías en las pruebas de inte
   sp <- list(mode = "three", filas = "resp", columnas = "trat", v3 = "zona", todos = "der")
   a <- explore_from_spec(d, sp); b <- explore_from_spec(d, c(sp, list(medio = TRUE)))
   j <- attr(a$table, "cab_control")$desde[3] + 1
-  i <- which(a$table[[1]] == "Chi-cuadrado de interacción")
+  i <- which(a$table[[1]] == "χ² de interacción")
   expect_false(a$table[i, j] == b$table[i, j])
   expect_no_match(a$stats, "sumado 0,5"); expect_match(b$stats, "sumado 0,5 a las casillas vacías")
   expect_match(as.character(explain_explore(d, c(sp, list(medio = TRUE)), b)), "sumado 0,5")

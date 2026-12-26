@@ -47,7 +47,7 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       if (is.null(perm)) { showNotification("No tienes acceso a este proyecto.", type = "error"); return() }
       dir <- project_path(con, pid)
       d <- tryCatch(withProgress(message = "Abriendo el proyecto…", value = 0.5,
-                                 read_any(project_original(dir))),
+                                 read_any_app(project_original(dir))),
                     error = function(e) { notify_error(e); NULL })
       req(d)
       proj$id <- pid; proj$dir <- dir; proj$permiso <- perm

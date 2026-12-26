@@ -45,6 +45,7 @@ test_that("un .caring con datos en formato R (originales o anexos) se rechaza", 
 })
 
 test_that("un proyecto cuyos datos están en .rds se exporta con .sav y se reimporta igual", {
+  withr::local_options(caring2.local = TRUE)           # proyectos con datos en .rds: solo en local
   con <- local_storage(); a <- usuario_a(con)
   d0 <- read_any(demo_sav())
   d0$ñandú <- seq_len(nrow(d0)); attr(d0$ñandú, "label") <- "Variable con ñ"

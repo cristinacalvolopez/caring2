@@ -197,7 +197,7 @@ scat_perfil <- function(d, net, spec, sol = NULL, grupo = NULL) {
   val[abs(val) < 0.005] <- 0    # para no escribir «-0,00»
   n <- por_columna(function(i) sum(cs$w[i]))
   # cabecera en tres líneas: nombre, frecuencia y porcentaje
-  cab <- paste0(c("Total", scat_grupo_corto(niveles)), "\nn = ", fmt_int(round(n)), "\n", fmt_num(100 * n / n[1], 1), " %")
+  cab <- paste0(c("Total", scat_grupo_corto(niveles)), "\nn = ", fmt_int(round(n)), "\n", fmt_num(100 * n / n[1], 1), "%")
   cols <- list(col_txt("c1", "Variable", 200), col_txt("c2", "Categoría", 120), col_txt("c3", "Medida", 70))
   for (k in seq_along(cab)) {
     id <- paste0("g", k)
@@ -307,7 +307,7 @@ scat_cruce <- function(net, spec, grupo = NULL, con = NULL) {
     cab <- scat_grupo_corto(colnames(t)[k])
     total <- sum(t[, k])
     cols <- c(cols, list(
-      col_num(paste0("n", k), paste0(cab, "\nn = ", fmt_int(round(total)), "\n", fmt_num(100 * total / sum(t), 1), " %"), "n", 0),
+      col_num(paste0("n", k), paste0(cab, "\nn = ", fmt_int(round(total)), "\n", fmt_num(100 * total / sum(t), 1), "%"), "n", 0),
       col_num(paste0("p", k), paste0(cab, "\n", nom, "\n% de fila"), "pct", 1, 110)))
   }
   list(tab = tab, cols = cols)

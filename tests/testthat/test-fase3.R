@@ -48,10 +48,10 @@ test_that("gráficos interactivos para todos los tipos", {
   }
   # las barras llevan el porcentaje y el texto de ayuda en español
   b <- suppressWarnings(plotly::plotly_build(to_plotly(explore_one(d, "educacion"))))
-  expect_equal(b$x$data[[1]]$text[1], "24,1 %")
+  expect_equal(b$x$data[[1]]$text[1], "24,1%")
   expect_match(b$x$data[[1]]$hovertext[1], "n = 289")
   b2 <- suppressWarnings(plotly::plotly_build(to_plotly(explore_two(d, "internet", "educacion"))))
-  expect_true(all(grepl(" %$", b2$x$data[[1]]$text)))
+  expect_true(all(grepl("[0-9]%$", b2$x$data[[1]]$text)))
   # los gráficos numéricos no muestran nombres internos ni textos en inglés
   b3 <- suppressWarnings(plotly::plotly_build(to_plotly(explore_one(d, "edad"))))
   txt <- unlist(lapply(b3$x$data, `[[`, "text"))

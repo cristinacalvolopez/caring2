@@ -451,8 +451,8 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       p(class = "c-hint", "Añade a este proyecto los ", tags$strong("casos"), " de otro archivo con las mismas preguntas (por ejemplo, otra oleada), ",
         "o nuevas ", tags$strong("variables"), " de los mismos casos emparejándolos por un identificador."),
       div(`data-max-mb` = max_mb,
-        fileInput(ns("mg_file"), "Archivo", accept = paste0(".", names(formatos_admitidos)), width = "100%",
-                  buttonLabel = "Elegir…", placeholder = "SPSS, Stata, R, CSV, Excel…")),
+        fileInput(ns("mg_file"), "Archivo", accept = paste0(".", names(formatos_app())), width = "100%",
+                  buttonLabel = "Elegir…", placeholder = if (formatos_r_permitidos()) "SPSS, Stata, R, CSV, Excel…" else "SPSS, Stata, CSV, Excel…")),
       uiOutput(ns("mg_body")),
       footer = tagList(actionButton(ns("mg_cancel"), "Cancelar", class = "btn-light-c"),
                        actionButton(ns("mg_ok"), "Unir", class = "btn-primary"))))

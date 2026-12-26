@@ -337,7 +337,7 @@ allowed_functions <- c(
 # Los casos con el mismo valor van siempre al mismo grupo, así que con muchos empates los grupos salen desiguales, o
 # menos de los pedidos.
 # `n`: el número de grupos iguales, o los percentiles (entre 0 y 1, acumulados) donde cortar: c(0.2, 0.8) da tres
-# grupos con el 20 %, el 60 % y el 20 % de los casos. `peso`: para que cada grupo reúna la misma suma de pesos. Solo usa funciones de base: su
+# grupos con el 20%, el 60% y el 20% de los casos. `peso`: para que cada grupo reúna la misma suma de pesos. Solo usa funciones de base: su
 # definición se copia tal cual en el script de R del proyecto.
 ntiles <- function(x, n = 4, peso = NULL) {
   if (!is.numeric(x)) stop("ntiles() solo sirve para variables numéricas.")

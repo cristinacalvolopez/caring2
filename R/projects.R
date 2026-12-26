@@ -38,9 +38,8 @@ user_quota_mb <- function(con, user) {
 create_project <- function(con, user, file_path, file_name, nombre = NULL,
                            storage = caring_config()$storage, cis = NULL) {
   ext <- file_ext(file_name)
-  if (!ext %in% names(formatos_admitidos)) {
-    return(list(ok = FALSE, error = paste0("Formato no admitido (.", ext, ").")))
-  }
+  err <- error_formato_app(ext)
+  if (!is.null(err)) return(list(ok = FALSE, error = err))
   max_mb <- as.numeric(get_setting(con, "max_mb"))
   if (isTRUE(file.size(file_path) > max_mb * 1024^2)) {
     return(list(ok = FALSE, error = paste0("El archivo pesa ", fmt_bytes(file.size(file_path)),
@@ -50,7 +49,7 @@ create_project <- function(con, user, file_path, file_name, nombre = NULL,
   if (user_bytes(con, user$id) + file.size(file_path) > quota) {
     return(list(ok = FALSE, error = "No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota."))
   }
-  d <- tryCatch(read_any(file_path, ext), error = function(e) e)
+  d <- tryCatch(read_any_app(file_path, ext), error = function(e) e)
   if (inherits(d, "error")) {
     return(list(ok = FALSE, error = paste("No se ha podido leer el archivo:", conditionMessage(d))))
   }

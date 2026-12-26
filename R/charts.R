@@ -227,7 +227,7 @@ plot_numcat <- function(pd, chart, xlab_g, ylab_n) {
         ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2, linewidth = 1, show.legend = FALSE) +
         ggplot2::geom_point(size = 4, show.legend = FALSE) +
         ggplot2::geom_text(ggplot2::aes(label = fmt_num(.data$m, 1)), hjust = -0.5, size = 3.6, colour = "#333333") +
-        ejes + ggplot2::labs(y = paste("Media de", tolower(ylab_n)), caption = "Barras: intervalo de confianza del 95 %")
+        ejes + ggplot2::labs(y = paste("Media de", tolower(ylab_n)), caption = "Barras: intervalo de confianza del 95%")
     },
     densidades = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, weight = .data$w, fill = .data$g, colour = .data$g)) +
       ggplot2::geom_density(alpha = 0.25, linewidth = 1) +
@@ -271,7 +271,7 @@ plot_numnum <- function(pd, chart, xl, yl) {
         ggplot2::geom_line(colour = pal_dark(), linewidth = 1) +
         ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0, colour = pal_main()) +
         ggplot2::geom_point(colour = pal_main(), size = 3.5) + fin +
-        ggplot2::labs(y = paste("Media de", tolower(yl)), caption = "Puntos: media en cada décimo de la variable horizontal (IC 95 %)")
+        ggplot2::labs(y = paste("Media de", tolower(yl)), caption = "Puntos: media en cada décimo de la variable horizontal (IC 95%)")
     },
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, y = .data$y)) + puntos +
       ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = pal_dark(), se = TRUE, fill = pal_light()) + fin

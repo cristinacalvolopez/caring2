@@ -244,7 +244,7 @@ explore_one <-function(d, v, weight = NULL, chart = NULL) {
                       `% válido` = fmt_pct(n / sum(n)), check.names = FALSE)
     if (nas > 0) tab <- rbind(tab, data.frame(Categoría = "Perdidos", n = round(nas, 1), `%` = fmt_pct(nas / tot),
                                               `% válido` = "", check.names = FALSE))
-    tab <- rbind(tab, data.frame(Categoría = "Total", n = round(tot, 1), `%` = "100,0 %",
+    tab <- rbind(tab, data.frame(Categoría = "Total", n = round(tot, 1), `%` = "100,0%",
                                  `% válido` = "", check.names = FALSE))
     pd <- data.frame(cat = factor(lv, levels = lv), pct = n / sum(n), n = n)
     pd$cat <- con_orden_color(pd$cat, x)
@@ -345,7 +345,7 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
       casos <- attr(m, "casos"); nas <- attr(m, "sin_respuesta"); tot <- casos + nas
       nombres <- mr_nombres_orden(m$opcion, attr(m, "extras"))
       if (orden %in% c("desc", "asc") && nrow(m) > 1) m <- m[orden_pos(m$n, orden, nombres, finales), , drop = FALSE]
-      # % sobre todos los casos y % sobre los que responden (el equivalente a «% válido»); suman más de 100 %
+      # % sobre todos los casos y % sobre los que responden (el equivalente a «% válido»); suman más de 100%
       f <- fila(lab, m$opcion, m$n, m$n / tot, m$pct_casos, "pct")
     }
     if (nas > 0 && !isFALSE(perdidos)) f <- rbind(f, fila(lab, "Perdidos", nas, nas / tot, NA_real_, "pct", "perdidos"))
@@ -376,7 +376,7 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
   } else paste0(fmt_int(sum(w)), " casos")
   stats <- paste0("En las categóricas: casos (n), % sobre todos los casos y % sin contar los perdidos. ",
                   "En las numéricas: casos válidos (n), media y desviación típica. ",
-                  if (any(tipos == "mr")) "En los conjuntos de respuesta múltiple: casos que marcan cada opción, su % sobre todos los casos y su % sobre los que responden (suman más de 100 %). ",
+                  if (any(tipos == "mr")) "En los conjuntos de respuesta múltiple: casos que marcan cada opción, su % sobre todos los casos y su % sobre los que responden (suman más de 100%). ",
                   paste0(vapply(vars[tipos == "mr"], function(v) {
                     s <- mr_find(d, v)
                     nota <- mr_nota(s)
@@ -441,8 +441,8 @@ explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, cou
 }
 
 # Tabla cruzada: v1 en filas, v2 en columnas.
-#   pct = "col": porcentajes verticales (cada columna suma 100 %)
-#   pct = "row": porcentajes horizontales (cada fila suma 100 %)
+#   pct = "col": porcentajes verticales (cada columna suma 100%)
+#   pct = "row": porcentajes horizontales (cada fila suma 100%)
 #   pct = "total": sobre el total de casos
 explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
   w <- weights_of(d, weight)
@@ -461,10 +461,10 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
   rs <- rowSums(ct); cs <- colSums(ct)
   if (pct == "col") {
     m <- cbind(m, Total = cell(rs / n, rs))
-    m <- rbind(m, Total = cell(rep(1, ncol(m)), c(cs, n)))          # cada columna suma 100 %
+    m <- rbind(m, Total = cell(rep(1, ncol(m)), c(cs, n)))          # cada columna suma 100%
     if (!counts) m <- rbind(m, n = fmt_int(round(c(cs, n))))
   } else if (pct == "row") {
-    m <- cbind(m, Total = cell(rep(1, nrow(ct)), rs))                          # cada fila suma 100 %
+    m <- cbind(m, Total = cell(rep(1, nrow(ct)), rs))                          # cada fila suma 100%
     m <- rbind(m, Total = c(cell(cs / n, cs), cell(1, n)))
     if (!counts) m <- cbind(m, n = fmt_int(round(c(rs, n))))
   } else {
@@ -704,7 +704,7 @@ mr_find <- function(d, id) {
   s
 }
 
-# Frecuencias de un conjunto: % de casos (suma más de 100 %) y % de respuestas.
+# Frecuencias de un conjunto: % de casos (suma más de 100%) y % de respuestas.
 explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", finales = TRUE) {
   s <- mr_find(d, id)
   w <- weights_of(d, weight)
@@ -720,7 +720,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
   tab <- data.frame(Opción = f$opcion, n = fmt_int(round(f$n)), `% de casos` = fmt_pct(f$pct_casos),
                     `% de respuestas` = ifelse(is.na(f$pct_resp), "–", fmt_pct(f$pct_resp)), check.names = FALSE)
   tab <- rbind(tab, data.frame(Opción = "Total", n = fmt_int(round(resp)), `% de casos` = if (por_opcion) "–" else fmt_pct(resp / casos),
-                               `% de respuestas` = "100,0 %", check.names = FALSE))
+                               `% de respuestas` = "100,0%", check.names = FALSE))
   pd <- data.frame(cat = factor(f$opcion, levels = f$opcion), pct = f$pct_casos, n = f$n)
   attr(pd$cat, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mr")
@@ -730,7 +730,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
        subtitle = paste0("Respuesta múltiple · ", fmt_int(round(casos)), " casos con respuesta",
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p,
-       stats = paste0("Cada caso marca de media ", fmt_num(resp / casos), " opciones. El % de casos suma más de 100 % ",
+       stats = paste0("Cada caso marca de media ", fmt_num(resp / casos), " opciones. El % de casos suma más de 100% ",
                       "porque se puede marcar más de una opción",
                       if (sin_respuesta > 0) paste0("; ", fmt_int(round(sin_respuesta)), " casos no responden al conjunto") else "",
                       ".", mr_nota(s)))
@@ -785,7 +785,7 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
        table = tab, plot = p,
        stats = paste0(sig, " de ", length(p_opt), " opciones difieren entre grupos de forma significativa ",
                       "(χ² de cada opción; * p < 0,05, ** p < 0,01, *** p < 0,001). ",
-                      "Cada columna suma más de 100 % porque se puede marcar más de una opción.", mr_nota(s)))
+                      "Cada columna suma más de 100% porque se puede marcar más de una opción.", mr_nota(s)))
 }
 
 # Conjunto (en filas) según una variable numérica: para cada opción, el resumen de la variable
@@ -875,7 +875,7 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p,
        stats = paste0("Entre los casos que marcan cada opción de «", mr_label(s1), "» (fila), el % que marca cada opción de «", mr_label(s2),
-                      "» (columna). Las filas suman más de 100 % porque se puede marcar más de una opción. ",
+                      "» (columna). Las filas suman más de 100% porque se puede marcar más de una opción. ",
                       "Solo cuentan los ", fmt_int(round(sum(ok))), " casos que responden a los dos conjuntos.",
                       paste0(vapply(list(s1, s2), function(s) if (nzchar(mr_nota(s))) paste0(" En «", mr_label(s), "»:", mr_nota(s)) else "", ""),
                              collapse = "")))

@@ -161,7 +161,7 @@ test_that("la tabla de coeficientes trae p y S exactos, odds ratio solo en los l
   expect_true(all(is.na(pr$or[grepl("^Ingresos|ingresos", pr$explicada, ignore.case = TRUE)])))
   expect_true(all(!is.na(pr$or[grepl("internet|Internet|Usa", pr$explicada)])))
   tab <- coef_df(d, net, s)
-  expect_true(all(c("Variable explicada", "b", "p", "S", "IC 95 %", "Odds ratio", "Sig.") %in% names(tab)))
+  expect_true(all(c("Variable explicada", "b", "p", "S", "IC 95%", "Odds ratio", "Sig.") %in% names(tab)))
   nota <- coef_nota(d, net, s)
   expect_match(nota, "R²"); expect_match(nota, "AIC"); expect_match(nota, "BIC")
 })

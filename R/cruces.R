@@ -8,7 +8,7 @@
 #   categórica (ordinal incluida): en filas y en columnas. Prueba χ², V de Cramér.
 #   conjunto de respuesta múltiple («mr:nombre»): en filas y en columnas, una fila/columna por opción; un caso
 #       cuenta en todas las opciones que marca. Los % son sobre los casos que responden al conjunto, así que
-#       suman más de 100 %. No tiene χ² (las opciones no son excluyentes).
+#       suman más de 100%. No tiene χ² (las opciones no son excluyentes).
 #   numérica: solo en filas. Media y desviación típica en cada columna, ANOVA (F, Sig., Eta) y prueba t de la media
 #       de cada columna.
 #
@@ -65,7 +65,7 @@ cruces_variable <- function(d, v, w, orden = "original", finales = TRUE, ordinal
 # Resumen de la prueba χ² de un cruce de dos categóricas (chisq_w), con la V de Cramér y las marcas de aviso:
 #   a = no se puede calcular
 #   c = la frecuencia esperada mínima es menor que 1
-#   d = más del 20 % de las casillas tienen una frecuencia esperada menor que 5
+#   d = más del 20% de las casillas tienen una frecuencia esperada menor que 5
 # c y d son criterios independientes y pueden salir juntos («c,d»), como en el modelo (docs/ejemplo.xlsx).
 cruces_prueba <- function(a, b, w, mismas = FALSE) {
   vacio <- list(statistic = NA_real_, df = NA_real_, p = NA_real_, v = NA_real_, marca = "a")
@@ -487,10 +487,11 @@ cruces_estadisticos <- c(pct_col = "% verticales (por columna)", pct_row = "% ho
 # Las vistas en las que las marcas pueden ser asteriscos; en las frecuencias van siempre en cursiva
 cruces_vistas_ast <- c("pct_col", "pct_row", "pct_tot")
 
-# Texto de la significación: «0,006*», con la marca de aviso detrás («0,000*,d»). Sin cálculo, «.a».
+# Texto de la significación: «0,006*», con la marca de aviso detrás («0,006*,d»). Por debajo de 0,001, «< 0,001*» (nunca
+# «0,000»). Sin cálculo, «.a».
 cruces_sig_txt <- function(p, marca = "") {
   if (is.na(p)) return(paste0(".", marca))
-  paste0(fmt_num(p, 3), if (p < 0.05) "*", if (nzchar(marca)) paste0(",", marca))
+  paste0(if (p < 0.001) "< 0,001" else fmt_num(p, 3), if (p < 0.05) "*", if (nzchar(marca)) paste0(",", marca))
 }
 
 # La estructura de una tabla amplia, con los valores SIN formatear (para la pantalla y para el Excel): cada fila lleva su
@@ -545,7 +546,7 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
     filas[[length(filas) + 1]] <<- list(etiqueta = etiqueta, valores = valores, rol = rol, fmt = fmt, estrellas = estrellas,
                                         fmt_tot = fmt_tot, dagas = dagas)
   }
-  # % horizontales: la columna Total lleva las frecuencias (el 100 % de cada fila no dice nada) y las filas de bases
+  # % horizontales: la columna Total lleva las frecuencias (el 100% de cada fila no dice nada) y las filas de bases
   # (la primera fila) llevan los % horizontales: cómo se reparten los casos entre las columnas
   horiz <- estadistico == "pct_row"
 
@@ -662,11 +663,11 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
             fmt_tot = if (horiz) "int")
     }
     if (hay_dos && b$tipo == "cat") {
-      if ("chi" %in% mostrar) fila_prueba("Chi-cuadrado", "chi", pr, statistic, "stat")
+      if ("chi" %in% mostrar) fila_prueba("χ²", "chi", pr, statistic, "stat")
       if ("sig" %in% mostrar) fila_prueba("Sig.", "sig", pr, sig, "txt")
       if ("v" %in% mostrar) fila_prueba("V de Cramér", "v", pr, efecto, "stat3")
     }
-    if (hay_inter && b$tipo == "cat") filas_inter(b$var, "Chi-cuadrado")
+    if (hay_inter && b$tipo == "cat") filas_inter(b$var, "χ²")
   }
   list(filas = filas, nombres = nombres, cab_superior = cab_sup, col_vars = c("", rep(cols, tam)),   # de qué variable es cada valor
        estadistico = estadistico, ponderado = pond,
@@ -836,7 +837,7 @@ cruces_notas <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
       if (pond) " (con ponderación, la p sale de la corrección de Rao-Scott)",
       if (any(tipos == "num")) " y, en las numéricas, ANOVA (F)", ". ",
       if ("sig" %in% mostrar) paste0("En Sig., * indica p < 0,05; .a: no se puede calcular; c: la frecuencia esperada mínima es menor que 1; ",
-                                     "d: más del 20 % de las casillas tienen una frecuencia esperada menor que 5. "),
+                                     "d: más del 20% de las casillas tienen una frecuencia esperada menor que 5. "),
       if ("v" %in% mostrar) "V de Cramér (Eta en las numéricas): intensidad de la asociación, de 0 a 1. ",
       if (hay_mr) "Los conjuntos de respuesta múltiple no llevan χ². "),
     if (!solo && marcas && any(tipos != "num") && estadistico == "pct_tot") paste0(
@@ -860,8 +861,8 @@ cruces_notas <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
     if (inter) cruces_nota_interaccion(cubo, estadistico, pond, mostrar, asteriscos, con_ast, solo),
     if (any(tipos == "num") && !estadistico %in% c("pct_col", "n"))
       "Las variables numéricas no salen en esta vista (solo en los % verticales y en las frecuencias). ",
-    if (hay_mr && !isTRUE(cubo$por_opcion)) "En los conjuntos de respuesta múltiple los % son sobre los casos que responden al conjunto y suman más de 100 %. ",
-    if (isTRUE(cubo$por_opcion)) paste0("En los conjuntos de respuesta múltiple los % suman más de 100 %. En los que calculan cada opción ",
+    if (hay_mr && !isTRUE(cubo$por_opcion)) "En los conjuntos de respuesta múltiple los % son sobre los casos que responden al conjunto y suman más de 100%. ",
+    if (isTRUE(cubo$por_opcion)) paste0("En los conjuntos de respuesta múltiple los % suman más de 100%. En los que calculan cada opción ",
                                         "sobre quienes contestan su pregunta, la base cambia de una opción a otra. "),
     if (is.null(cubo$control)) "La columna Total cuenta todos los casos con dato en la variable de las filas."
     else "Cada columna Total cuenta los casos de su bloque con dato en la variable de las filas."))
@@ -1072,7 +1073,7 @@ cruces_n_categorias <- function(d, v) {
 # Una pestaña por vista. Cada una lleva la cabecera de dos filas (la variable de columna combinada sobre sus
 # categorías; Total combinado hacia abajo), los paneles inmovilizados (cabecera y filas de casos; etiquetas y Total), un bloque por
 # variable de fila separado por una línea en blanco (en las frecuencias, sus casos van en la línea del nombre), números de verdad con su formato (los % en puntos, como el
-# modelo: 49,3 y no 49,3 %) y las filas de la prueba que se hayan elegido (`mostrar`). Lleva TODAS las variables
+# modelo: 49,3 y no 49,3%) y las filas de la prueba que se hayan elegido (`mostrar`). Lleva TODAS las variables
 # de columna, no solo las que se ven en pantalla. Con variable de control, una tercera fila de cabecera arriba con sus
 # categorías (y «Todos», según `todos`), cada una sobre su bloque de columnas.
 

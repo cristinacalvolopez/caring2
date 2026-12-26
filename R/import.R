@@ -14,6 +14,39 @@ formatos_admitidos <- c(
 
 file_ext <- function(path) tolower(tools::file_ext(path))
 
+# Archivos de R (.rds, .RData, .rda) en la aplicación ---------------------------------------------
+# Leerlos (readRDS/load) puede ejecutar código escondido en el archivo (R ha tenido fallos así, p. ej.
+# CVE-2024-27322). Por eso la aplicación solo los admite en el ordenador de cada persona: run_app() (y con
+# ella iniciar()) marca la sesión como local. En el servidor (app.R con Shiny Server) no se admiten, salvo
+# que se active a propósito con CARING_FORMATOS_R=true. read_any() por sí sola, fuera de la aplicación
+# (por ejemplo, en el script de R que se descarga), los sigue leyendo: son los archivos de cada persona.
+formatos_r_permitidos <- function() {
+  isTRUE(getOption("caring2.local")) || tolower(Sys.getenv("CARING_FORMATOS_R")) %in% c("true", "1", "si", "sí")
+}
+
+# Formatos que admite la aplicación en este momento
+formatos_app <- function() {
+  if (formatos_r_permitidos()) formatos_admitidos else formatos_admitidos[!names(formatos_admitidos) %in% formatos_r]
+}
+
+aviso_formatos_r <- paste0(
+  "Por seguridad, en el servidor no se admiten archivos de R (.rds, .RData, .rda). Guarda los datos en SPSS (.sav), ",
+  "Stata (.dta) o CSV y vuelve a subirlos. Desde R, por ejemplo: haven::write_sav(datos, \"datos.sav\").")
+
+# Error de formato para un archivo subido a la aplicación; NULL si se admite
+error_formato_app <- function(ext) {
+  ext <- tolower(ext)
+  if (ext %in% formatos_r && !formatos_r_permitidos()) return(aviso_formatos_r)
+  if (!ext %in% names(formatos_admitidos)) return(paste0("Formato no admitido (.", ext, ")."))
+  NULL
+}
+
+# read_any() para los archivos que llegan a la aplicación (al subirlos y al volver a abrir el proyecto)
+read_any_app <- function(path, ext = file_ext(path)) {
+  if (tolower(ext) %in% formatos_r && !formatos_r_permitidos()) stop(aviso_formatos_r, call. = FALSE)
+  read_any(path, ext)
+}
+
 #' Lee un archivo de datos en cualquier formato admitido.
 #' @param path ruta del archivo
 #' @param ext extensión (por defecto, la del archivo)
@@ -260,7 +293,9 @@ fmt_num <- function(x, digits = 2) {
 
 fmt_int <- function(x) fmt_num(round(as.numeric(x)), 0)
 
-fmt_pct <- function(x, digits = 1) paste0(fmt_num(100 * x, digits), " %")
+# Norma de caring2: el símbolo % va pegado al número, sin espacio delante («51,2%»), en la pantalla, los
+# gráficos, las exportaciones y los textos de ayuda. Lo comprueba tests/testthat/test-estilo-textos.R.
+fmt_pct <- function(x, digits = 1) paste0(fmt_num(100 * x, digits), "%")
 
 var_info <- function(d) {
   if (!ncol(d)) {

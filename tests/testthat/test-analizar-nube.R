@@ -23,9 +23,9 @@ test_that("nube de puntos: perfil, rasgos y cruce de los grupos", {
   expect_equal(length(a), 2)
   for (g in a) {
     p <- scat_perfil(x$d, x$net, x$spec, grupo = g)
-    expect_match(p$cols[[5]]$name, "^Grupo [0-9]+\nn = [0-9.]+\n[0-9,]+ %$")
+    expect_match(p$cols[[5]]$name, "^Grupo [0-9]+\nn = [0-9.]+\n[0-9,]+%$")
     expect_equal(sum(startsWith(p$tab$c1, "Eje ")), 2)
-    # el total de cada variable cualitativa suma 100 %
+    # el total de cada variable cualitativa suma 100%
     cual <- p$tab[p$tab$c3 == "%", ]
     expect_equal(as.numeric(tapply(cual$g1, cual$c1, sum)), rep(100, length(unique(cual$c1))))
     expect_true(all(scat_rasgos(x$d, x$net, x$spec, g)$tab$c8 < 0.05))

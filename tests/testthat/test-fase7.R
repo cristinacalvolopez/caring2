@@ -79,12 +79,12 @@ test_that("«Sobre tus datos» explica la tabla conjunta y la tabla amplia de do
   # amplia: las variables de cada lado y las pruebas que están en la tabla
   amplia <- list(mode = "two", v1 = "internet", v2 = "genero", filas = c("internet", "edad"), columnas = c("genero", "educacion"))
   h <- explica(amplia)
-  for (x in c("En las filas", "En las columnas", "educacion", "verticales", "Chi-cuadrado (χ²)", "F (ANOVA)",
+  for (x in c("En las filas", "En las columnas", "educacion", "verticales", "<strong>χ²</strong>:", "F (ANOVA)",
               "V de Cramér", "Eta", "asteriscos")) expect_match(h, x, fixed = TRUE, info = x)
   h <- explica(c(amplia, list(estadistico = "pct_row", simbolos = character())))
   expect_match(h, "horizontales"); expect_match(h, "cursiva")
   expect_match(h, "se ven en los porcentajes verticales")
-  expect_no_match(h, "Chi-cuadrado (χ²)", fixed = TRUE)
+  expect_no_match(h, "<strong>χ²</strong>:", fixed = TRUE)
   h <- explica(c(amplia, list(mostrar = character(), asteriscos = "no")))
   expect_match(h, "la tabla no lleva pruebas")
   # ponderación: la tabla amplia se puede ver sin ponderar
@@ -113,24 +113,24 @@ test_that("«Sobre tus datos» de tres variables explica cada estadístico y lo 
   sp <- list(mode = "three", filas = "internet", columnas = "educacion", v3 = "genero")
   r <- explore_from_spec(d, sp)
   h <- explica(sp)
-  for (x in c("solo con los casos de una categoría", "Chi-cuadrado (χ²)", "<strong>Sig.</strong>", "V de Cramér", "asteriscos",
+  for (x in c("solo con los casos de una categoría", "<strong>χ²</strong>:", "<strong>Sig.</strong>", "V de Cramér", "asteriscos",
               "dentro de su bloque", "En tus datos", "no basta", "muestra el bloque")) expect_match(h, x, fixed = TRUE, info = x)
   # los valores son los de cada categoría, y sin el bloque «Todos» no hay prueba de interacción
   for (g in r$cubo$grupos) expect_match(h, fmt_num(g$filas[[1]]$cruces[[1]]$prueba_sp$v), fixed = TRUE)
-  expect_no_match(h, "Chi-cuadrado de interacción|Resultado: ")
+  expect_no_match(h, "χ² de interacción|Resultado: ")
   # con «Todos»: las filas de interacción y su valor
   h <- explica(c(sp, list(todos = "der")))
   inter <- r$cubo$inter$pruebas$internet$educacion$sp$global
-  for (x in c("Chi-cuadrado de interacción", "Sig. de la interacción", fmt_num(inter$statistic))) expect_match(h, x, fixed = TRUE, info = x)
+  for (x in c("χ² de interacción", "Sig. de la interacción", fmt_num(inter$statistic))) expect_match(h, x, fixed = TRUE, info = x)
   expect_no_match(h, "no basta")
   # numérica en filas: F y Eta
   h <- explica(list(mode = "three", filas = "edad", columnas = "genero", v3 = "internet", todos = "der"))
   for (x in c("F (ANOVA)", "Eta", "F de interacción")) expect_match(h, x, fixed = TRUE, info = x)
-  expect_no_match(h, "Chi-cuadrado|V de Cramér")
+  expect_no_match(h, "χ²|V de Cramér")
   # varias variables: se explica cada prueba, sin desglosar valores; en % horizontales no hay filas de prueba
   varias <- list(mode = "three", filas = c("internet", "edad"), columnas = c("genero", "educacion"), v3 = "habitat")
   h <- explica(varias)
-  expect_match(h, "Chi-cuadrado (χ²)", fixed = TRUE); expect_no_match(h, "En tus datos")
+  expect_match(h, "<strong>χ²</strong>:", fixed = TRUE); expect_no_match(h, "En tus datos")
   h <- explica(c(varias, list(pct = "row")))
-  expect_match(h, "se ven en los porcentajes verticales"); expect_no_match(h, "Chi-cuadrado (χ²)", fixed = TRUE)
+  expect_match(h, "se ven en los porcentajes verticales"); expect_no_match(h, "<strong>χ²</strong>:", fixed = TRUE)
 })

@@ -25,8 +25,8 @@ fuerza_v <- function(v) if (is.na(v)) "" else paste0(" (relación ", strength(v)
 chart_text <- c(
   barras_h = "Cada barra es una categoría y su longitud, el porcentaje de casos.",
   barras_v = "Cada barra es una categoría y su altura, el porcentaje de casos.",
-  sectores = "Cada sector es una categoría; su tamaño es su parte del total (todo el círculo es el 100 %).",
-  anillo = "Cada trozo del anillo es una categoría; su tamaño es su parte del total (todo el anillo es el 100 %).",
+  sectores = "Cada sector es una categoría; su tamaño es su parte del total (todo el círculo es el 100%).",
+  anillo = "Cada trozo del anillo es una categoría; su tamaño es su parte del total (todo el anillo es el 100%).",
   puntos = "Cada punto marca el porcentaje de una categoría; la línea lo une con el cero.",
   histograma = "Cada barra agrupa los casos con valores en un intervalo; su altura es el número de casos. La línea discontinua es la media.",
   hist_dens = "Las barras agrupan los valores en intervalos y la curva suaviza su forma (densidad). La línea discontinua es la media.",
@@ -34,16 +34,16 @@ chart_text <- c(
   caja = "La caja va del percentil 25 al 75 (la mitad central de los casos), la raya de dentro es la mediana y el rombo, la media. Los bigotes llegan a los valores normales y los puntos sueltos son valores alejados.",
   violin = "La anchura del violín indica cuántos casos tienen cada valor; dentro hay una caja con la mediana y la mitad central de los casos.",
   agrupadas = "Las barras de cada grupo se ponen una al lado de otra para comparar porcentajes entre grupos.",
-  apiladas = "Cada barra es un grupo y sus trozos, cómo se reparte entre las categorías (cada barra suma 100 %).",
+  apiladas = "Cada barra es un grupo y sus trozos, cómo se reparte entre las categorías (cada barra suma 100%).",
   calor = "Cada casilla es una combinación de categorías; cuanto más oscura, mayor el porcentaje.",
   burbujas = "Cada burbuja es una combinación de categorías; su tamaño es el porcentaje.",
   mosaico = "El ancho de cada columna es el peso de su grupo y el alto de cada bloque, el porcentaje dentro del grupo: el área es proporcional al número de casos.",
-  medias = "Cada punto es la media de un grupo y las barras, su intervalo de confianza del 95 %: si dos intervalos no se solapan, las medias probablemente difieren.",
+  medias = "Cada punto es la media de un grupo y las barras, su intervalo de confianza del 95%: si dos intervalos no se solapan, las medias probablemente difieren.",
   densidades = "Una curva por grupo: permite comparar dónde se concentran los valores en cada grupo.",
   recta = "Cada punto es un caso; la recta resume la tendencia lineal (con su margen de error sombreado).",
   curva = "Cada punto es un caso; la curva resume la tendencia sin suponer que sea recta.",
   densidad2d = "La cuadrícula cuenta los casos de cada zona: más oscura donde hay más casos.",
-  tramos = "Cada punto es la media de la variable vertical en un décimo de la horizontal, con su intervalo de confianza del 95 %.")
+  tramos = "Cada punto es la media de la variable vertical en un décimo de la horizontal, con su intervalo de confianza del 95%.")
 
 # El párrafo que avisa de que las categorías se han ordenado por frecuencia (nada con el orden de los datos).
 ex_orden <- function(spec) {
@@ -78,9 +78,9 @@ explain_explore <- function(d, spec, r) {
     })
   pct <- spec$pct %||% "col"
   porcentajes <- list(
-    col = "Porcentajes <strong>verticales</strong>: cada columna suma 100 %. Para ver si hay relación, compara los porcentajes de una misma fila entre columnas.",
-    row = "Porcentajes <strong>horizontales</strong>: cada fila suma 100 %. Para ver si hay relación, compara los porcentajes de una misma columna entre filas.",
-    total = "Porcentajes <strong>sobre el total</strong>: todas las casillas juntas suman 100 %.")
+    col = "Porcentajes <strong>verticales</strong>: cada columna suma 100%. Para ver si hay relación, compara los porcentajes de una misma fila entre columnas.",
+    row = "Porcentajes <strong>horizontales</strong>: cada fila suma 100%. Para ver si hay relación, compara los porcentajes de una misma columna entre filas.",
+    total = "Porcentajes <strong>sobre el total</strong>: todas las casillas juntas suman 100%.")
   tabla <- if (modo == "three") ex_p(
     "La <strong>variable de control</strong> abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos. ",
     "Si no caben todas en la pantalla, hay una pestaña por categoría (el Excel las lleva todas). ",
@@ -105,11 +105,11 @@ explain_explore <- function(d, spec, r) {
                   "negativa, cuando una sube la otra baja. <strong>Pearson (r)</strong> mide la relación en línea recta y <strong>Spearman (ρ)</strong> ",
                   "cualquier relación que siempre suba o siempre baje."),
     mr = ex_p("En una pregunta de respuesta múltiple cada caso puede marcar varias opciones. <strong>% de casos</strong> es la parte de los casos que ",
-              "marca cada opción (suma más de 100 %); <strong>% de respuestas</strong> reparte el total de marcas (suma 100 %)."),
-    mrcat = ex_p("Para cada grupo, el porcentaje de casos que marca cada opción; las columnas suman más de 100 % porque se pueden marcar varias. ",
+              "marca cada opción (suma más de 100%); <strong>% de respuestas</strong> reparte el total de marcas (suma 100%)."),
+    mrcat = ex_p("Para cada grupo, el porcentaje de casos que marca cada opción; las columnas suman más de 100% porque se pueden marcar varias. ",
                  "Los asteriscos señalan las opciones cuyo porcentaje cambia entre grupos más de lo que cabría esperar por azar."),
     mrmr = ex_p("Cada fila es una opción del primer conjunto y cada columna, una del segundo. La casilla es el porcentaje de los casos que marcan la opción de la fila ",
-                "y también la de la columna; las filas suman más de 100 % porque se pueden marcar varias. La fila <strong>Total</strong> es el porcentaje de todos los casos que marca cada opción de las columnas."),
+                "y también la de la columna; las filas suman más de 100% porque se pueden marcar varias. La fila <strong>Total</strong> es el porcentaje de todos los casos que marca cada opción de las columnas."),
     mrnum = ex_p("Para cada opción, el resumen de la variable numérica entre los casos que la marcan: número de casos (<strong>n</strong>), <strong>media</strong>, ",
                  "<strong>mediana</strong> y <strong>desviación típica</strong>, y la media de quienes no la marcan para comparar. Un mismo caso aparece en todas las opciones que marca."),
     NULL)
@@ -122,7 +122,7 @@ explain_explore <- function(d, spec, r) {
     catcat = {
       t <- r$test
       if (is.null(t)) NULL else tagList(
-        ex_p("<strong>χ² (ji cuadrado) = ", fmt_num(t$statistic), "</strong> con ", t$df, " grados de libertad. Compara la tabla con la que habría si las variables ",
+        ex_p("<strong>χ² = ", fmt_num(t$statistic), "</strong> con ", t$df, " grados de libertad. Compara la tabla con la que habría si las variables ",
              "no tuvieran nada que ver: cuanto mayor, más se aleja de esa independencia.",
              if (isTRUE(t$weighted)) " Como los datos están ponderados, la p se calcula con la corrección de Rao-Scott, que tiene en cuenta los pesos." else ""),
         ex_p("<strong>", p_txt(t$p), "</strong>: probabilidad de encontrar una relación así de grande por azar si no existiera. ",
@@ -181,7 +181,7 @@ explain_super <- function(d, spec, r, pond) {
                                  "<strong>% / Media</strong> va la media (el promedio) y en <strong>Desv. típica</strong>, cuánto se alejan ",
                                  "los casos de la media, en sus mismas unidades."),
       if ("mr" %in% tipos) ex_p("En los <strong>conjuntos de respuesta múltiple</strong> hay una fila por opción: cuántos casos la marcan, ",
-                                "su porcentaje sobre todos los casos y sobre los que responden. Suman más de 100 % porque se puede marcar más de una."),
+                                "su porcentaje sobre todos los casos y sobre los que responden. Suman más de 100% porque se puede marcar más de una."),
       if ("perdidos" %in% roles) ex_p("La fila <strong>Perdidos</strong> son los casos sin dato en esa variable (no respuesta)."),
       if ("total" %in% roles) ex_p("La fila <strong>Total</strong> son todos los casos de la variable, incluidos los perdidos."),
       if (isTRUE(spec$listwise)) ex_p("Solo se usan los casos con dato en <strong>todas</strong> las variables, así que n es el mismo en ",
@@ -200,12 +200,12 @@ explain_cruces <- function(d, spec, r, pond) {
   hay_mr <- "mr" %in% c(tipos_filas, tipos_cols)
 
   lectura <- switch(estadistico,
-    pct_col = paste0("Porcentajes <strong>verticales</strong>: dentro de cada bloque, cada columna suma 100 %. Para ver si hay relación, ",
+    pct_col = paste0("Porcentajes <strong>verticales</strong>: dentro de cada bloque, cada columna suma 100%. Para ver si hay relación, ",
                      "compara los porcentajes de una misma fila entre las categorías de una variable de las columnas."),
-    pct_row = paste0("Porcentajes <strong>horizontales</strong>: en cada fila, las categorías de cada variable de las columnas suman 100 %. ",
+    pct_row = paste0("Porcentajes <strong>horizontales</strong>: en cada fila, las categorías de cada variable de las columnas suman 100%. ",
                      "Para ver si hay relación, compara los porcentajes de una misma columna entre las filas de un bloque."),
     pct_tot = paste0("Porcentajes <strong>sobre el total</strong>: en cada cruce de una variable de las filas con una de las columnas, ",
-                     "todas sus casillas juntas suman 100 %."),
+                     "todas sus casillas juntas suman 100%."),
     "Cada casilla es el número de casos (<strong>frecuencias</strong>).")
   tagList(
     ex_sec("Qué se analiza",
@@ -220,7 +220,7 @@ explain_cruces <- function(d, spec, r, pond) {
            else "resume todos los casos con dato en la variable de las filas."),
       ex_p(lectura),
       if (hay_mr) ex_p("En los conjuntos de respuesta múltiple un caso puede estar en varias filas o columnas a la vez",
-                       if (estadistico == "n") "." else ", así que en sus cruces los porcentajes pueden sumar más de 100 %."),
+                       if (estadistico == "n") "." else ", así que en sus cruces los porcentajes pueden sumar más de 100%."),
       if ("num" %in% tipos_filas) ex_p(switch(estadistico,
         pct_col = paste0("De las variables <strong>numéricas</strong> se dan, en cada columna, la media (el promedio) y la desviación típica ",
                          "(cuánto se alejan los casos de la media)."),
@@ -240,9 +240,9 @@ ex_pruebas <- function(spec, r, estadistico) {
   tipos_cols <- vapply(cubo$columnas, function(b) b$tipo, "")
   hay_mr <- "mr" %in% c(tipos_filas, tipos_cols)
   etiquetas <- r$table[[1]][attr(r$table, "roles") %in% c("chi", "sig", "v")]     # las filas de prueba que hay
-  chi <- "Chi-cuadrado" %in% etiquetas; anova <- "F (ANOVA)" %in% etiquetas; sig <- "Sig." %in% etiquetas
+  chi <- "χ²" %in% etiquetas; anova <- "F (ANOVA)" %in% etiquetas; sig <- "Sig." %in% etiquetas
   v <- "V de Cramér" %in% etiquetas; eta <- "Eta" %in% etiquetas
-  chi_i <- "Chi-cuadrado de interacción" %in% etiquetas; f_i <- "F de interacción" %in% etiquetas
+  chi_i <- "χ² de interacción" %in% etiquetas; f_i <- "F de interacción" %in% etiquetas
   sig_i <- "Sig. de la interacción" %in% etiquetas
   dagas <- !is.null(attr(r$table, "inter_celdas"))
   interaccion <- chi_i || f_i || sig_i || dagas
@@ -267,7 +267,7 @@ ex_pruebas <- function(spec, r, estadistico) {
       "Para saber qué papel tiene ", control, ", compara lo que ves en cada categoría con el cruce sin controlar (en «Dos ",
       "variables»). Si la relación sigue parecida, no se debe a ", control, "; si se debilita o desaparece en todas, ", control,
       " la explicaba (al menos en parte); y si es distinta de una categoría a otra, la modifica (hay <strong>interacción</strong>)."),
-    if (chi) ex_p("<strong>Chi-cuadrado (χ²)</strong>: compara la tabla de la pareja con la que habría si las dos variables no tuvieran nada ",
+    if (chi) ex_p("<strong>χ²</strong>: compara la tabla de la pareja con la que habría si las dos variables no tuvieran nada ",
                   "que ver: cuanto mayor, más se aleja de esa independencia.",
                   if (ponderado) " Como los datos están ponderados, la p se calcula con la corrección de Rao-Scott, que tiene en cuenta los pesos."),
     if (anova) ex_p("<strong>F (ANOVA)</strong>: en las variables numéricas, compara la diferencia entre las medias de las columnas con la ",
@@ -287,7 +287,7 @@ ex_pruebas <- function(spec, r, estadistico) {
                      else " (p < 0,05). Pasa el ratón por una de ellas para saber si está por encima o por debajo."),
     if (interaccion) ex_p("En el bloque <strong>Todos</strong> las pruebas no son las de dos variables, sino de <strong>interacción</strong>: ",
                           "contrastan que la relación entre filas y columnas es igual en todas las categorías de ", control, "."),
-    if (chi_i) ex_p("<strong>Chi-cuadrado de interacción</strong>: compara los casos observados con los que habría si la relación fuera la ",
+    if (chi_i) ex_p("<strong>χ² de interacción</strong>: compara los casos observados con los que habría si la relación fuera la ",
                     "misma en todas las categorías (modelo log-lineal sin la interacción de las tres variables): cuanto mayor, más cambia ",
                     "de una categoría a otra."),
     if (f_i) ex_p("<strong>F de interacción</strong>: en las numéricas, contrasta si las diferencias de medias entre las columnas son las ",
@@ -304,7 +304,7 @@ ex_pruebas <- function(spec, r, estadistico) {
     if ((chi || anova) && n_pruebas > 1) ex_p("Al hacer muchas pruebas a la vez, alguna puede salir significativa por puro azar: ",
       "fíjate también en la fuerza de cada relación", if (interaccion) " y mira primero la prueba de toda la tabla antes que las casillas", "."),
     if (estadistico != "pct_col" && any(tipos_cols != "mr")) {
-      ex_p("El chi-cuadrado, su significación", if (is.null(control)) " y la V de Cramér" else ", la V de Cramér y las pruebas de interacción",
+      ex_p("El χ², su significación", if (is.null(control)) " y la V de Cramér" else ", la V de Cramér y las pruebas de interacción",
            " se ven en los porcentajes verticales.")
     } else if (!(chi || anova || sig || v || eta || marcas || interaccion)) ex_p("Con las opciones elegidas, la tabla no lleva pruebas."))
 }

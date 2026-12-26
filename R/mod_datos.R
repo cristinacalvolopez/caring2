@@ -106,7 +106,7 @@ formula_help <- function() {
         tags$li(tags$code("(x - mean(x)) / sd(x)"), " · tipificar (las medias ignoran los perdidos)"),
         tags$li(tags$code("ntiles(ingresos, 4)"), " · cuartiles: grupos con el mismo número de casos (3 terciles, 5 quintiles, ",
                 "10 deciles). Por percentiles: ", tags$code("ntiles(ingresos, c(0.2, 0.8))"),
-                " (tres grupos: 20 %, 60 % y 20 %). Con pesos: ", tags$code("ntiles(ingresos, 4, peso)"), ". Para quedarse con un grupo: ",
+                " (tres grupos: 20%, 60% y 20%). Con pesos: ", tags$code("ntiles(ingresos, 4, peso)"), ". Para quedarse con un grupo: ",
                 tags$code("as.numeric(ntiles(ingresos, 4)) == 4"))
       ),
       p("Los textos van entre comillas. Las categorías se escriben tal como aparecen en la lista.")

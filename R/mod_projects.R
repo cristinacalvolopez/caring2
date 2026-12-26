@@ -12,7 +12,7 @@ mod_projects_ui <- function(id, user) {
                  else "Sube tu base de datos tal como esté. La limpias, la exploras, creas redes de coincidencias y montas el informe, todo en el mismo proyecto.")),
         div(style = "display:flex; flex-direction:column; align-items:flex-start; gap:8px",
           actionButton(ns("new"), "+ Nuevo proyecto", class = "btn-white"),
-          span(style = "font-size:14px", "Stata · SPSS · R (.rds, .RData) · CSV · Excel · SAS"))
+          span(style = "font-size:14px", if (formatos_r_permitidos()) "Stata · SPSS · R (.rds, .RData) · CSV · Excel · SAS" else "Stata · SPSS · CSV · Excel · SAS"))
       )
     ),
     div(class = "c-main overlap",
@@ -67,9 +67,9 @@ mod_projects_server <- function(id, con, state, on_open) {
         title = "Nuevo proyecto", easyClose = TRUE, size = "m",
         div(`data-max-mb` = as.numeric(get_setting(con, "max_mb")),
           fileInput(ns("file"), "Archivo de datos",
-                    accept = c(paste0(".", names(formatos_admitidos)), ".caring"),
+                    accept = c(paste0(".", names(formatos_app())), ".caring"),
                     buttonLabel = "Elegir…", placeholder = "Ningún archivo")),
-        p(class = "c-hint", "SPSS (.sav, .por), Stata (.dta), R (.rds, .RData), CSV, TSV, Excel (.xlsx, .xls) y SAS (.sas7bdat), ",
+        p(class = "c-hint", "SPSS (.sav, .por), Stata (.dta), ", if (formatos_r_permitidos()) "R (.rds, .RData), ", "CSV, TSV, Excel (.xlsx, .xls) y SAS (.sas7bdat), ",
           "hasta ", tags$strong(fmt_num(as.numeric(get_setting(con, "max_mb")), 0), " MB"), ". ",
           "No hace falta que los datos estén limpios: podrás recodificar y crear variables después. ",
           c2("También puedes abrir un proyecto exportado de caring2 (.caring).")),

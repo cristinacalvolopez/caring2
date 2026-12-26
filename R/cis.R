@@ -63,7 +63,7 @@ cis_convertido <- function(archivo, estudio = NULL) {
     archivo, output = "full", study = estudio, write = FALSE, verbose = FALSE, NAs = TRUE)))
   ext <- file_ext(archivo)
   orig <- suppressWarnings(if (ext == "dta") haven::read_dta(archivo, n_max = 0) else read_sav_fecha(archivo, n_max = 0))
-  # las generaciones antiguas con menos del 3 % se unen a la primera que llega
+  # las generaciones antiguas con menos del 3% se unen a la primera que llega
   conv <- standardize_data(groupGenerations(as.data.frame(conv)))
   # nuevas: las armonizadas (siempre, aunque el archivo ya traiga una con ese
   # nombre) y las escalas y Likert convertidas, que van en minúsculas. Las
@@ -85,7 +85,7 @@ cis_convertido <- function(archivo, estudio = NULL) {
 #' ingresos, clase),
 #' las claves orden y numentr, y las escalas y Likert convertidas. En las armonizadas,
 #' los N.S. y N.C. quedan como valores perdidos, y en `generacion` las generaciones
-#' antiguas con menos del 3 % de los casos se unen a la siguiente (ver groupGenerations()).
+#' antiguas con menos del 3% de los casos se unen a la siguiente (ver groupGenerations()).
 #' @param datos data.frame leído con read_any() del mismo archivo
 #' @param archivo ruta del .sav o .dta original del CIS
 #' @param estudio número de estudio (por defecto, el que traiga el archivo)
