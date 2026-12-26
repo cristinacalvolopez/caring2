@@ -284,9 +284,12 @@ unlabelled_vars <- function(d) {
 
 # Formato español: coma decimal y punto de miles solo a partir de 10.000 (RAE).
 fmt_num <- function(x, digits = 2) {
-  out <- formatC(x, format = "f", digits = digits, big.mark = ".", decimal.mark = ",")
+  # en español, 1.234,5 (sin separador de miles por debajo de 10.000); en inglés, 1,234.5
+  en <- identical(idioma(), "en")
+  dec <- if (en) "." else ","; mil <- if (en) "," else "."
+  out <- formatC(x, format = "f", digits = digits, big.mark = mil, decimal.mark = dec)
   small <- !is.na(x) & abs(x) < 10000
-  out[small] <- formatC(x[small], format = "f", digits = digits, big.mark = "", decimal.mark = ",")
+  if (!en) out[small] <- formatC(x[small], format = "f", digits = digits, big.mark = "", decimal.mark = dec)
   out[is.na(x)] <- "—"
   out
 }

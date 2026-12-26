@@ -610,3 +610,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .c-offline-caja h2 { font-size: 20px; margin: 0 0 12px; }
 .c-offline-estado:empty { display: none; }
 body:has(.c-offline) #shiny-disconnected-overlay { display: none; }
+
+/* Selector de idioma (R/i18n.R) */
+.c-lang a { text-decoration: underline; }
+.c-lang-white a { color: #fff; }

@@ -75,10 +75,13 @@ asset_url <- function(file) {
 }
 
 app_ui <- function(request) {
+  lang <- idioma_peticion(request)
+  op <- options(caring2.idioma = lang)
+  on.exit(options(op))
   bslib::page(
-    title = "caring2 · Coincidencias en encuestas",
+    title = paste("caring2 ·", t_("Coincidencias en encuestas")),
     theme = caring_theme(),
-    lang = "es",
+    lang = lang,
     tags$head(
       tags$link(rel = "stylesheet", href = "caring/fonts/roboto.css"),
       tags$link(rel = "stylesheet", href = asset_url("caring.css")),
@@ -106,6 +109,11 @@ resolve_base_url <- function(fija, cd) {
 }
 
 app_server <- function(input, output, session) {
+  # idioma: el de la petición hasta que el navegador diga el elegido (llega antes que auth_token)
+  session$userData$idioma <- idioma_peticion(session$request)
+  observeEvent(input$caring_lang, {
+    if (isTRUE(input$caring_lang %in% names(idiomas))) session$userData$idioma <- input$caring_lang
+  }, priority = 100)
   con <- get_con()
   state <- reactiveValues(user = NULL, token = NULL, page = "loading", project = NULL, step = "datos",
                           notice = NULL, reset_token = NULL, share_project = NULL, projects_version = 0,

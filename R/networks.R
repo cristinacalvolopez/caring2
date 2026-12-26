@@ -244,7 +244,7 @@ net_build <- function(d, spec) {
   w <- if (length(spec$weight) && nzchar(spec$weight)) spec$weight else NULL
   if (!is.null(w)) need_var(d, w)
   common <- compact(list(
-    language = "es",
+    language = idioma(),
     main = nz(spec$title),
     note = nz(spec$note),
     community = nz(spec$community),
@@ -402,7 +402,7 @@ net_build <- function(d, spec) {
       do.call(netCoin::timeCoin, compact(list(periods = p, name = "Nombre", start = "Inicio", end = "Fin",
                                               group = g_lab,
                                               info = if ("Información" %in% names(p)) "Información",
-                                              main = nz(spec$title), note = nz(spec$note), language = "es",
+                                              main = nz(spec$title), note = nz(spec$note), language = idioma(),
                                               cex = if (!is.null(spec$cex) && spec$cex != 1) spec$cex)))
     },
     trayectorias = {

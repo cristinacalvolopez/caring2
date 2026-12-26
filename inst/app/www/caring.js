@@ -42,6 +42,21 @@
     try { var m = JSON.parse(sessionStorage.getItem(LUGAR)); if (m) guardarLugar(m); } catch (e) { /* sin almacenamiento */ }
   });
 
+  // Idioma: el que eligió la persona (cookie caring_lang) o, si no, el de su navegador
+  var IDIOMAS = ["es", "en"];
+  function idiomaElegido() {
+    var l = getCookie("caring_lang");
+    if (IDIOMAS.indexOf(l) >= 0) return l;
+    var nav = (navigator.languages || [navigator.language || "es"]).map(function (x) { return String(x).slice(0, 2).toLowerCase(); });
+    for (var i = 0; i < nav.length; i++) if (IDIOMAS.indexOf(nav[i]) >= 0) return nav[i];
+    return "es";
+  }
+  window.caringSetLang = function (l) {
+    if (IDIOMAS.indexOf(l) < 0) return;
+    setCookie("caring_lang=" + l + "; path=/; max-age=" + 365 * 24 * 3600 + "; SameSite=Lax");
+    location.reload();
+  };
+
   // Al conectar, el servidor recibe el token de sesión guardado (si existe).
   var sent = false;
   function sendAuth() {
@@ -49,6 +64,8 @@
     sent = true;
     // antes que el token: con él, el servidor ya puede devolver a cada cual donde estaba
     Shiny.setInputValue("lugar_previo", leerLugar(), { priority: "event" });
+    // y el idioma, para que la primera pantalla ya salga en el suyo (ver R/i18n.R)
+    Shiny.setInputValue("caring_lang", idiomaElegido(), { priority: "event" });
     Shiny.setInputValue("auth_token", getCookie(COOKIE) || "", { priority: "event" });
   }
   $(document).on("shiny:connected", sendAuth);
