@@ -552,8 +552,10 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
   margin: 8px 12px 0; padding: 8px 12px; background: var(--c-blue-soft); border: 1px solid var(--c-blue-light); border-radius: 6px; }
 .c-bulk-n { font-size: 13.5px; color: var(--c-blue-dark); }
 .c-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.c-bulk-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .c-bulk-btn { background: #fff; border: 1px solid var(--c-border); color: var(--c-text); }
 .c-bulk-btn:hover { background: var(--c-bg); }
+.c-bulk-btn.on, .c-bulk-btn.on:hover { background: var(--c-blue-dark); border-color: var(--c-blue-dark); color: #fff; }
 /* Pasar a la variable anterior o siguiente (editor de variables) */
 .c-vnav { display: flex; align-items: center; gap: 4px; }
 .c-vnav-btn { min-width: 2.2em; line-height: 1.2; font-weight: 700; }

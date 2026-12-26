@@ -120,7 +120,6 @@ mod_datos_server <- function(id, ctx) {
     data <- ctx$data
     proj <- ctx$proj
     sel <- reactiveVal(NULL)
-    datos_tools_server(input, output, session, ctx, sel)
 
     output$summary <- renderText({
       d <- data()
@@ -130,6 +129,7 @@ mod_datos_server <- function(id, ctx) {
 
     # Lista de variables, selección de varias, grupos, ocultas, renombrar y ordenar (R/mod_datos_vars.R)
     vars_ctx <- datos_vars_server(input, output, session, ctx, sel)
+    datos_tools_server(input, output, session, ctx, sel, marcadas = vars_ctx$selected)
 
     # Editor de variable -------------------------------------------------------------
     output$editor <- renderUI({
@@ -468,7 +468,8 @@ mod_datos_server <- function(id, ctx) {
           div(class = "col-md-6", textInput(ns("mr_label"), "Etiqueta (opcional)", value = pre$label %||% "", placeholder = "Aficiones en el tiempo libre"))),
         radioButtons(ns("mr_type"), "¿Cómo están codificadas las respuestas?", mr_types, selected = pre$type %||% "dicotomias"),
         uiOutput(ns("mr_type_help")),
-        selectizeInput(ns("mr_vars"), "Variables", choices = elegidas_primero(shown_vars(d), pre$vars), selected = pre$vars,
+        # las que vienen puestas se ofrecen aunque estén ocultas
+        selectizeInput(ns("mr_vars"), "Variables", choices = elegidas_primero(union(shown_vars(d), pre$vars), pre$vars), selected = pre$vars,
                        multiple = TRUE, options = opciones_ordenadas("Elige las variables…")),
         uiOutput(ns("mr_extra")),
         conditionalPanel("input.mr_type == 'dicotomias'", ns = ns, mr_casillas(ns, "mr"), uiOutput(ns("mr_opc_valores"))),
@@ -478,9 +479,11 @@ mod_datos_server <- function(id, ctx) {
       session$userData$mr_valor <- NULL
     }
 
+    # con variables marcadas en la lista, la ventana las trae ya puestas, en el orden de los datos
     observeEvent(input$new_mr, {
       if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
-      mr_modal()
+      marcadas <- intersect(names(data()), vars_ctx$selected())
+      mr_modal(list(vars = if (length(marcadas)) marcadas))
     })
 
     observeEvent(input$mr_action, {

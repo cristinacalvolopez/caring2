@@ -55,7 +55,7 @@ test_that("el paso se describe y el script de R lo reproduce", {
   }
 })
 
-test_that("la barra de la lista ofrece «Cambiar tipo» y cambia las variables marcadas", {
+test_that("Herramientas → Cambiar el tipo se abre con las seleccionadas y las cambia", {
   d0 <- tv_datos()
   proj <- shiny::reactiveValues(recipe = list(), original = d0, dir = NULL, info = list(archivo = "x.sav"))
   data <- shiny::reactive(apply_recipe(proj$original, proj$recipe))
@@ -64,20 +64,26 @@ test_that("la barra de la lista ofrece «Cambiar tipo» y cambia las variables m
               upsert_step = function(step, same = NULL) { proj$recipe <- c(proj$recipe, list(step)); TRUE },
               set_recipe = function(r) { proj$recipe <- r; TRUE })
   shiny::testServer(mod_datos_server, args = list(ctx = ctx), {
+    vista <- function() paste(as.character(output$ct_preview$html), collapse = "")
     session$setInputs(vars__reactable__selected = c(1, 2, 4))              # a, b y e
-    html <-paste(as.character(output$bulk$html), collapse = "")
-    expect_match(html, "Cambiar tipo", fixed = TRUE)
-    expect_match(html, "Numérica", fixed = TRUE)
-    session$setInputs(bulk = list(action = "type", id = "numérica"))
+    expect_no_match(paste(as.character(output$bulk$html), collapse = ""), "Cambiar tipo|Renombrar|Mover")
+    session$setInputs(t_type_many = 1, ct_vars = c("a", "b", "e"))
+    expect_match(vista(), "Ahora son: a (categórica)", fixed = TRUE)
+    session$setInputs(ct_type = "numérica")
+    expect_match(vista(), "2 variables pasan a numérica (1 ya lo era).", fixed = TRUE)
+    session$setInputs(ct_ok = 1)
     expect_equal(length(proj$recipe), 1)
     expect_equal(proj$recipe[[1]]$op, "type_many")
     expect_equal(proj$recipe[[1]]$vars, c("a", "b"))                       # «e» ya era numérica: no se toca
     expect_equal(var_type(data()$a), "numérica")
     # si ya lo son todas, no se añade nada al historial
-    session$setInputs(bulk = list(action = "type", id = "numérica"))
+    session$setInputs(ct_ok = 2)
     expect_equal(length(proj$recipe), 1)
+    # el texto pasado a número avisa de lo que se pierde
+    session$setInputs(ct_vars = "f")
+    expect_match(vista(), "En f hay valores que no son números", fixed = TRUE)
     # un tipo que no existe no hace nada
-    session$setInputs(bulk = list(action = "type", id = "rara"))
+    session$setInputs(ct_type = "rara"); session$setInputs(ct_ok = 3)
     expect_equal(length(proj$recipe), 1)
   })
 })

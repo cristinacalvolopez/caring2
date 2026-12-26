@@ -42,7 +42,7 @@ tour_steps <- function(where = "proyecto") {
     paso("#project-datos-vars", "Tus variables", "Pulsa una variable para cambiar su nombre, su etiqueta o sus categorías, recodificarla, marcar perdidos o cambiar su tipo."),
     tour_vars_steps(paso)[[1]],
     tour_vars_steps(paso)[[2]],
-    paso("#project-datos-tools", "Herramientas", "Renombrar muchas variables con una expresión regular, ordenarlas, recodificar varias a la vez, invertir escalas, crear índices (con alfa de Cronbach), unir otro archivo y descargar el libro de códigos."),
+    paso("#project-datos-tools", "Herramientas", "Renombrar muchas variables con una expresión regular, ordenarlas, cambiar el tipo o recodificar varias a la vez, invertir escalas, crear índices (con alfa de Cronbach), unir otro archivo y descargar el libro de códigos."),
     paso("#project-datos-view", "Revisar los datos", "En «Revisar» caring2 busca casos repetidos, variables vacías o códigos como 99 que en realidad son «No sabe»."),
     paso(".c-history", "Historial", "Cada cambio queda aquí y se puede quitar. El archivo original nunca se modifica."),
     paso(".c-steps [data-step='explorar']", "Tablas", "Elige una, dos o tres variables: caring2 propone el gráfico, la tabla y la prueba estadística. Si eliges varias a la vez, salen juntas en una tabla. Con «+ Añadir al informe» guardas el resultado."),
@@ -56,7 +56,7 @@ tour_steps <- function(where = "proyecto") {
 tour_vars_steps <- function(paso, novedad = FALSE) {
   pasos <- list(
     paso("#project-datos-vars .rt-td-select", if (novedad) "Novedad: elegir varias variables" else "Elegir varias variables",
-         "Marca las casillas para elegir varias. Aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas."),
+         "Marca las casillas para elegir varias. Aparece una barra para ver solo esas, añadirlas a un grupo, ocultarlas o eliminarlas. Y las traen ya puestas «+ Conjunto de respuesta múltiple» y las Herramientas: renombrar, ordenar, cambiar el tipo, recodificar…"),
     paso(".c-vgroups-card", "Grupos de variables",
          "Reúne las variables que van juntas (una puede estar en varios grupos). Filtra con ellos esta lista y, en Tablas, Análisis y las herramientas, añade un grupo entero de una vez. Las variables ocultas siguen en los datos, pero no aparecen en los análisis."))
   if (novedad) pasos <- c(pasos, list(

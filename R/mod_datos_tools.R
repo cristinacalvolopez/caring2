@@ -12,6 +12,7 @@ datos_tools_menu <- function(ns) {
       tags$li(actionLink(ns("t_order"), "Ordenar las variables", class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", "Transformar")),
+      tags$li(actionLink(ns("t_type_many"), "Cambiar el tipo de variables", class = "dropdown-item")),
       tags$li(actionLink(ns("t_recode_many"), "Recodificar varias variables", class = "dropdown-item")),
       tags$li(actionLink(ns("t_missing_many"), "Asignar perdidos en variables", class = "dropdown-item")),
       tags$li(actionLink(ns("t_nalabel_many"), "Dar nombre a los perdidos (NS/NC)", class = "dropdown-item")),
@@ -34,23 +35,38 @@ datos_review_ui <- function(ns) {
     uiOutput(ns("problems")))
 }
 
-datos_tools_server <- function(input, output, session, ctx, sel) {
+datos_tools_server <- function(input, output, session, ctx, sel, marcadas = function() character()) {
   ns <- session$ns
   data <- ctx$data
   proj <- ctx$proj
   ro_msg <- function() showNotification("Este proyecto es de solo lectura.", type = "error")
-  vars_of <- function(d, kind) {
+  vars_of <- function(d, kind, extra = NULL) {
     keep <- switch(kind,
       factor = vapply(d, is.factor, logical(1)),
       scale = vapply(d, function(x) is.factor(x) || is.numeric(x), logical(1)),
       vapply(d, function(x) TRUE, logical(1)))
-    v <- shown_vars(d, names(d)[keep])            # las ocultas no se ofrecen
+    v <- names(d)[keep]
+    v <- v[v %in% c(shown_vars(d, v), extra)]     # las ocultas no se ofrecen, salvo las que vengan marcadas
     stats::setNames(v, vapply(v, function(x) {
       l <- var_label(d, x); if (identical(l, x)) x else paste0(l, " (", x, ")")
     }, ""))
   }
 
+  # El selector de varias variables de una ventana. Con variables marcadas en la lista, se abre con ellas ya puestas:
+  # las que sirven en él, en el orden de los datos, y dice cuáles no.
+  selector_vars <- function(id, etiqueta, kind, placeholder = NULL, d = data()) {
+    s <- intersect(names(d), marcadas())
+    choices <- vars_of(d, kind, s)
+    fuera <- setdiff(s, choices)
+    tagList(
+      selectizeInput(ns(id), etiqueta, choices, selected = intersect(s, choices), multiple = TRUE, width = "100%",
+                     options = opciones_ordenadas(placeholder)),
+      if (length(fuera)) p(class = "c-hint c-fuera", paste0("De las seleccionadas no entran, por no ser ",
+        if (kind == "factor") "categóricas" else "categóricas ni numéricas", ": ", paste(fuera, collapse = ", "), ".")))
+  }
+
   # «Añadir las variables de un grupo» en los selectores de varias variables
+  group_adder_server(input, session, "ct_vars_grp", "ct_vars", data, function() vars_of(data(), "all"))
   group_adder_server(input, session, "rm_vars_grp", "rm_vars", data, function() vars_of(data(), "factor"))
   group_adder_server(input, session, "pv_vars_grp", "pv_vars", data, function() vars_of(data(), "scale"))
   group_adder_server(input, session, "nl_vars_grp", "nl_vars", data, function() vars_of(data(), "factor"))
@@ -103,14 +119,57 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
       type = ctx$add_step(list(op = "type", var = x$var, type = "categórica")))
   })
 
+  # Cambiar el tipo de varias -------------------------------------------------------------------
+  observeEvent(input$t_type_many, {
+    if (!ctx$can_edit()) return(ro_msg())
+    showModal(modalDialog(title = "Cambiar el tipo de variables", size = "l", easyClose = TRUE,
+      p(class = "c-hint", "Cambia a la vez el tipo de las variables que elijas. Queda en el historial y se deshace quitando el paso."),
+      selector_vars("ct_vars", "Variables", "all", "Elige una o más variables"),
+      group_adder_ui(ns("ct_vars_grp"), data()),
+      radioButtons(ns("ct_type"), "Pasarlas a", tipos_var, selected = character(0), inline = TRUE),
+      uiOutput(ns("ct_preview")),
+      footer = tagList(modalButton("Cancelar"), actionButton(ns("ct_ok"), "Cambiar el tipo", class = "btn-primary"))))
+  })
+  # las elegidas, las que cambiarían con el tipo pedido y las que perderían valores
+  ct_cambio <- reactive({
+    d <- data(); vs <- intersect(input$ct_vars, names(d)); tipo <- input$ct_type
+    if (!isTRUE(tipo %in% tipos_var)) return(list(vs = vs))
+    cambia <- vs[vapply(vs, function(v) !identical(var_type(d[[v]]), tipo), logical(1))]
+    list(vs = vs, tipo = tipo, cambia = cambia, pierden = if (length(cambia)) type_losses(d, cambia, tipo) else character())
+  })
+  lista_corta <- function(x) paste0(paste(utils::head(x, 8), collapse = ", "), if (length(x) > 8) ", …" else "")
+  output$ct_preview <- renderUI({
+    x <- ct_cambio(); d <- data()
+    req(length(x$vs))
+    if (is.null(x$tipo)) return(p(class = "c-hint", paste0("Ahora son: ",
+      lista_corta(vapply(x$vs, function(v) paste0(v, " (", var_type(d[[v]]), ")"), "")), ".")))
+    if (!length(x$cambia)) return(div(class = "c-msg-warn", paste0("Todas las elegidas ya son de tipo ", x$tipo, ".")))
+    ya <- length(x$vs) - length(x$cambia)
+    tagList(
+      div(class = "c-stats", paste0(length(x$cambia), if (length(x$cambia) == 1) " variable pasa" else " variables pasan",
+                                    " a ", x$tipo, if (ya) paste0(" (", ya, " ya lo ", if (ya == 1) "era)" else "eran)"), ".")),
+      if (length(x$pierden)) div(class = "c-msg-warn mt-2", paste0("En ", lista_corta(x$pierden),
+                                 " hay valores que no son números y quedarán como perdidos.")))
+  })
+  observeEvent(input$ct_ok, {
+    x <- ct_cambio()
+    if (!length(x$vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (is.null(x$tipo)) return(showNotification("Elige a qué tipo pasan.", type = "error"))
+    if (!length(x$cambia)) return(showNotification(paste0("Todas las elegidas ya son de tipo ", x$tipo, "."), type = "message"))
+    if (ctx$add_step(list(op = "type_many", vars = x$cambia, type = x$tipo))) {
+      removeModal()
+      showNotification(paste0(length(x$cambia), if (length(x$cambia) == 1) " variable pasa" else " variables pasan",
+                              " a ", x$tipo, "."), type = "message")
+    }
+  })
+
   # Recodificar varias -------------------------------------------------------------------------
   observeEvent(input$t_recode_many, {
     if (!ctx$can_edit()) return(ro_msg())
     showModal(modalDialog(title = "Recodificar varias variables a la vez", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Aplica la misma agrupación de categorías a varias variables (por ejemplo, una batería de preguntas ",
         "con las mismas respuestas). Se crea una variable nueva por cada una; las originales no se tocan."),
-      selectizeInput(ns("rm_vars"), "Variables categóricas", vars_of(data(), "factor"), multiple = TRUE, width = "100%",
-                     options = opciones_ordenadas("Elige dos o más variables")),
+      selector_vars("rm_vars", "Variables categóricas", "factor", "Elige dos o más variables"),
       group_adder_ui(ns("rm_vars_grp"), data()),
       uiOutput(ns("rm_body")),
       footer = tagList(modalButton("Cancelar"), actionButton(ns("rm_ok"), "Crear variables", class = "btn-primary"))))
@@ -166,8 +225,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
       p(class = "c-hint", "Marca los mismos valores como perdidos (No sabe, No contesta, 98, 99…) en todas las variables que elijas. ",
         "Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña ",
         tags$strong("Perdidos"), " de cada variable."),
-      selectizeInput(ns("pv_vars"), "Variables (categóricas o numéricas)", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
-                     options = opciones_ordenadas("Elige una o más variables")),
+      selector_vars("pv_vars", "Variables (categóricas o numéricas)", "scale", "Elige una o más variables"),
       group_adder_ui(ns("pv_vars_grp"), data()),
       textInput(ns("pv_values"), "Valores perdidos", value = "", width = "100%",
                 placeholder = "por ejemplo: 98, 99, NS/NC (separados por comas o punto y coma)"),
@@ -251,8 +309,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
       p(class = "c-hint", "Los casos perdidos de las variables que elijas pasan a ser una categoría más (NS/NC, por ejemplo) ",
         "y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en ",
         "el historial y se deshace quitando el paso."),
-      selectizeInput(ns("nl_vars"), "Variables categóricas", vars_of(d, "factor"), multiple = TRUE, width = "100%",
-                     options = opciones_ordenadas("Elige una o más variables")),
+      selector_vars("nl_vars", "Variables categóricas", "factor", "Elige una o más variables", d),
       div(class = "mb-2",
         if (length(con)) actionLink(ns("nl_all"), paste0("Elegir las ", length(con), " variables que tienen perdidos"))
         else span(class = "c-hint", "Ninguna variable categórica tiene casos perdidos.")),
@@ -302,8 +359,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     showModal(modalDialog(title = "Invertir escalas", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Da la vuelta a una escala: en una de 1 a 5, el 1 pasa a ser 5 y el 5 pasa a ser 1. ",
         "Sirve para que todos los ítems de un índice vayan en el mismo sentido."),
-      selectizeInput(ns("rev_vars"), "Variables (numéricas u ordinales)", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
-                     options = opciones_ordenadas()),
+      selector_vars("rev_vars", "Variables (numéricas u ordinales)", "scale"),
       group_adder_ui(ns("rev_vars_grp"), data()),
       uiOutput(ns("rev_body")),
       checkboxInput(ns("rev_replace"), "Sustituir las variables originales (si no, se crean nuevas terminadas en _inv)", FALSE),
@@ -343,8 +399,7 @@ datos_tools_server <- function(input, output, session, ctx, sel) {
     showModal(modalDialog(title = "Crear un índice", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Resume varias preguntas sobre lo mismo en una sola puntuación (media o suma). ",
         "El alfa de Cronbach indica si los ítems miden de forma coherente lo mismo (a partir de 0,70 se considera aceptable)."),
-      selectizeInput(ns("ix_vars"), "Ítems del índice", vars_of(data(), "scale"), multiple = TRUE, width = "100%",
-                     options = opciones_ordenadas("Elige dos o más variables")),
+      selector_vars("ix_vars", "Ítems del índice", "scale", "Elige dos o más variables"),
       group_adder_ui(ns("ix_vars_grp"), data()),
       uiOutput(ns("ix_alpha")),
       div(class = "row g-2",

@@ -68,12 +68,27 @@ vars_rows <- function(d) {
   vi
 }
 
+# Unas claves de la lista (las marcadas, las de «Ver solo estas») tras un cambio en los datos, que tenían las claves
+# `antes` y ahora `ahora`: las que han cambiado de nombre (mismo puesto, con un nombre que no existía) siguen con
+# el nuevo y las que ya no están se van. Con `nuevas`, se añaden las que no existían (una recodificación, un
+# conjunto recién creado), para que se vean.
+seguir_claves <- function(claves, antes, ahora, nuevas = TRUE) {
+  if (length(antes) == length(ahora)) {
+    i <- which(antes != ahora & !antes %in% ahora & !ahora %in% antes)
+    j <- match(claves, antes[i])
+    claves[!is.na(j)] <- ahora[i][j[!is.na(j)]]
+    antes[i] <- ahora[i]
+  }
+  c(intersect(claves, ahora), if (nuevas) setdiff(ahora, antes))
+}
+
 datos_vars_server <- function(input, output, session, ctx, sel) {
   ns <- session$ns
   data <- ctx$data
   proj <- ctx$proj
   gfilter <- reactiveVal(character())     # grupos con los que se filtra la lista
   preselect <- reactiveVal(NULL)          # variables que se marcan al volver a dibujar la tabla
+  solo <- reactiveVal(NULL)               # «Ver solo estas»: las claves que se muestran; NULL, la lista de siempre
   ro <- function() {
     if (ctx$can_edit()) return(FALSE)
     showNotification("Este proyecto es de solo lectura.", type = "error")
@@ -97,6 +112,9 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   vtable <- reactive({
     vi <- vinfo()
+    # «Ver solo estas» manda sobre los demás filtros (al tocar cualquiera de ellos se vuelve a la lista)
+    s <- solo()
+    if (!is.null(s)) return(vi[vi$clave %in% s, , drop = FALSE])
     if (any(vi$oculta)) {
       vis <- input$vis %||% "todas"
       if (vis == "visibles") vi <- vi[!vi$oculta, , drop = FALSE]
@@ -122,6 +140,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     vi <- vtable()
     ps <- isolate(preselect())
     if (!is.null(ps)) isolate(preselect(NULL))
+    pintadas <<- vi$clave
     hid <- vi$oculta
     es_mr <- vi$es_mr
     reactable_sort_memoria(reactable::reactable(
@@ -178,6 +197,37 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     else preselect(vs)
   }
 
+  # Ver solo las marcadas -----------------------------------------------------------------------
+  # Es un filtro de paso, sin guardar nada: las que se marcaron al pedirlo (desmarcar una no la quita de la vista).
+  lista_entera <- function() {
+    if (is.null(solo())) return()
+    preselect(marcadas())                 # siguen marcadas al volver a la lista
+    solo(NULL)
+  }
+  # Al cambiar los datos la tabla se dibuja de nuevo: las casillas y la lista reducida siguen con las mismas
+  # variables. Los números de fila marcados se refieren a la tabla que está en pantalla (`pintadas`).
+  claves_antes <- NULL
+  pintadas <- character()
+  observeEvent(data(), {
+    ahora <- c(names(data()), vg_claves_mr(data()))
+    if (!is.null(claves_antes)) {
+      idx <- reactable::getReactableState("vars", "selected")
+      marc <- if (length(idx)) pintadas[idx[idx <= length(pintadas)]]
+      if (length(marc)) preselect(seguir_claves(marc, claves_antes, ahora, nuevas = FALSE))
+      s <- solo()
+      if (!is.null(s)) {
+        s <- seguir_claves(s, claves_antes, ahora)
+        solo(if (length(s)) s)
+      }
+    }
+    claves_antes <<- ahora
+  }, priority = 10)                                               # antes de volver a dibujar la tabla
+  # cada proyecto empieza con la lista entera y sin nada marcado
+  observeEvent(ctx$state$project_loaded, { claves_antes <<- NULL; solo(NULL) }, priority = 20)
+  vis_antes <- "todas"
+  observeEvent(input$vis, if (!identical(input$vis, vis_antes)) { vis_antes <<- input$vis; lista_entera() })
+  observeEvent(input$gmode, lista_entera(), ignoreInit = TRUE)
+
   # Filtros -------------------------------------------------------------------------------------
   output$vfilters <- renderUI({
     d <- data()
@@ -208,6 +258,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   observeEvent(input$gchip, {
     a <- input$gchip
+    lista_entera()
     if (a$action == "clear") return(gfilter(character()))
     gf <- gfilter()
     gfilter(if (a$id %in% gf) setdiff(gf, a$id) else c(gf, a$id))
@@ -216,7 +267,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   # Barra de acciones sobre la selección --------------------------------------------------------
   output$bulk <- renderUI({
     todo <- marcadas()
-    if (!length(todo)) return(NULL)
+    filtrada <- !is.null(solo())          # con la lista reducida, la barra sigue aunque no quede nada marcado
+    if (!length(todo) && !filtrada) return(NULL)
     s <- selected(); ms <- setdiff(todo, s)              # variables y conjuntos marcados
     d <- data()
     g <- vgroups(d)
@@ -231,10 +283,14 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       tags$ul(class = "dropdown-menu", items))
     en <- names(g)[vapply(g, function(x) any(s %in% x$vars) || any(vapply(sets, function(set) vg_tiene_set(x$vars, set), TRUE)),
                           logical(1))]
-    edit <- ctx$can_edit()
+    edit <- ctx$can_edit() && length(todo) > 0
     div(class = "c-bulk", role = "region", `aria-label` = "Acciones con las variables seleccionadas",
-      span(class = "c-bulk-n", tags$strong(length(todo)), if (length(todo) == 1) " seleccionada" else " seleccionadas",
-           if (length(ms)) paste0(" (", length(ms), if (length(ms) == 1) " conjunto)" else " conjuntos)")),
+      # qué se ve va junto al recuento; debajo, lo que se hace con las marcadas
+      div(class = "c-bulk-head",
+        span(class = "c-bulk-n", tags$strong(length(todo)), if (length(todo) == 1) " seleccionada" else " seleccionadas",
+             if (length(ms)) paste0(" (", length(ms), if (length(ms) == 1) " conjunto)" else " conjuntos)"),
+             if (filtrada) paste0(" · se muestran ", nrow(vtable()), " de ", nrow(vinfo()))),
+        if (filtrada) btn("Ver todas", "todas", "on") else if (length(todo) >= 2) btn("Ver solo estas", "solo")),
       div(class = "c-bulk-actions",
         if (edit) menu("Añadir a un grupo", tagList(
           lapply(names(g), function(k) item(k, "add", k)),
@@ -243,22 +299,27 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         if (edit && length(en)) menu("Quitar de un grupo", lapply(en, function(k) item(k, "remove", k))),
         if (edit) btn("Ocultar", "hide"),
         if (edit && (any(s %in% hidden_vars(d)) || any(vapply(sets, mr_is_hidden, TRUE)))) btn("Mostrar", "show"),
-        # renombrar, cambiar el tipo, mover y eliminar son cosa de variables: con solo conjuntos no se ofrecen
-        if (edit && length(s)) btn("Renombrar…", "rename"),
-        if (edit && length(s)) menu("Cambiar tipo", lapply(names(tipos_var), function(k) item(k, "type", tipos_var[[k]]))),
-        if (edit && length(s)) menu("Mover", tagList(item("Al principio", "top"), item("Al final", "bottom"))),
+        # eliminar es cosa de variables: con solo conjuntos no se ofrece
         if (edit && length(s)) btn("Eliminar", "drop", "c-bulk-danger"),
-        btn("✕", "clear", aria = "Quitar la selección")))
+        if (length(todo) || filtrada) btn("✕", "clear", aria = "Quitar la selección")))
   })
 
   observeEvent(input$bulk, {
     a <- input$bulk
-    if (a$action == "clear") return(clear_sel())
+    if (a$action == "clear") { solo(NULL); return(clear_sel()) }
+    # ver unas u otras no cambia nada: vale también en los proyectos de solo lectura
+    if (a$action == "solo") {
+      todo <- marcadas()
+      req(length(todo))
+      preselect(todo)
+      return(solo(todo))
+    }
+    if (a$action == "todas") return(lista_entera())
     if (ro()) return()
     todo <- marcadas()
     s <- selected(); ms <- setdiff(todo, s)
     req(length(todo))
-    if (a$action %in% c("rename", "type", "top", "bottom", "drop")) req(length(s))
+    if (a$action == "drop") req(length(s))
     d <- data()
     g <- vgroups(d)
     switch(a$action,
@@ -284,23 +345,6 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         if (any(s %in% hidden_vars(d))) set_hidden(setdiff(hidden_vars(d), s))
         set_sets_hidden(ms, FALSE)
       },
-      rename = regex_modal("sel", s),
-      type = {
-        tipo <- a$id
-        req(tipo %in% tipos_var)
-        cambia <- s[vapply(s, function(v) !identical(var_type(d[[v]]), tipo), logical(1))]
-        if (!length(cambia)) return(showNotification(paste0("Todas las variables marcadas ya son de tipo ", tipo, "."), type = "message"))
-        pierden <- type_losses(d, cambia, tipo)
-        if (ctx$add_step(list(op = "type_many", vars = cambia, type = tipo))) {
-          showNotification(paste0(length(cambia), if (length(cambia) == 1) " variable pasa" else " variables pasan", " a ", tipo, ".",
-            if (length(s) > length(cambia)) paste0(" (", length(s) - length(cambia), " ya lo eran.)"),
-            if (length(pierden)) paste0(" Ojo: en ", paste(utils::head(pierden, 5), collapse = ", "), if (length(pierden) > 5) ", …",
-                                        " hay valores que no son números y quedan como perdidos. Puedes deshacerlo quitando el paso del historial.")),
-            type = if (length(pierden)) "warning" else "message", duration = if (length(pierden)) 12 else 6)
-        }
-      },
-      top =ctx$add_step(list(op = "order", vars = s, how = "seleccionadas al principio")),
-      bottom = ctx$add_step(list(op = "order", vars = c(setdiff(names(d), s), s), how = "seleccionadas al final")),
       drop = {
         session$userData$drop_many <- s
         showModal(modalDialog(title = "Eliminar variables", easyClose = TRUE,
@@ -368,11 +412,16 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     a <- input$vg_action
     d <- data()
     g <- vgroups(d)
-    if (a$action == "filter") { gf <- gfilter(); return(gfilter(if (a$id %in% gf) setdiff(gf, a$id) else c(gf, a$id))) }
+    if (a$action == "filter") {
+      lista_entera()
+      gf <- gfilter()
+      return(gfilter(if (a$id %in% gf) setdiff(gf, a$id) else c(gf, a$id)))
+    }
     if (a$action == "select") {
       req(a$id %in% names(g))
       vs <- g[[a$id]]$vars
-      if (!identical(gfilter(), a$id)) { preselect(vs); gfilter(a$id) } else select_vars(vs)
+      # si la tabla se va a dibujar de nuevo, las casillas van con ella
+      if (!identical(gfilter(), a$id) || !is.null(solo())) { preselect(vs); solo(NULL); gfilter(a$id) } else select_vars(vs)
       return()
     }
     if (ro()) return()
@@ -437,10 +486,13 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     list(id = "mayus", label = "MAYÚSCULAS", pat = "^(.+)$", rep = "\\U$1"),
     list(id = "simbolos", label = "Cambiar símbolos por _", pat = "[^[:alnum:]_.]+", rep = "_"))
 
+  # las seleccionadas al abrir la ventana; reactivo, para que al abrirla con otras se vuelva a calcular
+  rx_sel <- reactiveVal(character())
+
   regex_modal <- function(scope = "all", sel_vars = character()) {
     d <- data()
     g <- vgroups(d)
-    session$userData$rx_sel <- sel_vars
+    rx_sel(sel_vars)
     scopes <- c("Todas las variables" = "all")
     if (length(hidden_vars(d))) scopes <- c(scopes, "Las visibles" = "visible")
     if (length(sel_vars)) scopes <- c(scopes, stats::setNames("sel", paste0("Las seleccionadas (", length(sel_vars), ")")))
@@ -474,7 +526,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     d <- data()
     switch(input$rx_scope %||% "all",
       visible = shown_vars(d),
-      sel = intersect(names(d), session$userData$rx_sel %||% character()),
+      sel = intersect(names(d), rx_sel()),
       group = intersect(vgroup_vars(d, input$rx_group %||% ""), names(d)),
       names(d))
   })
@@ -490,7 +542,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   output$rx_preview <- renderUI({
     r <- rx_result()
-    if (r$state == "empty") return(p(class = "c-hint", "Escribe una expresión para ver los cambios."))
+    if (r$state == "empty") return(p(class = "c-hint", "Escribe una expresión para ver los cambios.",
+      if (identical(input$rx_scope, "sel")) paste0(" Se aplicará a: ", paste(rx_targets(), collapse = ", "), ".")))
     if (r$state == "bad") return(div(class = "c-msg-error", "La expresión no es válida."))
     if (!length(r$map)) return(p(class = "c-hint", "Ningún nombre cambia con esta expresión."))
     n <- length(r$map); mal <- sum(nzchar(r$problems))
@@ -522,24 +575,34 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   })
 
   # Ordenar ----------------------------------------------------------------------------------------
-  ord <- reactiveVal(NULL)
+  ord <- reactiveVal(NULL)                 # lo que hay en la ventana: todas, o solo las seleccionadas
   ord_how <- reactiveVal("a mano")
+  ord_sel <- character()                   # las seleccionadas al abrirla: con dos o más se pueden ordenar entre sí
+  ord_todo <- character()                  # el orden de todas tal como va quedando
 
   observeEvent(input$t_order, {
     if (ro()) return()
     d <- data()
-    ord(names(d)); ord_how("a mano")
+    s <- intersect(names(d), selected())
+    n <- length(s)
+    ord_sel <<- s; ord_todo <<- names(d)
+    ord(NULL); ord(if (n >= 2) s else names(d)); ord_how("a mano")
     showModal(modalDialog(title = "Ordenar las variables", size = "l", easyClose = TRUE,
       p(class = "c-hint", "Arrastra las variables a su sitio o usa un orden rápido. Es el orden de las listas de variables ",
         "y el de los datos al exportarlos."),
+      if (n >= 2) radioButtons(ns("ord_scope"), "Ordenar", selected = "sel", inline = TRUE,
+        choices = stats::setNames(c("sel", "all"), c(paste0("Las seleccionadas (", n, ") entre sí; las demás no se mueven"), "Todas"))),
       div(class = "d-flex flex-wrap gap-2 mb-3",
         actionButton(ns("ord_az"), "A → Z", class = "btn-light-c btn-sm"),
         actionButton(ns("ord_za"), "Z → A", class = "btn-light-c btn-sm"),
         actionButton(ns("ord_orig"), "Orden del archivo", class = "btn-light-c btn-sm"),
         if (length(vgroups(d))) actionButton(ns("ord_groups"), "Por grupos", class = "btn-light-c btn-sm")),
       div(class = "d-flex flex-wrap gap-2 align-items-end mb-2",
-        div(style = "flex:1; min-width:240px", textInput(ns("ord_rx"), "Mover las que coinciden con estas expresiones (separadas por comas, en ese orden)",
-                                                          placeholder = "^P1, ^P2, _r$", width = "100%")),
+        div(style = "flex:1; min-width:240px", textInput(ns("ord_rx"),
+          if (!n) "Mover las que coinciden con estas expresiones (separadas por comas, en ese orden)"
+          else paste0("Llevar al principio o al final ", if (n == 1) "la seleccionada" else paste("las", n, "seleccionadas"),
+                      ", o las que coincidan con estas expresiones (separadas por comas)"),
+          placeholder = if (n) "vacío: las seleccionadas" else "^P1, ^P2, _r$", width = "100%")),
         div(class = "mb-3 d-flex gap-2",
           actionButton(ns("ord_rx_top"), "Al principio", class = "btn-light-c btn-sm"),
           actionButton(ns("ord_rx_bottom"), "Al final", class = "btn-light-c btn-sm"))),
@@ -560,7 +623,14 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         }), o)))
   })
 
-  ord_current <- function() { o <- input$ord_items; if (length(o)) o else ord() }
+  # lo arrastrado; si no es de las que hay en la ventana (se acaba de cambiar cuáles), lo que se le puso
+  ord_current <- function() { o <- input$ord_items; if (length(o) && setequal(o, ord())) o else ord() }
+  # el orden de todas con lo que hay en la ventana: si son solo algunas, se reparten los sitios que ya ocupaban
+  ord_entero <- function() { o <- ord_todo; v <- ord_current(); o[o %in% v] <- v; o }
+  observeEvent(input$ord_scope, {
+    ord_todo <<- ord_entero()              # lo ya hecho se conserva al cambiar lo que se ve
+    ord(NULL); ord(if (identical(input$ord_scope, "sel") && length(ord_sel) >= 2) ord_todo[ord_todo %in% ord_sel] else ord_todo)
+  }, ignoreInit = TRUE)
   quick_order <- function(how, label, ...) {
     r <- tryCatch(order_by(data(), how, v = ord_current(), ...), error = function(e) e)
     if (inherits(r, "error")) return(showNotification(conditionMessage(r), type = "error"))
@@ -570,14 +640,26 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   observeEvent(input$ord_za, quick_order("za", "Z → A"))
   observeEvent(input$ord_orig, quick_order("original", "orden del archivo", original = names(proj$original)))
   observeEvent(input$ord_groups, quick_order("groups", "por grupos"))
-  observeEvent(input$ord_rx_top, quick_order("regex", "por expresiones", patterns = input$ord_rx, top = TRUE))
-  observeEvent(input$ord_rx_bottom, quick_order("regex", "por expresiones", patterns = input$ord_rx, top = FALSE))
+  # sin expresiones y con variables seleccionadas, son ellas las que van al principio o al final
+  mover <- function(top) {
+    if (nzchar(trimws(input$ord_rx %||% "")) || !length(ord_sel))
+      return(quick_order("regex", "por expresiones", patterns = input$ord_rx, top = top))
+    o <- ord_entero()
+    m <- o[o %in% ord_sel]
+    ord_todo <<- if (top) c(m, setdiff(o, m)) else c(setdiff(o, m), m)
+    ord(NULL); ord(ord_todo)                                       # se ven todas, con ellas ya en su sitio
+    ord_how(if (top) "seleccionadas al principio" else "seleccionadas al final")
+    if (length(ord_sel) >= 2) updateRadioButtons(session, "ord_scope", selected = "all")
+  }
+  observeEvent(input$ord_rx_top, mover(TRUE))
+  observeEvent(input$ord_rx_bottom, mover(FALSE))
 
   observeEvent(input$ord_save, {
     d <- data()
-    o <- intersect(ord_current(), names(d))
+    o <- intersect(ord_entero(), names(d))
     if (identical(o, names(d))) { removeModal(); return(showNotification("El orden no ha cambiado.", type = "message")) }
-    how <- if (identical(o, ord())) ord_how() else "a mano"
+    how <- if (identical(ord_current(), ord())) ord_how() else "a mano"
+    if (length(ord()) < length(o) && !startsWith(how, "seleccionadas")) how <- paste0(how, ", entre ", length(ord()), " seleccionadas")
     if (ctx$add_step(list(op = "order", vars = o, how = how))) removeModal()
   })
 
