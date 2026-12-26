@@ -362,6 +362,7 @@ explore_super <- function(d, vars, weight = NULL, orden = "original", finales = 
                       ifelse(es_cab, "", c4), ifelse(es_cab, "", c5), stringsAsFactors = FALSE, check.names = FALSE)
   names(tabla) <- super_cols[-1]
   attr(tabla, "cabeceras") <- which(es_cab)
+  attr(tabla, "bloques") <- unname(vars)      # la variable de cada bloque: en un informe se eligen por su nombre
   # el CSV: una fila por categoría con la variable repetida, sin las filas de encabezado
   plana <- data.frame(raw$Variable, raw$Categoría, fmt_int(raw$n), c4, c5, stringsAsFactors = FALSE, check.names = FALSE)[!es_cab, ]
   names(plana) <- super_cols

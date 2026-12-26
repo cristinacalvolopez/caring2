@@ -249,7 +249,8 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
         x <- explore_from_spec(d, spec)
         if (!is.null(x$error)) stop(x$error)
         full$title <- x$title
-        full$object$table <- x$table; full$object$subtitle <- x$subtitle; full$object$stats <- x$stats
+        full$object$table <- if (isTRUE(spec$completa) && identical(x$kind, "cruces")) cruces_completa(x, spec) else x$table
+        full$object$subtitle <- x$subtitle; full$object$stats <- x$stats
         png <- file.path(rdir, paste0(r$id, ".png"))
         if (full$kind == "grafico" && !is.null(x$plot)) {
           save_plot_png(x$plot, png)

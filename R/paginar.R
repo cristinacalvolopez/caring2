@@ -27,7 +27,84 @@ tabla_parte <- function(tab, filas = seq_len(nrow(tab)), columnas = seq_along(ta
   if (!is.null(a("roles"))) attr(out, "roles") <- a("roles")[filas]
   for (n in c("sig_celdas", "inter_celdas")) if (!is.null(a(n))) attr(out, n) <- a(n)[filas, columnas, drop = FALSE]
   for (n in c("sig_texto", "sig_ast", "inter_texto")) attr(out, n) <- a(n)
+  if (!is.null(a("col_vars"))) attr(out, "col_vars") <- a("col_vars")[columnas]
   out
+}
+
+# Variables que enseña cada elemento de un documento ---------------------------------------------
+# Un elemento de un informe puede enseñar solo unas variables de la tabla: las de las filas en una tabla conjunta o en
+# un cruce (e$vars) y, en un cruce, las de las columnas (e$cols); siempre por nombre. La tabla lleva en
+# attr(, "bloques") la variable de cada encabezado y, los cruces, en attr(, "col_vars") la de cada columna; las
+# guardadas antes de tenerlos los toman de su receta.
+tabla_con_bloques <- function(obj) {
+  tab <- obj$table
+  cab <- attr(tab, "cabeceras", exact = TRUE)
+  if (length(cab) && is.null(attr(tab, "bloques", exact = TRUE))) {
+    for (v in list(obj$spec$vars, obj$spec$filas)) if (length(v) == length(cab)) { attr(tab, "bloques") <- unlist(v); break }
+  }
+  sup <- attr(tab, "cab_superior", exact = TRUE)
+  if (!is.null(sup) && is.null(attr(tab, "col_vars", exact = TRUE))) {
+    vars <- unlist(obj$spec$cols %||% obj$spec$columnas)      # las que se guardaban eran las que se veían
+    k <- which(nzchar(sup$texto))                             # sus tramos, repetidos en cada categoría de control
+    if (length(vars) && length(k) && length(k) %% length(vars) == 0) {
+      cv <- character(ncol(tab))
+      for (i in seq_along(k)) cv[sup$desde[k[i]]:sup$hasta[k[i]]] <- vars[(i - 1) %% length(vars) + 1]
+      attr(tab, "col_vars") <- cv
+    }
+  }
+  tab
+}
+
+# La tabla que dibuja un elemento: la del resultado o solo sus variables (en el orden de la tabla). Las filas
+# anteriores al primer encabezado (los casos) salen siempre. NULL si ninguna de las elegidas está ya en la tabla.
+tabla_elemento <- function(r, e) {
+  tab <- tabla_con_bloques(r$object)
+  cab <- attr(tab, "cabeceras", exact = TRUE)
+  bloques <- attr(tab, "bloques", exact = TRUE)
+  if (length(e$vars) && length(bloques)) {
+    elegidas <- bloques %in% unlist(e$vars)
+    if (!any(elegidas)) return(NULL)
+    tab <- tabla_parte(tab, filas = which(c(TRUE, elegidas)[findInterval(seq_len(nrow(tab)), cab) + 1]))
+    attr(tab, "bloques") <- bloques[elegidas]
+    bloques <- bloques[elegidas]
+  }
+  cv <- attr(tab, "col_vars", exact = TRUE)
+  if (length(e$cols) && length(cv)) {
+    columnas <- which(!nzchar(cv) | cv %in% unlist(e$cols))
+    if (!any(nzchar(cv[columnas]))) return(NULL)
+    tab <- tabla_parte(tab, columnas = columnas)
+    attr(tab, "bloques") <- bloques
+  }
+  trozo <- unlist(e$trozo)
+  cab <- attr(tab, "cabeceras", exact = TRUE)
+  if (length(trozo) == 2 && length(cab) == 1 && cab < nrow(tab)) {       # una variable en varias páginas
+    cuerpo <- seq(cab + 1, nrow(tab))
+    n <- ceiling(length(cuerpo) / trozo[2])                              # filas por parte, como en el editor
+    filas <- cuerpo[seq_along(cuerpo) > (trozo[1] - 1) * n & seq_along(cuerpo) <= trozo[1] * n]
+    if (!length(filas)) return(NULL)
+    bloques <- attr(tab, "bloques", exact = TRUE)
+    tab <- tabla_parte(tab, filas = c(seq_len(cab), filas))
+    attr(tab, "bloques") <- bloques
+    if (trozo[1] > 1) tab[cab, 1] <- paste(tab[cab, 1], "(cont.)")
+  }
+  tab
+}
+
+# Título y subtítulo de lo que enseña un elemento: los del resultado o, con menos variables, los suyos.
+titulo_elemento <- function(r, tab) {
+  sub_ <- r$object$subtitle %||% ""
+  n <- length(attr(tab, "cabeceras", exact = TRUE))
+  cv <- attr(tab, "col_vars", exact = TRUE)
+  if (length(cv)) {                                           # cruce: el título cuenta las variables que lleva
+    k <- function(n) paste(n, if (n == 1) "variable" else "variables")
+    nuevo <- paste("Cruce de", k(n), "en filas por", k(length(unique(cv[nzchar(cv)]))), "en columnas")
+    return(list(title = sub("^Cruce de \\d+ variables? en filas por \\d+ variables? en columnas", nuevo, r$title), subtitle = sub_))
+  }
+  if (!length(attr(tab, "bloques", exact = TRUE)) || n == length(attr(r$object$table, "cabeceras", exact = TRUE))) {
+    return(list(title = r$title, subtitle = sub_))
+  }
+  list(title = if (n == 1) as.character(tab[[1]][attr(tab, "cabeceras", exact = TRUE)]) else paste("Resumen de", n, "variables"),
+       subtitle = sub("^[^·]*· ", "", sub_))                  # sin el recuento de tipos: queda el de casos
 }
 
 # Qué significan las marcas de una tabla, en una frase (NULL si no tiene marcas).
@@ -254,6 +331,8 @@ paginar_documento <- function(dir, doc, motor) {
       if (!identical(e$kind, "result")) next
       r <- load_result(dir, e$ref %||% "")
       if (is.null(r) || !identical(r$kind, "tabla") || is.null(r$object$table) || !nrow(r$object$table)) next
+      tab <- tabla_elemento(r, e)
+      if (is.null(tab)) next
       marco <- if (!is.null(v_color(e$style$bg))) 8 else 0           # la tarjeta de fondo deja 8 pt alrededor
       # sitio libre: hasta el pie o hasta el primer elemento que haya debajo (y, por arriba, el último que haya encima)
       vecinos <- Filter(function(o) !isTRUE(o$role %in% decor_roles) && o$x < e$x + e$w && o$x + o$w > e$x, els[-k])
@@ -262,9 +341,9 @@ paginar_documento <- function(dir, doc, motor) {
       alto <- sz[["h"]] - margen_pie - arriba
       planificar <- function(y) {
         alto1 <- max(suelo - y, min(e$h, sz[["h"]] - y - margen_lado))
-        plan_tabla(r$object$table, motor, e$w - 2 * marco, alto1 - 2 * marco, alto - 2 * marco,
+        plan_tabla(tab, motor, e$w - 2 * marco, alto1 - 2 * marco, alto - 2 * marco,
                    sz[["w"]] - 2 * margen_lado - 2 * marco, v_choice(e$style$palette, names(chart_palettes)),
-                   texto = medir(e$ref, r$object$table))       # solo se mide si hace falta (argumento perezoso)
+                   texto = medir(paste(c(e$ref, unlist(e$vars), "|", unlist(e$cols), "|", unlist(e$trozo)), collapse = "\r"), tab))   # solo se mide si hace falta (perezoso)
       }
       y1 <- e$y
       plan <- planificar(y1)

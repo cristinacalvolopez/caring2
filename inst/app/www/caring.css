@@ -251,9 +251,19 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-sep { width: 1px; height: 26px; background: var(--c-border-2); }
 .ed-status { margin-left: auto; }
 .ed-body { display: flex; gap: 16px; align-items: flex-start; }
-.ed-pages { flex: 0 0 172px; max-height: 78vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.ed-pages { flex: 0 0 172px; align-self: stretch; }
+/* la columna de miniaturas, del alto de la ventana y fija al bajar: acompaña a toda la columna derecha. El margen del
+   final deja subir las últimas miniaturas hasta la parte que se ve cuando la página está arriba del todo */
+.ed-pages-col { position: sticky; top: calc(var(--c-topbar-h) + 12px); height: calc(100vh - var(--c-topbar-h) - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 40vh; }
+.ed-pages-col > * { flex: none; }
+.ed-fila { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ed-flecha { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--c-border); background: #fff; color: var(--c-blue); font-size: 22px; line-height: 1; padding: 0 0 3px; cursor: pointer; }
+.ed-flecha:hover:not(:disabled) { background: var(--c-blue); border-color: var(--c-blue); color: #fff; }
+.ed-flecha:disabled { opacity: .3; cursor: default; }
+/* en el móvil, las flechas debajo: a los lados dejarían la página muy pequeña */
+@media (max-width: 700px) { .ed-fila { display: grid; grid-template-columns: auto auto; column-gap: 24px; } .ed-fila > .ed-holder { grid-column: 1 / 3; grid-row: 1; justify-self: center; } .ed-fila > .ed-flecha[data-d="-1"] { grid-row: 2; justify-self: end; } .ed-fila > .ed-flecha[data-d="1"] { grid-row: 2; justify-self: start; } }
 .ed-pages-list { display: flex; flex-direction: column; gap: 10px; }
-.ed-thumb { position: relative; width: 154px; border: 2px solid var(--c-border-2); border-radius: 3px; overflow: hidden; cursor: pointer; background: #fff; }
+.ed-thumb { scroll-margin-top: calc(var(--c-topbar-h) + 16px); position: relative; width: 154px; border: 2px solid var(--c-border-2); border-radius: 3px; overflow: hidden; cursor: pointer; background: #fff; }
 .ed-thumb.on { border-color: var(--c-blue); }
 .ed-thumb .ed-page { transform-origin: top left; pointer-events: none; box-shadow: none; }
 .ed-thumb .ed-num { position: absolute; left: 4px; bottom: 2px; z-index: 2; font-size: 11px; background: rgba(255,255,255,.85); padding: 0 4px; border-radius: 2px; }
@@ -272,9 +282,14 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-text { width: 100%; height: 100%; line-height: 1.3; white-space: pre-wrap; overflow: hidden; padding: 2px; box-sizing: border-box; }
 .ed-text[contenteditable="true"] { cursor: text; outline: none; background: rgba(255,255,255,.6); overflow: auto; }
 .ed-el img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
-.ed-table { width: 100%; height: 100%; overflow: hidden; font-size: 12px; pointer-events: none; }
-.ed-table .c-table th { background: var(--th, var(--c-blue)); color: var(--thc, #fff); padding: 3px 6px; }
-.ed-table .c-table td { padding: 3px 6px; }
+.ed-table { width: 100%; height: 100%; overflow: hidden; font-size: 12px; line-height: normal; pointer-events: none; }
+.ed-table .c-table { font-size: inherit; }   /* la letra y los márgenes de las tablas exportadas (R/report.R) */
+.ed-table .c-table th { background: var(--th, var(--c-blue)); color: var(--thc, #fff); padding: 4px 8px; }
+.ed-table .c-table td { padding: 4px 8px; }
+.ed-table .c-table.c-wide td:first-child { min-width: 110px; max-width: 240px; }
+.ed-table.ed-fit .c-table th, .ed-table.ed-fit .c-table td { padding: 2px 4px; }
+.ed-corte { position: absolute; right: 4px; bottom: 4px; background: #B45309; color: #fff; font-size: 11px; line-height: 1.4; padding: 1px 8px; border-radius: 9px; pointer-events: none; }
+.ed-hint.ed-aviso { color: #B45309; }
 .ed-missing { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--c-bg); color: var(--c-text-2); font-size: 13px; }
 .ed-badge { position: absolute; top: -11px; left: 8px; font-size: 11px; background: var(--c-blue); color: #fff; padding: 1px 6px; border-radius: 2px; }
 .ed-handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: #fff; border: 2px solid var(--c-blue); cursor: nwse-resize; }
@@ -302,7 +317,7 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-rtext strong { white-space: normal; }
 .ed-rtext span { color: var(--c-text-2); font-size: 12px; }
 .ed-del { color: var(--c-text-2); }
-@media (max-width: 1100px) { .ed-body { flex-wrap: wrap; } .ed-pages { flex-basis: 100%; flex-direction: row; max-height: none; overflow-x: auto; } .ed-pages-list { flex-direction: row; } .ed-side { flex-basis: 100%; } }
+@media (max-width: 1100px) { .ed-body { flex-wrap: wrap; } .ed-pages { flex-basis: 100%; min-width: 0; } .ed-pages-col { position: static; height: auto; flex-direction: row; overflow-x: auto; padding-bottom: 0; } .ed-pages-list { flex-direction: row; } .ed-side { flex-basis: 100%; } }
 
 /* Ajustes tras la primera prueba */
 .form-control, .form-select, .selectize-input, .selectize-control.single .selectize-input { background-color: #fff !important; }
@@ -418,6 +433,8 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-mk.none { background: #FFFFFF; font-size: 12px; line-height: 1; color: #333; }
 .ed-mk-hint { color: #555; font-size: 12px; margin-left: 4px; }
 .ed-stage { position: relative; }
+/* en pantalla ancha, la diapositiva tampoco se va al bajar por las propiedades */
+@media (min-width: 1101px) { .ed-stage { position: sticky; top: calc(var(--c-topbar-h) + 12px); } }
 .ed-mark { border-radius: 2px; padding: 0 1px; }
 .ed-pnum { position: absolute; bottom: 12px; font-size: 12px; z-index: 40; pointer-events: none; user-select: none; }
 .ed-pnum.right { right: 16px; }
@@ -441,6 +458,16 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .ed-res-item > .ed-rtext { grid-column: 2; grid-row: 1; }
 .ed-res-item > .btn-primary { grid-column: 2; grid-row: 2; justify-self: start; padding: 2px 10px; font-size: 13px; }
 .ed-res-item > .ed-del { grid-column: 3; grid-row: 1; justify-self: end; }
+/* las tablas que se pueden repartir: un botón doble a todo el ancho de la ficha, bajo la miniatura y el título */
+.ed-res-item.doble > img, .ed-res-item.doble > .ed-kind { grid-row: 1; }
+.ed-res-item > .ed-par { grid-column: 1 / -1; grid-row: 2; display: flex; }
+.ed-res-item .ed-par > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 3px 6px; font-size: 13px; border: 1px solid var(--c-blue); }
+.ed-par > .btn:first-child { border-radius: 4px 0 0 4px; }
+.ed-par > .ed-juntas { border-radius: 0 4px 4px 0; border-left: 0; background: #fff; color: var(--c-blue); }
+.ed-par > .ed-juntas:hover { background: var(--c-blue-light); color: var(--c-blue-dark); }
+.ed-vars { max-height: 30vh; overflow-y: auto; border: 1px solid var(--c-border-2); border-radius: 3px; padding: 4px 6px; margin-bottom: 6px; }
+.ed-vars label { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; padding: 2px 0; margin: 0; overflow-wrap: anywhere; }
+.ed-vars input { margin-top: 3px; flex: none; }
 
 /* Papelera */
 .c-trash-list { display: grid; gap: 10px; }

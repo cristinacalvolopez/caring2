@@ -6,7 +6,7 @@
 # Cada elemento: list(id, kind = "text" | "shape" | "image" | "result",
 #   x, y, w, h (en puntos: la diapositiva mide 960 × 540 y la página A4 595 × 842),
 #   text, style = list(size, bold, italic, color, align, bg), ref (id del resultado),
-#   src (imagen subida))
+#   src (imagen subida), vars (en una tabla conjunta, las variables que enseña; sin él, todas))
 
 page_size <- function(type) if (identical(type, "report")) c(w = 595, h = 842) else c(w = 960, h = 540)
 
@@ -44,6 +44,18 @@ v_choice <- function(x, ok) if (is.character(x) && length(x) == 1 && !is.na(x) &
 v_hex <- function(x, max = 64) if (is.character(x) && length(x) == 1 && !is.na(x) && nchar(x) <= max && grepl("^[a-f0-9]+$", x)) x
 v_rgb <- function(x) if (is.character(x) && length(x) == 1 && !is.na(x) && grepl("^#[0-9A-Fa-f]{6}$", x)) x
 v_color <- function(x) if (is.character(x) && length(x) == 1 && !is.na(x) && (grepl("^#[0-9A-Fa-f]{6}$", x) || identical(x, "transparent"))) x
+# Nombres de variables: siempre una lista (con uno solo, el JSON también debe llevar una lista)
+v_names <- function(x, max = 2000) {
+  if (!is.list(x) && !is.character(x)) return(NULL)
+  x <- unique(unlist(lapply(utils::head(as.list(x), max), v_text, max = 300)))
+  if (length(x)) as.list(x)
+}
+
+# La parte que enseña un elemento de una variable que no cabe en una página: c(cuál, de cuántas)
+v_trozo <- function(x) {
+  x <- unlist(x)
+  if (length(x) == 2 && is.numeric(x) && !anyNA(x) && all(x == round(x)) && x[1] >= 1 && x[1] <= x[2] && x[2] <= 100) as.list(x)
+}
 
 # Título de un resultado: texto sin caracteres de control (se escapa al mostrarlo y al exportarlo).
 clean_title <- function(x, max = 300) {
@@ -78,7 +90,7 @@ clean_element <- function(e) {
     role = if (!is.null(role) && grepl("^[A-Za-z_]+$", role)) role, pinned = v_flag(e$pinned),
     x = v_num(e$x) %||% 0, y = v_num(e$y) %||% 0, w = v_num(e$w, 0) %||% 0, h = v_num(e$h, 0) %||% 0,
     text = v_text(e$text), runs = clean_runs(e$runs), style = clean_style(e$style),
-    ref = v_hex(e$ref), src = if (!is.null(src) && grepl(doc_image_re, src)) src))
+    ref = v_hex(e$ref), vars = v_names(e$vars), cols = v_names(e$cols), trozo = v_trozo(e$trozo), src = if (!is.null(src) && grepl(doc_image_re, src)) src))
 }
 
 clean_page <- function(p) {
@@ -167,7 +179,22 @@ editor_assets <- function(dir, results) {
     tab_html <- if (identical(r$kind, "tabla") && !is.null(full$object$table))
       as.character(html_table(full$object$table)) else NULL
     fig <- full$object$fig
+    # en una tabla conjunta y en un cruce, las variables que se pueden elegir (nombre y lo que pone su encabezado) y, en
+    # los cruces, las columnas de cada una (para quitarlas en el editor) y las que se veían al añadirlo
+    tab <- if (!is.null(tab_html)) tabla_con_bloques(full$object)
+    bloques <- attr(tab, "bloques", exact = TRUE)
+    cv <- attr(tab, "col_vars", exact = TRUE)
+    columnas <- lapply(unique(cv[nzchar(cv)]), function(v) {
+      j <- which(cv == v); sup <- attr(tab, "cab_superior", exact = TRUE)
+      list(v = v, t = sup$texto[match(j[1], sup$desde)], i = as.list(j - 1L))       # columnas, contadas desde 0
+    })
+    cruce <- length(columnas) > 0
     list(id = r$id, kind = r$kind, title = r$title,
+         bloques = if (length(bloques) > 1 || (cruce && length(bloques))) unname(Map(function(v, t) list(v = v, t = t), bloques,
+                                                       as.character(tab[[1]][attr(tab, "cabeceras", exact = TRUE)]))),
+         columnas = if (cruce) columnas,
+         visibles = if (cruce && isTRUE(full$object$spec$completa)) as.list(unlist(full$object$spec$cols)),
+         leyenda = if (cruce) !is.null(leyenda_marcas(tab)),
          # los resultados guardados antes de cambiar el nombre de los pasos llevan el antiguo
          source = switch(r$source %||% "", Explorar = "Tablas", Analizar = "Análisis", r$source),
          png = if (file.exists(png)) data_uri(png, "image/png"), html = tab_html,
@@ -229,7 +256,8 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
         },
         result = {
           r <- load_result(dir, e$ref %||% "")
-          if (is.null(r)) "" else if (identical(r$kind, "red")) {
+          tab <- if (identical(r$kind, "tabla")) tabla_elemento(r, e)
+          if (is.null(r) || (identical(r$kind, "tabla") && is.null(tab))) "" else if (identical(r$kind, "red")) {
             h <- file.path(dir, "resultados", paste0(r$id, ".html"))
             png <- file.path(dir, "resultados", paste0(r$id, ".png"))
             img <- if (file.exists(png)) sprintf('<img src="%s" style="width:100%%;height:100%%;object-fit:contain">', data_uri(png, "image/png")) else ""
@@ -240,7 +268,7 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
           } else if (identical(r$kind, "tabla")) {
             tc <- table_colors(v_choice(e$style$palette, names(chart_palettes)))
             parte <- e$parte
-            ley <- leyenda_marcas(r$object$table)
+            ley <- leyenda_marcas(tab)
             ajuste <- ""
             if (!is.null(parte$letra)) {                   # repartida o reducida: letra, márgenes y ancho de las etiquetas
               m <- medidas(parte$letra)
@@ -248,7 +276,7 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
                                 floor(parte$anchos[1] - 2 * m$lado))
             }
             paste0('<div class="tbl', if (nzchar(ajuste)) " fit", '" style="', ajuste, '--th:', tc$head, ';--thc:', tc$head_text, '">',
-                   as.character(html_table(tabla_de_parte(r$object$table, parte %||% list()))),
+                   as.character(html_table(tabla_de_parte(tab, parte %||% list()))),
                    if (!is.null(ley)) paste0('<div class="ley">', htmltools::htmlEscape(ley), "</div>"), "</div>")
           } else if (interactive && !static && is.character(r$object$fig) && nzchar(r$object$fig)) {
             pal <- v_choice(e$style$palette, names(chart_palettes))
@@ -444,6 +472,8 @@ export_pptx <- function(dir, doc, file) {
       } else if (e$kind == "result") {
         r <- load_result(dir, e$ref %||% "")
         if (is.null(r)) next
+        tab <- if (identical(r$kind, "tabla") && !is.null(r$object$table)) tabla_elemento(r, e)
+        if (identical(r$kind, "tabla") && !is.null(r$object$table) && is.null(tab)) next
         if (!is.null(e$style$bg)) {
           card <- rounded_png(e$w, e$h, as.numeric(e$style$radius %||% 0), e$style$bg)
           pp <- officer::ph_with(pp, officer::external_img(card, width = inch(e$w), height = inch(e$h)),
@@ -451,12 +481,12 @@ export_pptx <- function(dir, doc, file) {
           e$x <- e$x + 8; e$y <- e$y + 8; e$w <- e$w - 16; e$h <- e$h - 16
           loc_args <- list(left = inch(e$x), top = inch(e$y), width = inch(e$w), height = inch(e$h))
         }
-        if (identical(r$kind, "tabla") && !is.null(r$object$table)) {
+        if (!is.null(tab)) {
           parte <- e$parte
-          ft <- flextable_caring(tabla_de_parte(r$object$table, parte %||% list()), e$style$palette)
+          ft <- flextable_caring(tabla_de_parte(tab, parte %||% list()), e$style$palette)
           ft <- if (is.null(parte$letra)) quiet_ft(flextable::fit_to_width(ft, max_width = inch(e$w))) else ajustar_flextable(ft, parte)
           pp <- quiet_ft(officer::ph_with(pp, ft, location = do.call(officer::ph_location, loc_args)))
-          ley <- leyenda_marcas(r$object$table)
+          ley <- leyenda_marcas(tab)
           if (!is.null(ley)) {                           # qué significan los asteriscos, debajo de la tabla
             fondo <- css_color(v_color(e$style$bg) %||% p$bg, "#FFFFFF")
             y <- e$y + (parte$alto_tabla %||% (flextable::flextable_dim(ft)$heights * 72)) + 2
@@ -636,8 +666,10 @@ export_docx <- function(dir, doc, file) {
         r <- load_result(dir, e$ref %||% "")
         if (is.null(r)) next
         if (identical(r$kind, "tabla") && !is.null(r$object$table)) {
-          dx <- officer::body_add_par(dx, r$title, style = "table title")
-          dx <- tabla_word(dx, r$object$table, e$style$palette, orient[i])
+          tab <- tabla_elemento(r, e)
+          if (is.null(tab)) next
+          dx <- officer::body_add_par(dx, titulo_elemento(r, tab)$title, style = "table title")
+          dx <- tabla_word(dx, tab, e$style$palette, orient[i])
         } else {
           png <- palette_png(dir, r$id, e$style$palette)
           if (file.exists(png)) {
@@ -659,7 +691,7 @@ tablas_de_pagina <- function(dir, p) {
   compact(lapply(p$elements, function(e) {
     if (!identical(e$kind, "result")) return(NULL)
     r <- load_result(dir, e$ref %||% "")
-    if (!is.null(r) && identical(r$kind, "tabla") && !is.null(r$object$table) && nrow(r$object$table)) r$object$table
+    if (!is.null(r) && identical(r$kind, "tabla") && !is.null(r$object$table) && nrow(r$object$table)) tabla_elemento(r, e)
   }))
 }
 
@@ -675,9 +707,15 @@ brand_html <- function(bg = NULL) {
 
 # Tablas del documento ----------------------------------------------------------------------------
 # Las tablas de un informe o presentación (y la tabla de datos de cada gráfico), en el orden
-# en que aparecen, para descargarlas en Excel o en Word.
+# en que aparecen, para descargarlas en Excel o en Word. Una tabla conjunta repartida en varios elementos sale
+# una sola vez, con todas las variables que enseña el documento.
 doc_tables <- function(dir, doc) {
   out <- list(); vistos <- character()
+  elementos <- unlist(lapply(doc$pages, function(p) Filter(function(e) identical(e$kind, "result"), p$elements)), recursive = FALSE)
+  variables <- function(id, campo) {
+    v <- lapply(Filter(function(e) identical(e$ref, id), elementos), `[[`, campo)
+    if (all(lengths(v) > 0)) unique(unlist(v))          # NULL (todas) si algún elemento la enseña entera
+  }
   for (k in seq_along(doc$pages)) {
     els <- Filter(function(e) identical(e$kind, "result"), doc$pages[[k]]$elements)
     if (!length(els)) next
@@ -687,9 +725,12 @@ doc_tables <- function(dir, doc) {
       if (id %in% vistos) next
       r <- load_result(dir, id)
       if (is.null(r) || is.null(r$object$table) || !nrow(r$object$table)) next
+      tab <- tabla_elemento(r, list(vars = variables(id, "vars"), cols = variables(id, "cols")))
+      if (is.null(tab)) next
       vistos <- c(vistos, id)
-      out[[length(out) + 1]] <- list(title = r$title, subtitle = r$object$subtitle %||% "", stats = r$object$stats %||% "",
-                                     table = r$object$table, page = k, kind = r$kind, palette = e$style$palette)
+      rotulo <- titulo_elemento(r, tab)
+      out[[length(out) + 1]] <- list(title = rotulo$title, subtitle = rotulo$subtitle, stats = r$object$stats %||% "",
+                                     table = tab, page = k, kind = r$kind, palette = e$style$palette)
     }
   }
   out

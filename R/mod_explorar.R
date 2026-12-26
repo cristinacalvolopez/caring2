@@ -512,6 +512,11 @@ mod_explorar_server <- function(id, ctx) {
       # Se guarda la receta del resultado (variables y opciones), no el objeto gráfico:
       # ocupa unos pocos KB y permite volver a dibujarlo (p. ej., con otros colores).
       obj <- list(table = r$table, subtitle = r$subtitle, stats = r$stats, spec = sp)
+      # un cruce se guarda con todas las variables de columna: en Informes se elige cuáles enseña cada página
+      if (kind == "tabla" && identical(r$kind, "cruces")) {
+        obj$spec$completa <- TRUE
+        obj$table <- cruces_completa(r, obj$spec)
+      }
       # versión interactiva para verlo así en los informes (las descargas usan la imagen)
       if (kind == "grafico") obj$fig <- tryCatch(plotly_figure_json(to_plotly(r)), error = function(e) "")
       save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = "Tablas", data_hash = recipe_hash(ctx$proj$recipe))

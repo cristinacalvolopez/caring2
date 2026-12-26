@@ -668,7 +668,8 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
     }
     if (hay_inter && b$tipo == "cat") filas_inter(b$var, "Chi-cuadrado")
   }
-  list(filas = filas, nombres = nombres, cab_superior = cab_sup, estadistico = estadistico, ponderado = pond,
+  list(filas = filas, nombres = nombres, cab_superior = cab_sup, col_vars = c("", rep(cols, tam)),   # de qué variable es cada valor
+       estadistico = estadistico, ponderado = pond,
        asteriscos = asteriscos, con_ast = estadistico %in% simbolos, tot_cols = 1L,   # tot_cols: qué valores son un Total
        control_inter = cubo$inter$control)
 }
@@ -722,6 +723,7 @@ cruces_estructura_control <- function(cubo, todos = "no", ...) {
   e$filas <- filas
   e$nombres <- unlist(lapply(es, function(x) x$nombres), use.names = FALSE)
   e$cab_superior <- sup
+  e$col_vars <- unlist(lapply(es, function(x) x$col_vars), use.names = FALSE)
   e$cab_control <- data.frame(texto = names(es), desde = 2L + ini, hasta = 1L + ini + ancho, stringsAsFactors = FALSE)
   e$tot_cols <- 1L + ini
   e$fija_total <- todos == "izq"          # en el Excel, el primer Total solo se inmoviliza si es el de todos los casos
@@ -758,6 +760,8 @@ cruces_formatear <- function(v, fmt) {
 #                        vacío de «Total» indica que se combina hacia abajo con su nombre
 #   attr "roles": papel de cada fila (base, cab, dato, total, media, desv, chi, sig, v)
 #   attr "cab_control": solo con variable de control, los tramos de la fila de más arriba (sus categorías y «Todos»)
+#   attr "bloques" y "col_vars": la variable (nombre) de cada encabezado de fila y de cada columna de la tabla ("" en las
+#                   etiquetas y los totales), para elegir en un informe las que enseña cada página
 # `todos`: con variable de control, dónde va el bloque de todos los casos («no», «izq», «der»).
 # `mostrar`: cuáles de las tres filas de la prueba salen («chi», «sig», «v»); cada una se puede quitar por separado.
 # `asteriscos`: con qué se comparan las casillas para marcarlas («resto», «total» o «no»; ver cruces_t_casillas).
@@ -780,6 +784,9 @@ cruces_tabla <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
   attr(tab, "cab_superior") <- e$cab_superior
   attr(tab, "cab_control") <- e$cab_control
   attr(tab, "roles") <- roles
+  con_filas <- Filter(function(b) b$tipo != "num" || e$estadistico %in% c("pct_col", "n"), cubo$filas)
+  attr(tab, "bloques") <- unname(vapply(con_filas, function(b) b$var, ""))
+  attr(tab, "col_vars") <- c("", e$col_vars)
   # casillas que difieren de la referencia: de -3 a 3 (asteriscos de significación, con el signo de la diferencia)
   marcas <- function(que) do.call(rbind, lapply(e$filas, function(f) c(0L, if (is.null(f[[que]])) rep(0L, length(f$valores)) else as.integer(f[[que]]))))
   sig <- marcas("estrellas")
@@ -797,6 +804,14 @@ cruces_tabla <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
     attr(tab, "sig_ast") <- e$con_ast
   }
   tab
+}
+
+# La tabla que se guarda de un cruce (`x`, su resultado) para los informes: con todas las variables de columna. En la
+# receta, `cols` sigue diciendo cuáles se veían, que son las que un informe enseña de entrada.
+cruces_completa <- function(x, spec) {
+  cruces_tabla(x$cubo, spec$estadistico %||% c(col = "pct_col", row = "pct_row", total = "pct_tot")[[spec$pct %||% "col"]],
+               !isFALSE(spec$ponderado), mostrar = spec$mostrar, asteriscos = spec$asteriscos %||% "resto",
+               simbolos = spec$simbolos, todos = spec$todos %||% "no")
 }
 
 # La nota que explica una tabla amplia: qué prueba lleva, qué significan las marcas y cómo se leen los % de cada tipo de variable.

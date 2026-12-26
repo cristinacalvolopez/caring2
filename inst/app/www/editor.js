@@ -197,17 +197,285 @@
     if (shape && shape !== "rect") st.shape = shape;
     addElement({ id: uid(), kind: "shape", x: slot.x, y: slot.y, w: slot.w, h: slot.h, style: st });
   }
-  function addResult(id) {
+  function addResult(id, juntas) {
     var r = E.assets.results[id];
     if (!r) return;
+    // la tabla conjunta y los cruces se reparten entre páginas; «todas juntas» la añade en una sola caja (un cruce,
+    // a todo lo ancho y con su título)
+    if (r.bloques && (!juntas || r.columnas)) { repartir(id, { vars: claves(r.bloques), cols: visibles(r) }, null, juntas); return; }
     var s = size(), w = r.kind === "tabla" ? s.w * 0.55 : s.w * 0.62, h = r.kind === "tabla" ? s.h * 0.4 : s.h * 0.58;
     var slot = freeSlot(Math.round(w), Math.round(h));
     var st = E.theme.resultBg ? { bg: E.theme.resultBg, radius: E.theme.radius || 0 } : undefined;
-    addElement({ id: uid(), kind: "result", role: "result", ref: id, x: slot.x, y: slot.y, w: slot.w, h: slot.h, style: st });
+    var el = { id: uid(), kind: "result", role: "result", ref: id, x: slot.x, y: slot.y, w: slot.w, h: slot.h, style: st };
+    if (r.columnas) elegir(el, r.columnas, "cols", visibles(r));
+    addElement(el);
   }
   function addImage(src) {
     var slot = freeSlot(320, 220);
     addElement({ id: uid(), kind: "image", src: src, x: slot.x, y: slot.y, w: slot.w, h: slot.h });
+  }
+
+  // Tablas con variables que elegir: la tabla conjunta (r.bloques) y los cruces (además, r.columnas). Cada elemento
+  // enseña unas variables de fila (e.vars) y de columna (e.cols), por nombre; sin el campo, todas ---------------
+  function claves(lista) { return (lista || []).map(function (x) { return x.v; }); }
+  function elegidas(e, lista, campo) {
+    var todas = claves(lista);
+    return e[campo] ? todas.filter(function (v) { return e[campo].indexOf(v) >= 0; }) : todas;
+  }
+  function elegir(e, lista, campo, vars) { if (vars.length === lista.length) delete e[campo]; else e[campo] = vars; }
+  function nombreDe(lista, v) { return lista.filter(function (x) { return x.v === v; })[0].t; }
+  // Las columnas que un cruce enseña al añadirlo: las que se veían en Tablas
+  function visibles(r) {
+    var todas = claves(r.columnas), v = todas.filter(function (c) { return r.visibles && r.visibles.indexOf(c) >= 0; });
+    return v.length ? v : todas;
+  }
+  // Las casillas de una tabla con la columna (desde 0) en que empiezan y acaban, contando las combinadas
+  function casillas(tabla) {
+    var out = [];
+    [tabla.tHead, tabla.tBodies[0]].forEach(function (parte) {
+      if (!parte) return;
+      var ocupado = [];
+      Array.prototype.forEach.call(parte.rows, function (tr, i) {
+        var c = 0;
+        Array.prototype.forEach.call(tr.cells, function (td) {
+          while (ocupado[i] && ocupado[i][c]) c += 1;
+          var cs = td.colSpan, rs = td.rowSpan;
+          for (var f = i; f < i + rs; f++) { ocupado[f] = ocupado[f] || []; for (var k = c; k < c + cs; k++) ocupado[f][k] = true; }
+          out.push({ td: td, de: c, a: c + cs - 1 });
+          c += cs;
+        });
+      });
+    });
+    return out;
+  }
+  // Deja en la tabla solo las columnas de las variables elegidas (las de etiquetas y totales, siempre)
+  function filtrarColumnas(node, columnas, cols) {
+    var fuera = {}, quedan = 0;
+    columnas.forEach(function (c) {
+      if (cols.indexOf(c.v) >= 0) quedan += 1; else c.i.forEach(function (j) { fuera[j] = true; });
+    });
+    var tabla = node.querySelector("table");
+    if (quedan && quedan < columnas.length && tabla) casillas(tabla).forEach(function (x) {
+      var n = 0;
+      for (var j = x.de; j <= x.a; j++) if (!fuera[j]) n += 1;
+      if (!n) x.td.parentNode.removeChild(x.td); else if (x.a > x.de) x.td.colSpan = n;
+    });
+    return quedan;
+  }
+  // Deja en la tabla solo las filas de las variables elegidas (cada una empieza en su fila «grp»; las anteriores a la
+  // primera, como la de casos, se quedan).
+  function filtrarFilas(node, bloques, vars) {
+    var k = -1, quedan = 0;
+    Array.prototype.forEach.call(node.querySelectorAll("tbody tr"), function (tr) {
+      if (tr.classList.contains("grp")) k += 1;
+      if (k < 0) return;
+      if (bloques[k] && vars.indexOf(bloques[k].v) >= 0) quedan += 1;
+      else tr.parentNode.removeChild(tr);
+    });
+    return quedan;
+  }
+  // Con una sola variable en la tabla, deja la parte que dice `trozo` ([cuál, de cuántas]); como en R/paginar.R
+  function filtrarTrozo(node, trozo) {
+    var cab = node.querySelector("tbody tr.grp");
+    if (!cab || node.querySelectorAll("tbody tr.grp").length !== 1) return true;
+    var cuerpo = [];
+    for (var tr = cab.nextElementSibling; tr; tr = tr.nextElementSibling) cuerpo.push(tr);
+    var n = Math.ceil(cuerpo.length / trozo[1]), de = (trozo[0] - 1) * n, a = trozo[0] * n;
+    cuerpo.forEach(function (tr, i) { if (i < de || i >= a) tr.parentNode.removeChild(tr); });
+    if (trozo[0] > 1) cab.cells[0].textContent += " (cont.)";
+    return de < cuerpo.length;
+  }
+  function filtrarTabla(node, r, e) {
+    if (r.columnas && e.cols && !filtrarColumnas(node, r.columnas, e.cols)) return false;
+    if (r.bloques && e.vars && !filtrarFilas(node, r.bloques, e.vars)) return false;
+    return !(r.bloques && e.trozo && !filtrarTrozo(node, e.trozo));
+  }
+  // Una tabla algo más ancha que su caja reduce la letra, como al exportar. `min`: la menor letra admitida (px).
+  function encajarLetra(caja, min) {
+    var t = caja.querySelector("table");
+    if (!t) return false;
+    caja.classList.remove("ed-fit"); caja.style.fontSize = "";
+    for (var letra = 11; t.offsetWidth > caja.clientWidth + 1 && letra >= min; letra--) {
+      caja.classList.add("ed-fit"); caja.style.fontSize = letra + "px";
+    }
+    return t.offsetWidth <= caja.clientWidth + 1;
+  }
+  // Lo que ocupa la tabla con unas variables de columna, dibujándola fuera de la vista con el ancho que tendrá: el alto
+  // de la cabecera (y la fila de casos) y el de cada variable de filas, y el ancho que necesita. Ninguna fila se cuenta
+  // más baja que al exportar (R/paginar.R), para que lo repartido aquí quepa allí.
+  function medirTabla(r, w, cols) {
+    var caja = h("div", { "class": "ed-table", style: "position:absolute;left:-9999px;top:0;width:" + w + "px;height:auto", html: r.html });
+    if (r.columnas && cols) filtrarColumnas(caja, r.columnas, cols);
+    document.body.appendChild(caja);
+    var cabe = encajarLetra(caja, 10);                     // al repartir no se baja de 10 px: que se lea
+    var alto = function (n) { return n ? Math.max(23.4, n.offsetHeight) : 0; };
+    var tabla = caja.querySelector("table"), m = { cabecera: r.leyenda ? 20 : 0, bloques: {}, filas: {}, cab: {}, cabe: cabe }, k = -1;
+    Array.prototype.forEach.call(tabla.tHead ? tabla.tHead.rows : [], function (tr) { m.cabecera += alto(tr); });
+    Array.prototype.forEach.call(tabla.tBodies[0].rows, function (tr) {
+      if (tr.classList.contains("grp")) k += 1;
+      if (k < 0) m.cabecera += alto(tr);
+      else if (r.bloques[k]) {
+        var v = r.bloques[k].v;
+        m.bloques[v] = (m.bloques[v] || 0) + alto(tr);
+        if (tr.classList.contains("grp")) m.cab[v] = alto(tr); else m.filas[v] = (m.filas[v] || 0) + 1;
+      }
+    });
+    document.body.removeChild(caja);
+    return m;
+  }
+  // Las variables de columna, en grupos que caben a lo ancho (una sola va en su grupo aunque no quepa)
+  function gruposColumnas(r, cols, w) {
+    if (!r.columnas) return [null];
+    var grupos = [], g = [];
+    cols.forEach(function (c) {
+      if (g.length && !medirTabla(r, w, g.concat(c)).cabe) { grupos.push(g); g = []; }
+      g.push(c);
+    });
+    grupos.push(g);
+    return grupos;
+  }
+  // Textos de las plantillas: una página que solo tiene esos (y su decorado) está libre.
+  function textosDePlantilla() {
+    var t = {};
+    Object.keys(E.templates).forEach(function (k) {
+      if (k === "portada" || k === "seccion") return;
+      E.templates[k].elements.forEach(function (e) { if (e.kind === "text") t[e.text] = true; });
+    });
+    return t;
+  }
+  function paginaLibre(p) {
+    if (p.kind === "portada" || p.kind === "seccion") return false;
+    var huecos = textosDePlantilla();
+    return p.elements.every(function (e) {
+      if (e.kind === "shape") return !!e.role;
+      return e.kind === "text" && (!e.text || huecos[e.text] === true);
+    });
+  }
+  function ponerTitulo(el, texto) {
+    el.text = shortTitle(texto, 180); delete el.runs;
+    if (texto.length > 52) { el.style.size = texto.length > 130 ? 18 : 22; el.h = Math.max(el.h, 62); }
+  }
+  // Una página nueva de la plantilla: sin sus textos de ejemplo y, en diapositivas, con el título dado.
+  function paginaNueva(plantilla, titulo) {
+    var p = clone(E.templates[plantilla] || { elements: [] });
+    p.id = uid();
+    p.elements = p.elements.filter(function (e) { return e.kind !== "text" || (titulo !== null && (e.role === "title" || e.role === "heading")); });
+    p.elements.forEach(function (e) { e.id = uid(); if (e.kind === "text") ponerTitulo(e, titulo); });
+    return p;
+  }
+  // El título de una diapositiva: las variables de filas que enseña
+  function tituloDe(r, vars) {
+    var n = vars.map(function (v) { return nombreDe(r.bloques, v); });
+    var t = n.length > 1 ? n.slice(0, -1).join(", ") + " y " + n[n.length - 1] : n[0];
+    return t.length <= 90 ? t : (r.columnas ? "Cruce de " : "Resumen de ") + vars.length + " variables";
+  }
+  // Reparte una tabla conjunta o un cruce. En diapositivas, una variable de filas en cada una (un cruce que cabe entero
+  // va en una sola); en un informe, en cada página las que quepan. Las variables de columna que no caben a lo ancho van
+  // en diapositivas o cajas aparte. `sel` son las elegidas y `base`, el elemento que se reparte (null al añadirlo).
+  function repartir(id, sel, base, juntas) {
+    var r = E.assets.results[id], s = size(), informe = E.doc.type === "report";
+    var estilo = base ? base.style : (E.theme.resultBg ? { bg: E.theme.resultBg, radius: E.theme.radius || 0 } : undefined);
+    var marco = estilo && estilo.bg ? 16 : 0;
+    var x = base ? base.x : (informe ? 50 : 48), w = base ? base.w : s.w - 2 * (informe ? 50 : 48);
+    var limite = s.h - (E.doc.mode === "blocks" ? grid().margin : 34);
+    var grupos = juntas ? [sel.cols] : gruposColumnas(r, sel.cols, w - marco);
+    var medidas = grupos.map(function (g) { return medirTabla(r, w - marco, g); });
+    var alto = function (vars, k) {
+      var m = medidas[k];
+      return Math.ceil(vars.reduce(function (a, v) { return a + (m.bloques[v] || 0); }, m.cabecera + 2) + marco);
+    };
+    var indice = E.page, primero = null, actual = page();
+    // En cuántas partes hay que dar una variable para que quepa en `disponible` puntos (1 si cabe entera)
+    var partes = function (v, k, disponible) {
+      var m = medidas[k], filas = m.filas[v] || 0;
+      if (alto([v], k) <= disponible || filas < 2) return 1;
+      var fila = (m.bloques[v] - m.cab[v]) / filas, sitio = Math.floor((disponible - m.cabecera - 2 - m.cab[v] - marco) / fila);
+      return Math.min(filas, Math.ceil(filas / Math.max(1, sitio)));
+    };
+    var altoTrozo = function (v, k, n) {
+      var m = medidas[k], filas = m.filas[v], fila = (m.bloques[v] - m.cab[v]) / filas;
+      return Math.ceil(m.cabecera + 2 + m.cab[v] + Math.ceil(filas / n) * fila + marco);
+    };
+    var poner = function (p, vars, k, y, el, trozo) {
+      if (!el) {
+        el = { id: uid(), kind: "result", role: "result", ref: id, x: x, y: y, w: w, h: 0, style: estilo ? clone(estilo) : undefined };
+        p.elements.push(el);
+      }
+      el.y = y;
+      var mide = trozo ? altoTrozo(vars[0], k, trozo[1]) : alto(vars, k);
+      el.h = informe ? mide : Math.max(40, Math.min(s.h - y - 30, mide));   // con la caja muy abajo, que se siga viendo
+      elegir(el, r.bloques, "vars", vars);
+      if (trozo) el.trozo = trozo; else delete el.trozo;
+      if (r.columnas) elegir(el, r.columnas, "cols", grupos[k]);
+      if (E.doc.mode === "blocks") { E.page = indice; pack(p, el.id); }
+      if (!primero) primero = { page: indice, sel: el.id };
+      return el;
+    };
+    var nueva = function (titulo) {
+      var p = paginaNueva(informe ? "apartado" : "contenido", titulo);
+      indice += 1; E.doc.pages.splice(indice, 0, p);
+      return p;
+    };
+
+    if (!informe) {
+      var trozos = [];
+      if (juntas || (r.columnas && !base && grupos.length === 1 && alto(sel.vars, 0) <= limite - 120)) trozos.push({ vars: sel.vars, k: 0 });
+      else sel.vars.forEach(function (v) {
+        grupos.forEach(function (g, k) {
+          var n = partes(v, k, limite - 120);
+          for (var i = 1; i <= n; i++) trozos.push({ vars: [v], k: k, trozo: n > 1 ? [i, n] : null });
+        });
+      });
+      trozos.forEach(function (t, i) {
+        var titulo = tituloDe(r, t.vars) + (t.trozo && t.trozo[0] > 1 ? " (cont.)" : "");
+        if (i === 0 && base) {                             // el primero se queda en su diapositiva
+          var huecos = textosDePlantilla(), y = base.y;
+          if (paginaLibre({ kind: actual.kind, elements: actual.elements.filter(function (o) { return o !== base; }) })) {
+            var marcoNuevo = paginaNueva("contenido", titulo);   // con solo la tabla, se le pone título como a las demás
+            actual.elements = marcoNuevo.elements.concat([base]); actual.kind = marcoNuevo.kind; y = 120;
+          } else actual.elements.forEach(function (e) {
+            if (e.kind === "text" && (e.role === "title" || e.role === "heading") && huecos[e.text]) ponerTitulo(e, titulo);
+          });
+          poner(actual, t.vars, t.k, y, base, t.trozo);
+        } else if (i === 0 && paginaLibre(actual)) {       // en la diapositiva libre, con su título
+          var hecha = paginaNueva("contenido", titulo);
+          actual.elements = hecha.elements; actual.kind = hecha.kind;
+          poner(actual, t.vars, t.k, 120, null, t.trozo);
+        } else poner(nueva(titulo), t.vars, t.k, 120, null, t.trozo);
+      });
+    } else {
+      var cola = grupos.map(function (g, k) { return { k: k, vars: sel.vars.slice() }; });
+      var p = null, y = 0, vacia = true, caja = base;      // `vacia`: en esta página aún no se ha puesto nada
+      // con algo debajo de la caja que se reparte, lo demás va a páginas nuevas
+      var debajo = base && actual.elements.some(function (o) { return o !== base && o.kind !== "shape" && o.y >= base.y; });
+      if (base) { p = actual; y = base.y; }
+      else if (actual.kind !== "portada") {                // primero, lo que quede libre en la página
+        y = actual.elements.filter(function (e) { return e.kind !== "shape"; })
+          .reduce(function (a, e) { return Math.max(a, e.y + e.h + 12); }, contentTop(actual));
+        p = actual; vacia = y <= contentTop(actual);
+      }
+      while (cola.length) {
+        var t = cola[0], trozo = [];
+        if (!p) { p = nueva(null); y = contentTop(p); vacia = true; }
+        while (t.vars.length && y + alto(trozo.concat(t.vars[0]), t.k) <= limite) trozo.push(t.vars.shift());
+        var el;
+        if (!trozo.length) {
+          if (!vacia && !caja) { p = null; continue; }
+          var v = t.vars.shift(), n = partes(v, t.k, limite - y);   // ni sola cabe en una página: en varias partes
+          for (var i = 1; i <= n; i++) {
+            if (i > 1) { p = nueva(null); y = contentTop(p); }
+            el = poner(p, [v], t.k, y, caja, n > 1 ? [i, n] : null);
+            caja = null;
+          }
+        } else el = poner(p, trozo, t.k, y, caja);
+        y = el.y + el.h + 12; vacia = false;
+        if (!t.vars.length) cola.shift(); else p = null;
+        if (caja && debajo) p = null;
+        caja = null;
+      }
+    }
+    E.page = primero.page; E.sel = primero.sel;
+    commit(); render();
   }
 
   // Páginas ---------------------------------------------------------------------------------
@@ -239,6 +507,25 @@
     p.id = uid(); p.elements.forEach(function (e) { e.id = uid(); });
     E.doc.pages.splice(i + 1, 0, p);
     E.page = i + 1; commit(); render();
+  }
+
+  function irA(i) {
+    if (i < 0 || i >= E.doc.pages.length) return;
+    E.page = i; E.sel = null; render();
+  }
+  function alturaBarra() { var b = document.querySelector(".c-topbar-fixed"); return b ? b.offsetHeight : 64; }
+  // La miniatura de la página actual, a la vista en su columna (sin mover la página)
+  function seguirMiniatura(col) {
+    var t = col.querySelector(".ed-thumb.on");
+    if (!t || !col.clientHeight) return;
+    var c = col.getBoundingClientRect(), r = t.getBoundingClientRect();
+    if (col.scrollWidth > col.clientWidth + 1) {                   // pantalla estrecha: la tira es horizontal
+      if (r.left < c.left || r.right > c.right) col.scrollLeft += r.left - c.left - 8;
+      return;
+    }
+    var arriba = Math.max(c.top, alturaBarra()), abajo = Math.min(c.bottom, window.innerHeight);
+    if (abajo - arriba < r.height) { arriba = c.top; abajo = c.bottom; }     // la columna apenas asoma
+    if (r.top < arriba || r.bottom > abajo) col.scrollTop += r.top - arriba - Math.max(0, (abajo - arriba - r.height) / 3);
   }
 
   // Dibujo ------------------------------------------------------------------------------------
@@ -276,8 +563,11 @@
       if (!r) n.appendChild(h("div", { "class": "ed-missing", text: "Resultado borrado" }));
       else if (r.kind === "tabla" && r.html) {
         var tp = E.palettes && E.palettes[(e.style && e.style.palette) || "netcoin"];
-        n.appendChild(h("div", { "class": "ed-table", html: r.html,
-          style: tp ? "--th:" + tp.head + ";--thc:" + tp.head_text : "" }));
+        var caja = h("div", { "class": "ed-table", html: r.html,
+          style: tp ? "--th:" + tp.head + ";--thc:" + tp.head_text : "" });
+        if (!filtrarTabla(caja, r, e))
+          caja = h("div", { "class": "ed-missing", text: "Las variables elegidas ya no están en este resultado" });
+        n.appendChild(caja);
       }
       else if (interactive && r.fig && window.Plotly) {
         // Gráfico interactivo (en las descargas se usa la imagen)
@@ -402,11 +692,12 @@
     E.refocus = null;
     var thumbFocus = ae && ae.classList && ae.classList.contains("ed-thumb");
     // Miniaturas
-    var pages = E.root.querySelector(".ed-pages-list");
+    var pages = E.root.querySelector(".ed-pages-list"), col = E.root.querySelector(".ed-pages-col");
+    var colArriba = col.scrollTop, colIzq = col.scrollLeft;          // al redibujar, la columna no salta al principio
     pages.innerHTML = "";
     E.doc.pages.forEach(function (p, i) {
       var sc = 150 / s.w;
-      var goPage = function () { E.page = i; E.sel = null; render(); };
+      var goPage = function () { irA(i); };
       var wrap = h("div", { "class": "ed-thumb" + (i === E.page ? " on" : ""), style: "height:" + Math.round(s.h * sc + 4) + "px",
         tabindex: "0", role: "button", "aria-current": i === E.page ? "true" : "false",
         "aria-label": (E.doc.type === "report" ? "Ir a la página " : "Ir a la diapositiva ") + (i + 1),
@@ -424,19 +715,31 @@
       ]);
       wrap.appendChild(tools);
       pages.appendChild(wrap);
+      Array.prototype.forEach.call(pn.querySelectorAll(".ed-table"), function (c) { encajarLetra(c, 8); });
     });
     // Página activa
     var stage = E.root.querySelector(".ed-stage");
     stage.innerHTML = "";
-    var avail = Math.max(200, stage.clientWidth - 48);
-    E.scale = Math.min(1.2, avail / s.w);
+    var avail = Math.max(200, stage.clientWidth - 48 - (window.innerWidth > 700 ? 88 : 0));   // las flechas, a los lados
+    // con tres columnas la página se ve entera en la ventana (una A4, si no, no cabría de alto)
+    var tope = window.innerWidth > 1100 ? Math.max(0.5, (window.innerHeight - alturaBarra() - 70) / s.h) : 1.2;
+    E.scale = Math.min(1.2, avail / s.w, tope);
     var holder = h("div", { "class": "ed-holder", style: "width:" + Math.round(s.w * E.scale) + "px;height:" + Math.round(s.h * E.scale) + "px" });
     E.plots = [];
     var pn = pageNode(page(), true);
     pn.style.transform = "scale(" + E.scale + ")";
     pn.classList.add("ed-active");
     holder.appendChild(pn);
-    stage.appendChild(holder);
+    var nombre = E.doc.type === "report" ? "Página" : "Diapositiva";
+    var flecha = function (d, signo, cual) {
+      var b = h("button", { type: "button", "class": "ed-flecha", text: signo, title: nombre + " " + cual, "aria-label": nombre + " " + cual,
+        onclick: function () { E.flecha = d; irA(E.page + d); } });
+      b.dataset.d = d;
+      b.disabled = E.page + d < 0 || E.page + d >= E.doc.pages.length;
+      return b;
+    };
+    stage.appendChild(h("div", { "class": "ed-fila" }, [flecha(-1, "‹", "anterior"), holder, flecha(1, "›", "siguiente")]));
+    marcarCortadas(pn);
     stage.appendChild(h("div", { "class": "ed-pageinfo", text: (E.doc.type === "report" ? "Página " : "Diapositiva ") + (E.page + 1) + " de " + E.doc.pages.length }));
     bindPage(pn);
     drawPlots();
@@ -447,10 +750,77 @@
     var pb = E.root.querySelector(".ed-pnum-btn");
     if (pb) { pb.classList.toggle("on", !!E.doc.page_numbers); pb.setAttribute("aria-pressed", E.doc.page_numbers ? "true" : "false"); }
     renderSide();
+    col.scrollTop = colArriba; col.scrollLeft = colIzq;
+    // solo al cambiar de página (o de número de páginas): si se está mirando otra parte de la columna, se respeta
+    var vista = E.page + "/" + E.doc.pages.length;
+    if (E.vista !== vista) { E.vista = vista; seguirMiniatura(col); }
+    if (E.flecha) {                                                  // con el teclado, seguir pulsando la misma flecha
+      var f = stage.querySelector('.ed-flecha[data-d="' + E.flecha + '"]:not(:disabled)') || stage.querySelector(".ed-flecha:not(:disabled)");
+      if (f) f.focus({ preventScroll: true });
+      E.flecha = null;
+    }
+  }
+
+  // Casillas para elegir las variables de fila o de columna que enseña un elemento.
+  function selectorVars(side, e, lista, campo, titulo, scroll) {
+    var vars = elegidas(e, lista, campo);
+    side.appendChild(h("div", { "class": "ed-label", text: titulo + " (" + vars.length + " de " + lista.length + ")" }));
+    var caja = h("div", { "class": "ed-vars", role: "group", "aria-label": titulo });
+    caja.dataset.el = e.id; caja.dataset.campo = campo;
+    var foco = null;
+    lista.forEach(function (b) {
+      var c = h("input", { type: "checkbox" });
+      c.checked = vars.indexOf(b.v) >= 0;
+      c.disabled = c.checked && vars.length === 1;             // al menos una
+      c.addEventListener("change", function () {
+        elegir(e, lista, campo, claves(lista).filter(function (v) { return v === b.v ? c.checked : vars.indexOf(v) >= 0; }));
+        if (campo === "vars") delete e.trozo;
+        E.varsFoco = campo + "|" + b.v; commit(); render();
+      });
+      if (E.varsFoco === campo + "|" + b.v) foco = c;
+      caja.appendChild(h("label", { title: b.t }, [c, h("span", { text: shortTitle(b.t, 70) })]));
+    });
+    side.appendChild(caja);
+    caja.scrollTop = scroll[campo] || 0;
+    if (foco) { E.varsFoco = null; if (!foco.disabled) foco.focus({ preventScroll: true }); }
+    if (vars.length < lista.length) side.appendChild(h("div", { "class": "ed-actions mb-2" }, [
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Todas", "aria-label": "Todas: " + titulo.toLowerCase(),
+        onclick: function () { delete e[campo]; if (campo === "vars") delete e.trozo; commit(); render(); } })]));
+  }
+  // Las variables de una tabla conjunta o de un cruce y el botón para repartirlas entre páginas.
+  function selectorTabla(side, e, r, scroll, cortada) {
+    var cruce = !!r.columnas, informe = E.doc.type === "report";
+    if (r.bloques.length > 1) selectorVars(side, e, r.bloques, "vars", cruce ? "Variables en filas" : "Variables que muestra", scroll);
+    if (cruce && r.columnas.length > 1) selectorVars(side, e, r.columnas, "cols", "Variables en columnas", scroll);
+    var sel = { vars: elegidas(e, r.bloques, "vars"), cols: elegidas(e, r.columnas, "cols") };
+    if (e.trozo && sel.vars.length === 1) {
+      side.appendChild(h("p", { "class": "ed-hint",
+        text: "Parte " + e.trozo[0] + " de " + e.trozo[1] + " de «" + shortTitle(nombreDe(r.bloques, sel.vars[0]), 60) + "»." }));
+      side.appendChild(h("div", { "class": "ed-actions mb-2" }, [h("button", { type: "button", "class": "btn btn-light-c btn-sm",
+        text: "Ver la variable entera", onclick: function () { delete e.trozo; commit(); render(); } })]));
+    } else if (sel.vars.length > 1 || (cortada && sel.cols.length > 1)) side.appendChild(h("div", { "class": "ed-actions mb-2" }, [
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm",
+        text: informe ? "Repartir en páginas" : (cruce ? "Repartir en diapositivas" : "Una diapositiva por variable"),
+        title: informe ? "Las que no quepan pasan a páginas nuevas"
+          : (cruce ? "Una variable de filas en cada diapositiva y, a lo ancho, las de columnas que quepan. La primera se queda aquí"
+            : "La primera se queda aquí; las demás, en diapositivas nuevas"),
+        onclick: function () { repartir(e.ref, sel, e); } })]));
+  }
+  // Las tablas de la página que no se ven enteras en su caja se señalan: al presentar o exportar se reparten.
+  function marcarCortadas(pn) {
+    Array.prototype.forEach.call(pn.querySelectorAll(".ed-el"), function (n) {
+      var caja = n.querySelector(".ed-table"), t = caja && caja.querySelector("table");
+      if (!t) return;
+      if (encajarLetra(caja, 8) && t.offsetHeight <= caja.clientHeight + 2) return;
+      n.classList.add("cortada");
+      n.appendChild(h("span", { "class": "ed-corte", text: "No se ve entera" }));
+    });
   }
 
   function renderSide() {
     var side = E.root.querySelector(".ed-props");
+    var scroll = {};
+    Array.prototype.forEach.call(side.querySelectorAll(".ed-vars"), function (l) { if (l.dataset.el === E.sel) scroll[l.dataset.campo] = l.scrollTop; });
     side.innerHTML = "";
     var e = selected();
     if (!e) {
@@ -500,6 +870,10 @@
     } else if (e.kind === "result") {
       var r = E.assets.results[e.ref];
       side.appendChild(h("div", { "class": "ed-label", title: r ? r.title : "", text: r ? shortTitle(r.title, 80) : "Resultado" }));
+      var nodo = E.root.querySelector('.ed-active [data-id="' + e.id + '"]'), cortada = !!nodo && nodo.classList.contains("cortada");
+      if (cortada) side.appendChild(h("p", { "class": "ed-hint ed-aviso",
+        text: "Aquí no se ve entera. Al presentar o exportar se reduce la letra o sigue en páginas «(cont.)»." }));
+      if (r && r.bloques) selectorTabla(side, e, r, scroll, cortada);
       if (r && (r.kind === "grafico" || r.kind === "tabla") && E.palettes) {
         // Colores del gráfico o de la tabla
         e.style = e.style || {};
@@ -698,10 +1072,17 @@
     ids.forEach(function (id) {
       var r = E.assets.results[id];
       var kind = { red: "RED", grafico: "GRÁF", tabla: "TABLA" }[r.kind] || r.kind;
-      list.appendChild(h("div", { "class": "ed-res-item" }, [
+      var doble = !!r.bloques && E.doc.type !== "report";      // en diapositivas, repartida o en una sola caja
+      var anadir = h("button", { type: "button", "class": "btn btn-primary btn-sm", text: "Añadir", "aria-label": "Añadir " + r.title, onclick: function () { addResult(id); },
+        title: !r.bloques ? "" : E.doc.type === "report" ? "En cada página, las variables que quepan"
+          : r.columnas ? "Si no cabe entera, una diapositiva por variable de filas" : "Una diapositiva por variable" });
+      list.appendChild(h("div", { "class": "ed-res-item" + (doble ? " doble" : "") }, [
         r.png ? h("img", { src: r.png, alt: "" }) : h("span", { "class": "ed-kind", text: kind }),
         h("div", { "class": "ed-rtext", title: r.title }, [h("strong", { text: shortTitle(r.title, 60) }), h("span", { text: kind + " · " + (r.source || "") })]),
-        h("button", { type: "button", "class": "btn btn-primary btn-sm", text: "Añadir", "aria-label": "Añadir " + r.title, onclick: function () { addResult(id); } }),
+        doble ? h("div", { "class": "ed-par", role: "group", "aria-label": "Cómo añadir " + r.title }, [anadir,
+          h("button", { type: "button", "class": "btn btn-sm ed-juntas", text: "Todas juntas",
+            title: "Añadir la tabla entera en una sola caja", "aria-label": "Añadir " + r.title + " con todas las variables juntas",
+            onclick: function () { addResult(id, true); } })]) : anadir,
         h("button", { type: "button", "class": "btn-link-c ed-del", text: "✕", title: "Borrar resultado", "aria-label": "Borrar " + r.title,
           onclick: function () { Shiny.setInputValue(E.deleteResultId, { id: id, t: Date.now() }, { priority: "event" }); } })
       ]));
@@ -755,11 +1136,13 @@
     ]);
     var body = h("div", { "class": "ed-body" }, [
       h("aside", { "class": "ed-pages", "aria-label": "Páginas" }, [
-        h("div", { "class": "ed-pages-list" }),
-        h("div", { "class": "dropdown" }, [
-          h("button", { type: "button", "class": "btn btn-outline-primary btn-sm w-100", "data-bs-toggle": "dropdown",
-            text: E.doc.type === "report" ? "+ Página" : "+ Diapositiva" }),
-          addMenu])
+        h("div", { "class": "ed-pages-col" }, [
+          h("div", { "class": "ed-pages-list" }),
+          h("div", { "class": "dropdown" }, [
+            h("button", { type: "button", "class": "btn btn-outline-primary btn-sm w-100", "data-bs-toggle": "dropdown",
+              text: E.doc.type === "report" ? "+ Página" : "+ Diapositiva" }),
+            addMenu])
+        ])
       ]),
       h("div", { "class": "ed-stage", role: "region", "aria-label": "Página que estás editando" }),
       h("aside", { "class": "ed-side" }, [

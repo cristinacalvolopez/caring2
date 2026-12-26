@@ -89,12 +89,8 @@ explain_explore <- function(d, spec, r) {
     " La columna <strong>Total</strong> resume los casos de su bloque. De las variables numéricas se dan la media y la desviación típica. ",
     "Los casos sin dato en la variable de control no se usan.",
     if (!identical(spec$todos %||% "no", "no")) paste0(
-      " El bloque <strong>Todos</strong> junta las categorías de control y sus pruebas son de <strong>interacción</strong>: ",
-      "contrastan que la relación entre filas y columnas es igual en todas ellas. Si la p es menor que 0,05, la relación ",
-      "cambia según la variable de control. Las casillas con <strong>†</strong> son las que más claramente cambian; como se ",
-      "hacen muchas pruebas a la vez, conviene mirar primero la de toda la tabla."),
-    if (!identical(spec$todos %||% "no", "no") && isTRUE(spec$medio)) paste0(
-      " Antes de esas pruebas se ha sumado 0,5 a las casillas vacías, porque los modelos loglineales se comportan peor con ceros."))
+      " El bloque <strong>Todos</strong> junta los casos de todas las categorías de control; sus pruebas son distintas ",
+      "(se explican en «Los estadísticos»)."))
   else switch(k,
     cat = ex_p("Una fila por categoría: <strong>n</strong> es el número de casos, <strong>%</strong> el porcentaje sobre todos los casos ",
                "y <strong>% válido</strong> el porcentaje sin contar los perdidos (no respuesta)."),
@@ -151,8 +147,7 @@ explain_explore <- function(d, spec, r) {
     },
     numnum = ex_p("La columna <strong>p</strong> indica si cada correlación es estadísticamente significativa (menor que 0,05). ",
                   "Una correlación no implica causa: solo que las variables varían juntas."),
-    catcat3 = , numcat3 = , tres = ex_p("Las pruebas se hacen por separado en cada categoría de la variable de control. ",
-                                        "Si la relación aparece en todas, no se debe a la variable de control; si cambia o desaparece en alguna, esa variable la modifica."),
+    catcat3 = , numcat3 = , tres = explain_tres(spec, r),
     mrcat = ex_p("Para cada opción se compara, con una prueba χ², el porcentaje que la marca en cada grupo: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
     NULL)
@@ -161,7 +156,7 @@ explain_explore <- function(d, spec, r) {
     ex_sec("Cómo leer la tabla", tabla),
     ex_sec("Cómo leer el gráfico", graf),
     ex_sec("Los estadísticos", est,
-           if (nzchar(r$stats %||% "")) div(class = "c-about-res", tags$strong("Resultado: "), r$stats)))
+           if (modo != "three" && nzchar(r$stats %||% "")) div(class = "c-about-res", tags$strong("Resultado: "), r$stats)))
 }
 
 # Tabla conjunta: «Una variable» con varias elegidas. Solo se explica lo que la tabla lleva (tipos y filas opcionales).
@@ -203,12 +198,6 @@ explain_cruces <- function(d, spec, r, pond) {
   tipos_filas <- vapply(r$cubo$filas, function(b) b$tipo, "")
   tipos_cols <- vapply(r$cubo$columnas, function(b) b$tipo, "")
   hay_mr <- "mr" %in% c(tipos_filas, tipos_cols)
-  etiquetas <- r$table[[1]][attr(r$table, "roles") %in% c("chi", "sig", "v")]     # las filas de prueba que hay
-  chi <- "Chi-cuadrado" %in% etiquetas; anova <- "F (ANOVA)" %in% etiquetas; sig <- "Sig." %in% etiquetas
-  v <- "V de Cramér" %in% etiquetas; eta <- "Eta" %in% etiquetas
-  marcas <- !is.null(attr(r$table, "sig_celdas"))
-  con_ast <- isTRUE(attr(r$table, "sig_ast"))
-  ponderado <- isTRUE(r$cubo$ponderado) && !isFALSE(spec$ponderado)
 
   lectura <- switch(estadistico,
     pct_col = paste0("Porcentajes <strong>verticales</strong>: dentro de cada bloque, cada columna suma 100 %. Para ver si hay relación, ",
@@ -218,34 +207,6 @@ explain_cruces <- function(d, spec, r, pond) {
     pct_tot = paste0("Porcentajes <strong>sobre el total</strong>: en cada cruce de una variable de las filas con una de las columnas, ",
                      "todas sus casillas juntas suman 100 %."),
     "Cada casilla es el número de casos (<strong>frecuencias</strong>).")
-  pruebas <- tagList(
-    if (chi || anova) ex_p("Cada prueba cruza una variable de las filas con una de las columnas, así que hay una por cada pareja; su ",
-                           "valor aparece bajo la primera categoría de la variable de las columnas."),
-    if (chi) ex_p("<strong>Chi-cuadrado (χ²)</strong>: compara la tabla de la pareja con la que habría si las dos variables no tuvieran nada ",
-                  "que ver: cuanto mayor, más se aleja de esa independencia.",
-                  if (ponderado) " Como los datos están ponderados, la p se calcula con la corrección de Rao-Scott, que tiene en cuenta los pesos."),
-    if (anova) ex_p("<strong>F (ANOVA)</strong>: en las variables numéricas, compara la diferencia entre las medias de las columnas con la ",
-                    "variación dentro de cada una."),
-    if (sig) ex_p("<strong>Sig.</strong>: la p, probabilidad de encontrar una relación así de grande por azar si no existiera. Con * es menor ",
-                  "que 0,05: la relación es <strong>estadísticamente significativa</strong>. <code>.a</code> indica que no se puede calcular",
-                  if (chi) "; <code>c</code> y <code>d</code>, que hay pocos casos esperados en algunas casillas y la prueba es menos fiable",
-                  "."),
-    if (v) ex_p("<strong>V de Cramér</strong>: fuerza de la relación, de 0 (ninguna) a 1 (total). Hasta 0,10 es muy débil, hasta 0,30 débil, ",
-                "hasta 0,50 moderada y por encima, fuerte."),
-    if (eta) ex_p("<strong>Eta</strong>: en las numéricas, la fuerza de la relación, de 0 (las medias de las columnas son iguales) a 1."),
-    if (estadistico == "pct_col" && hay_mr) ex_p("Los conjuntos de respuesta múltiple no llevan χ², porque sus opciones no se excluyen ",
-                                                  "entre sí."),
-    if (marcas) ex_p("Las casillas ", if (con_ast) "con <strong>asteriscos</strong>" else "en <strong>cursiva</strong>", " difieren ",
-                     attr(r$table, "sig_texto"), " más de lo que cabría esperar por azar",
-                     if (con_ast) paste0(" (* p < 0,05, ** p < 0,01, *** p < 0,001): en naranja si están por encima y en azul si están ",
-                                         "por debajo.")
-                     else " (p < 0,05). Pasa el ratón por una de ellas para saber si está por encima o por debajo."),
-    if ((chi || anova) && length(r$cubo$filas) * length(r$cubo$columnas) > 1) ex_p("Al hacer muchas pruebas a la vez, alguna puede salir ",
-      "significativa por puro azar: fíjate también en la fuerza de cada relación."),
-    if (estadistico != "pct_col" && any(tipos_cols != "mr")) {
-      ex_p("El chi-cuadrado, su significación y la V de Cramér se ven en los porcentajes verticales.")
-    } else if (!(chi || anova || sig || v || eta || marcas)) ex_p("Con las opciones elegidas, la tabla no lleva pruebas."))
-
   tagList(
     ex_sec("Qué se analiza",
       ex_p("Se cruza cada variable de las filas con cada variable de las columnas, de dos en dos.", pond),
@@ -267,7 +228,123 @@ explain_cruces <- function(d, spec, r, pond) {
         "Las variables <strong>numéricas</strong> no salen en esta vista: solo en los porcentajes verticales y en las frecuencias.")),
       if (length(spec$columnas) > 1) ex_p("Encima de la tabla se eligen las variables de las columnas que se ven; el Excel y el CSV ",
                                           "las llevan todas.")),
-    ex_sec("Los estadísticos", pruebas))
+    ex_sec("Los estadísticos", ex_pruebas(spec, r, estadistico)))
+}
+
+# Qué significan las pruebas y las marcas de una tabla amplia: solo las que la tabla lleva de verdad en la vista
+# elegida. Sirve para «Dos variables» y, con variable de control, para «Tres variables».
+ex_pruebas <- function(spec, r, estadistico) {
+  cubo <- r$cubo
+  control <- if (!is.null(cubo$control)) paste0("<strong>", htmltools::htmlEscape(cubo$control$label), "</strong>")
+  tipos_filas <- vapply(cubo$filas, function(b) b$tipo, "")
+  tipos_cols <- vapply(cubo$columnas, function(b) b$tipo, "")
+  hay_mr <- "mr" %in% c(tipos_filas, tipos_cols)
+  etiquetas <- r$table[[1]][attr(r$table, "roles") %in% c("chi", "sig", "v")]     # las filas de prueba que hay
+  chi <- "Chi-cuadrado" %in% etiquetas; anova <- "F (ANOVA)" %in% etiquetas; sig <- "Sig." %in% etiquetas
+  v <- "V de Cramér" %in% etiquetas; eta <- "Eta" %in% etiquetas
+  chi_i <- "Chi-cuadrado de interacción" %in% etiquetas; f_i <- "F de interacción" %in% etiquetas
+  sig_i <- "Sig. de la interacción" %in% etiquetas
+  dagas <- !is.null(attr(r$table, "inter_celdas"))
+  interaccion <- chi_i || f_i || sig_i || dagas
+  marcas <- !is.null(attr(r$table, "sig_celdas"))
+  con_ast <- isTRUE(attr(r$table, "sig_ast"))
+  ponderado <- isTRUE(cubo$ponderado) && !isFALSE(spec$ponderado)
+  n_pruebas <- length(cubo$filas) * length(cubo$columnas) * max(1, length(cubo$grupos))
+  # qué quieren decir «.a», «c» y «d» junto a una significación
+  avisos <- paste0(" <code>.a</code> indica que no se puede calcular",
+                   if (chi || chi_i) "; <code>c</code> y <code>d</code>, que hay pocos casos esperados en algunas casillas y la prueba es menos fiable",
+                   ".")
+
+  tagList(
+    if (chi || anova) {
+      if (is.null(control)) ex_p("Cada prueba cruza una variable de las filas con una de las columnas, así que hay una por cada pareja; su ",
+                                 "valor aparece bajo la primera categoría de la variable de las columnas.")
+      else ex_p("Cada prueba cruza una variable de las filas con una de las columnas <strong>solo con los casos de una categoría</strong> de ",
+                control, ": hay una por cada pareja y categoría, y su valor aparece en su bloque, bajo la primera categoría de la ",
+                "variable de las columnas.")
+    },
+    if (!is.null(control) && (chi || anova || marcas)) ex_p(
+      "Para saber qué papel tiene ", control, ", compara lo que ves en cada categoría con el cruce sin controlar (en «Dos ",
+      "variables»). Si la relación sigue parecida, no se debe a ", control, "; si se debilita o desaparece en todas, ", control,
+      " la explicaba (al menos en parte); y si es distinta de una categoría a otra, la modifica (hay <strong>interacción</strong>)."),
+    if (chi) ex_p("<strong>Chi-cuadrado (χ²)</strong>: compara la tabla de la pareja con la que habría si las dos variables no tuvieran nada ",
+                  "que ver: cuanto mayor, más se aleja de esa independencia.",
+                  if (ponderado) " Como los datos están ponderados, la p se calcula con la corrección de Rao-Scott, que tiene en cuenta los pesos."),
+    if (anova) ex_p("<strong>F (ANOVA)</strong>: en las variables numéricas, compara la diferencia entre las medias de las columnas con la ",
+                    "variación dentro de cada una."),
+    if (sig) ex_p("<strong>Sig.</strong>: la p, probabilidad de encontrar una relación así de grande por azar si no existiera. Con * es menor ",
+                  "que 0,05: la relación es <strong>estadísticamente significativa</strong>.", avisos),
+    if (v) ex_p("<strong>V de Cramér</strong>: fuerza de la relación, de 0 (ninguna) a 1 (total). Hasta 0,10 es muy débil, hasta 0,30 débil, ",
+                "hasta 0,50 moderada y por encima, fuerte."),
+    if (eta) ex_p("<strong>Eta</strong>: en las numéricas, la fuerza de la relación, de 0 (las medias de las columnas son iguales) a 1."),
+    if (estadistico == "pct_col" && hay_mr) ex_p("Los conjuntos de respuesta múltiple no llevan χ², porque sus opciones no se excluyen ",
+                                                  "entre sí."),
+    if (marcas) ex_p("Las casillas ", if (con_ast) "con <strong>asteriscos</strong>" else "en <strong>cursiva</strong>", " difieren ",
+                     attr(r$table, "sig_texto"), if (!is.null(control)) " (dentro de su bloque)",
+                     " más de lo que cabría esperar por azar",
+                     if (con_ast) paste0(" (* p < 0,05, ** p < 0,01, *** p < 0,001): en naranja si están por encima y en azul si están ",
+                                         "por debajo.")
+                     else " (p < 0,05). Pasa el ratón por una de ellas para saber si está por encima o por debajo."),
+    if (interaccion) ex_p("En el bloque <strong>Todos</strong> las pruebas no son las de dos variables, sino de <strong>interacción</strong>: ",
+                          "contrastan que la relación entre filas y columnas es igual en todas las categorías de ", control, "."),
+    if (chi_i) ex_p("<strong>Chi-cuadrado de interacción</strong>: compara los casos observados con los que habría si la relación fuera la ",
+                    "misma en todas las categorías (modelo log-lineal sin la interacción de las tres variables): cuanto mayor, más cambia ",
+                    "de una categoría a otra."),
+    if (f_i) ex_p("<strong>F de interacción</strong>: en las numéricas, contrasta si las diferencias de medias entre las columnas son las ",
+                  "mismas en todas las categorías (análisis de varianza)."),
+    if (sig_i) ex_p("<strong>Sig. de la interacción</strong>: la p de esa prueba. Con * (menor que 0,05) la relación <strong>cambia</strong> ",
+                    "según ", control, "; sin él, no hay pruebas de que cambie.", if (!sig) avisos),
+    if (dagas) ex_p("Las casillas ", if (con_ast) "con <strong>†</strong> (†† y †††: p < 0,01 y 0,001)" else "en <strong>cursiva</strong> del bloque «Todos»",
+                    " son aquellas en las que el exceso o defecto no es igual en todas las categorías."),
+    if (interaccion && isTRUE(spec$medio)) ex_p("Antes de las pruebas de interacción se ha sumado 0,5 a las casillas vacías, porque los ",
+                                                "modelos log-lineales se comportan peor con ceros."),
+    if (!is.null(control) && !interaccion && (chi || anova)) ex_p(
+      "Aunque la relación salga significativa en unas categorías y en otras no, eso <strong>no basta</strong> para decir que cambia ",
+      "(puede haber menos casos en unas). Para contrastarlo, muestra el bloque <strong>Todos</strong>."),
+    if ((chi || anova) && n_pruebas > 1) ex_p("Al hacer muchas pruebas a la vez, alguna puede salir significativa por puro azar: ",
+      "fíjate también en la fuerza de cada relación", if (interaccion) " y mira primero la prueba de toda la tabla antes que las casillas", "."),
+    if (estadistico != "pct_col" && any(tipos_cols != "mr")) {
+      ex_p("El chi-cuadrado, su significación", if (is.null(control)) " y la V de Cramér" else ", la V de Cramér y las pruebas de interacción",
+           " se ven en los porcentajes verticales.")
+    } else if (!(chi || anova || sig || v || eta || marcas || interaccion)) ex_p("Con las opciones elegidas, la tabla no lleva pruebas."))
+}
+
+# «Tres variables»: qué es cada estadístico de la tabla y, con una variable a cada lado, lo que sale en tus datos.
+explain_tres <- function(spec, r) {
+  estadistico <- spec$estadistico %||% c(col = "pct_col", row = "pct_row", total = "pct_tot")[[spec$pct %||% "col"]]
+  tagList(ex_pruebas(spec, r, estadistico), ex_valores_control(spec, r))
+}
+
+# La prueba de cada categoría de control, ya interpretada (con una variable en filas y una en columnas). Si la tabla
+# enseña el bloque «Todos», también la de interacción.
+ex_valores_control <- function(spec, r) {
+  cubo <- r$cubo
+  if (length(cubo$filas) != 1 || length(cubo$columnas) != 1) return(NULL)
+  f <- cubo$filas[[1]]; col <- cubo$columnas[[1]]
+  if (f$tipo == "mr" || col$tipo == "mr") return(NULL)
+  s <- if (isTRUE(cubo$ponderado) && !isFALSE(spec$ponderado)) "w" else "sp"
+  num <- f$tipo == "num"
+  poco <- function(z) if (z$marca %in% c("c", "d", "c,d")) " Hay pocos casos esperados en algunas casillas: la prueba es poco fiable."
+  pr <- lapply(cubo$grupos, function(g) g$filas[[1]]$cruces[[1]][[paste0("prueba_", s)]])
+  valida <- vapply(pr, function(z) !is.null(z) && !is.na(z$p), TRUE)
+  linea <- function(nivel) {
+    z <- pr[[nivel]]
+    tags$li(HTML(paste0("<strong>", htmltools::htmlEscape(nivel), "</strong>: ",
+      if (!valida[[nivel]]) "no se puede calcular." else paste0(
+        if (num) "F = " else "χ² = ", fmt_num(z$statistic), ", ", p_txt(z$p), ", ", if (num) "Eta = " else "V = ", fmt_num(z$v),
+        if (z$p < 0.05) paste0(": <strong>significativa</strong>", if (!num) paste0(", relación ", strength(z$v)))
+        else ": no significativa", ".", poco(z)))))
+  }
+  n_sig <- sum(vapply(pr[valida], function(z) z$p < 0.05, TRUE))
+  inter <- if (!identical(spec$todos %||% "no", "no")) cubo$inter$pruebas[[f$var]][[col$var]][[s]]$global
+  tagList(
+    ex_p("<strong>En tus datos</strong>, la relación es significativa en <strong>", n_sig, " de ", sum(valida),
+         "</strong> categorías de <strong>", htmltools::htmlEscape(cubo$control$label), "</strong>:"),
+    tags$ul(lapply(names(pr), linea)),
+    if (!is.null(inter) && !is.na(inter$p)) ex_p(
+      "<strong>Interacción</strong>: ", if (num) "F = " else "χ² = ", fmt_num(inter$statistic), ", ", p_txt(inter$p), ": ",
+      if (inter$p < 0.05) "la relación <strong>cambia</strong> de una categoría a otra."
+      else "<strong>no hay pruebas</strong> de que la relación cambie de una categoría a otra.", poco(inter)))
 }
 
 # Redes --------------------------------------------------------------------------------------------
