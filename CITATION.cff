@@ -14,6 +14,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24840373
     description: Todas las versiones (siempre la última)
+  - type: doi
+    value: 10.5281/zenodo.25666808
+    description: Versión 1.0.0
 repository-code: "https://github.com/cristinacalvolopez/caring2"
 url: "https://caring.usal.es/caring2/"
 keywords:

@@ -169,10 +169,11 @@ Europeo y el Ministerio de Economía y Empresa.
 
 ## Cómo citarlo
 
-Calvo-López, C. y Escobar, M. (2026). *caring2: Coincidencias en Encuestas* [Software].
-Zenodo. https://doi.org/10.5281/zenodo.24840373
+Calvo-López, C. y Escobar, M. (2026). *caring2: Coincidencias en Encuestas* (versión 1.0.0)
+[Software]. Zenodo. https://doi.org/10.5281/zenodo.25666808
 
-Este DOI lleva siempre a la última versión publicada. El botón «Cite this repository» de GitHub da la cita
+El DOI [10.5281/zenodo.24840373](https://doi.org/10.5281/zenodo.24840373) lleva siempre a
+la última versión publicada. El botón «Cite this repository» de GitHub da la cita
 en APA y BibTeX.
 
 ## Licencia
