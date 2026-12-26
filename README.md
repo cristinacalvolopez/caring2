@@ -160,7 +160,7 @@ Cabrera-Álvarez y Cristina Calvo-López.
 
 *caring2* se desarrolla en el proyecto PID2023-147358NB-I00 «CARING-SI: Gráficos de
 coincidencias y regresión para el estudio de la identidad», financiado por
-MICIU/AEI/10.13039/501100011033.
+MICIU/AEI/10.13039/501100011033 (Proyectos de Generación de Conocimiento 2023, 2024-2027).
 
 El *caring* original nació en el proyecto PGC2018-093755-B-I00 «NCA: Análisis reticular
 de coincidencias» (Ministerio de Ciencia e Innovación, 2019-2022) y contó también con
