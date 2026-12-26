@@ -111,6 +111,88 @@ window.t_ = function (s) {
     });
   });
 
+  // Al bajar por la página: cuando la franja del proyecto (nombre, Código R, Descargar datos…) queda tapada por
+  // la barra azul, el nombre del proyecto aparece junto al logo; y, si se ha bajado más de una pantalla y media,
+  // el botón «Volver arriba». El nombre abre un menú con las acciones de la franja (Código R, Descargar datos…).
+  var tr = function (s) { return typeof window.t_ === "function" ? window.t_(s) : s; };   // t_(): textos traducidos
+  var arriba = null, pendiente = false;
+  function alPrincipio() {
+    var suave = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    window.scrollTo({ top: 0, behavior: suave ? "smooth" : "auto" });
+    var main = document.getElementById("main");
+    if (main) main.focus({ preventScroll: true });
+  }
+  function revisarScroll() {
+    pendiente = false;
+    var bar = document.querySelector(".c-topbar-fixed");
+    if (!bar) return;
+    var alto = bar.getBoundingClientRect().height;
+    var proj = document.querySelector(".c-bar-proj-wrap"), franja = document.querySelector(".c-projectbar");
+    if (proj && franja) {
+      var nombre = ((franja.querySelector(".pname") || {}).textContent || "").trim();
+      var tapada = franja.getBoundingClientRect().bottom <= alto + 1;
+      var span = proj.querySelector(".c-bar-proj-name");
+      if (span.textContent !== nombre) span.textContent = nombre;
+      if (!(tapada && nombre) && !proj.hidden) {           // vuelve a verse la franja: se cierra el menú
+        var tg = proj.querySelector("[data-bs-toggle]");
+        if (window.bootstrap && tg) bootstrap.Dropdown.getOrCreateInstance(tg).hide();
+      }
+      proj.hidden = !(tapada && nombre);
+    }
+    if (!arriba) {
+      arriba = document.createElement("button");
+      arriba.type = "button"; arriba.className = "c-arriba"; arriba.hidden = true;
+      arriba.title = tr("Volver arriba"); arriba.setAttribute("aria-label", tr("Volver arriba"));
+      arriba.innerHTML = "<span aria-hidden=\"true\">↑</span>";
+      arriba.addEventListener("click", alPrincipio);
+      document.body.appendChild(arriba);
+    }
+    arriba.hidden = window.scrollY < window.innerHeight * 1.5 || !!document.querySelector(".c-public");
+  }
+  function pedirRevision() { if (!pendiente) { pendiente = true; window.requestAnimationFrame(revisarScroll); } }
+  window.addEventListener("scroll", pedirRevision, { passive: true });
+  window.addEventListener("resize", pedirRevision);
+  $(document).on("shiny:value shown.bs.tab", pedirRevision);
+  // Menú del proyecto en la barra: copia las acciones de la franja del proyecto y, al elegir una, pulsa
+  // la original (así sirven las descargas y los botones que solo aparecen en algunos proyectos).
+  function textoDe(el) {
+    var c = el.cloneNode(true);
+    c.querySelectorAll(".c-badge").forEach(function (b) { b.textContent = " (" + b.textContent + ")"; });
+    return c.textContent.replace(/\s+/g, " ").trim();
+  }
+  function rellenarMenusProyecto() {
+    var acc = document.querySelector(".c-projectbar .c-projectactions");
+    document.querySelectorAll(".c-menu-proj").forEach(function (ul) {
+      ul.innerHTML = "";
+      function li(hijo) { var l = document.createElement("li"); l.appendChild(hijo); ul.appendChild(l); }
+      function item(txt, fn, title) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "dropdown-item"; b.textContent = txt;
+        if (title) b.title = title;
+        b.addEventListener("click", fn); li(b);
+      }
+      function cabecera(txt) { var h = document.createElement("h6"); h.className = "dropdown-header"; h.textContent = txt; li(h); }
+      if (ul.closest(".c-bar-proj-wrap")) {
+        item(tr("Ir al principio del proyecto"), alPrincipio);
+        var hr = document.createElement("hr"); hr.className = "dropdown-divider"; li(hr);
+      } else cabecera(tr("Proyecto"));
+      if (!acc) return;
+      acc.querySelectorAll("button, a").forEach(function (el) {
+        if (el.closest(".dropdown-menu") || el.offsetParent === null) return;
+        if (el.classList.contains("dropdown-toggle")) {
+          var menu = el.parentElement.querySelector(".dropdown-menu");
+          if (!menu) return;
+          cabecera(textoDe(el));
+          menu.querySelectorAll(".dropdown-item").forEach(function (it) {
+            item(textoDe(it), function () { it.click(); }, it.title);
+          });
+        } else item(textoDe(el), function () { el.click(); }, el.title);
+      });
+      if (!ul.closest(".c-bar-proj-wrap")) { var hr2 = document.createElement("hr"); hr2.className = "dropdown-divider"; li(hr2); }
+    });
+  }
+  $(document).on("show.bs.dropdown", function (e) { if (e.target.closest && e.target.closest(".c-topbar")) rellenarMenusProyecto(); });
+
   // Quita ?verificar= / ?recuperar= de la barra de direcciones una vez usados.
   Shiny.addCustomMessageHandler("caring-clean-url", function (m) {
     if (window.history && window.history.replaceState) {
