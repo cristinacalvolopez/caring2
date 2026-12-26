@@ -23,7 +23,8 @@ caring_theme <- function() {
 #' @param ... otros argumentos para shiny::runApp
 #' @export
 run_app <- function(port = getOption("shiny.port"), launch.browser = interactive(), host = "127.0.0.1", ...) {
-  # en el ordenador de cada persona: se admiten sus archivos de R (ver formatos_r_permitidos())
+  # en el ordenador de cada persona: se admiten sus archivos de R (ver formatos_r_permitidos()) y se guardan
+  # copias de las redes e informes en HTML (ver caring_config())
   old <- options(caring2.local = TRUE)
   on.exit(options(old))
   shiny::runApp(caring_app(), port = port, launch.browser = launch.browser, host = host, ...)

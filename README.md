@@ -100,9 +100,10 @@ del usuario (`tools::R_user_dir("caring2", "data")`):
 | Archivos de cada proyecto | `storage/users/<usuario>/projects/<proyecto>/` |
 | Correos (en local no se envían) | `storage/correo/` |
 
-Además, cada red que se crea y cada informe que se exporta en HTML se guardan
-como copia en la carpeta **`caring/`** (en la raíz del programa), con la fecha y
-el título en el nombre. La carpeta se crea si no existe; nunca se borra ni se
+Además, en tu ordenador, cada red que se crea y cada informe que se exporta en HTML
+se guardan como copia en la carpeta **`caring/`** (en la raíz del programa), con la
+fecha y el título en el nombre. En un servidor no se guardan, porque llevan datos de
+los usuarios, salvo que se indique una carpeta con `CARING_HTML_DIR`. La carpeta se crea si no existe; nunca se borra ni se
 sobrescribe ningún archivo. Tampoco se sube a GitHub.
 
 Las contraseñas se guardan cifradas con Argon2 (nunca en claro). Los proyectos de
@@ -117,7 +118,7 @@ invitado se borran solos a las 24 horas.
 | `CARING_MAX_MB` | tamaño máximo por archivo (MB) hasta que se cambie en Administración | `200` |
 | `CARING_SECURE` | `true` si se sirve por https | `false` |
 | `CARING_BASE_URL` | dirección pública de la app (p. ej. `https://caring.usal.es/`). Con ella se escriben los enlaces de los correos (recuperar contraseña, verificar correo, invitaciones) y los enlaces públicos. **Ponla en cualquier servidor con correo**: sin ella se usa la dirección que dice el navegador, que un cliente malintencionado puede falsificar | — |
-| `CARING_HTML_DIR` | carpeta donde se guarda una copia de cada red y de cada informe HTML (nunca se borra ni se sobrescribe nada); vacía = no guardar | `./caring` |
+| `CARING_HTML_DIR` | carpeta donde se guarda una copia de cada red y de cada informe HTML (nunca se borra ni se sobrescribe nada) | en local, `./caring`; en un servidor, ninguna (no se guardan) |
 | `CARING_MAIL` | `console` guarda los correos en archivos; `smtp` los envía | `console` |
 | `CARING_SMTP_SERVER` | servidor SMTP, p. ej. `smtps://smtp.usal.es:465` | — |
 | `CARING_SMTP_USER` / `CARING_SMTP_PASSWORD` | credenciales SMTP (si hacen falta) | — |

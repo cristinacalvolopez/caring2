@@ -13,8 +13,9 @@
 #                    escriben los enlaces de los correos y los enlaces públicos; sin ella se usa la
 #                    que dice el navegador, que un cliente malintencionado puede falsificar. En un
 #                    servidor con correo (CARING_MAIL=smtp) hay que ponerla.
-#   CARING_HTML_DIR  carpeta donde se guarda una copia de cada red y de cada informe
-#                    en HTML (por defecto ./caring). Vacía = no guardar copias.
+#   CARING_HTML_DIR  carpeta donde se guarda una copia de cada red y de cada informe en HTML.
+#                    Sin ella, en local (run_app()/iniciar()) se guardan en ./caring y en el servidor
+#                    no se guardan: las copias llevan datos de los usuarios y nunca se borran.
 
 caring_config <- function() {
   storage <- Sys.getenv("CARING_STORAGE", file.path(getwd(), "storage"))
@@ -25,7 +26,7 @@ caring_config <- function() {
     max_mb = as.numeric(Sys.getenv("CARING_MAX_MB", "200")),
     secure_cookies = identical(tolower(Sys.getenv("CARING_SECURE", "false")), "true"),
     base_url = clean_base_url(Sys.getenv("CARING_BASE_URL", "")) %||% "",
-    html_dir = Sys.getenv("CARING_HTML_DIR", file.path(getwd(), "caring"))
+    html_dir = Sys.getenv("CARING_HTML_DIR", if (isTRUE(getOption("caring2.local"))) file.path(getwd(), "caring") else "")
   )
 }
 

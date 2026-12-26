@@ -41,3 +41,18 @@ test_that("run_app() marca la sesión como local mientras dura", {
   expect_true(run_app(launch.browser = FALSE))
   expect_null(getOption("caring2.local"))                  # al terminar, se quita
 })
+
+test_that("las copias HTML de redes e informes solo se guardan en local, salvo que se indique una carpeta", {
+  withr::local_envvar(CARING_HTML_DIR = NA)
+  withr::local_options(caring2.local = NULL)
+  expect_equal(caring_config()$html_dir, "")                              # servidor: no se guardan
+  f <- withr::local_tempfile(fileext = ".html"); writeLines("<p>red</p>", f)
+  expect_null(save_html_copy(f, "Red"))
+  withr::with_options(list(caring2.local = TRUE),
+    expect_equal(caring_config()$html_dir, file.path(getwd(), "caring")))  # local: ./caring
+  d <- withr::local_tempdir()
+  withr::with_envvar(c(CARING_HTML_DIR = d), {
+    expect_equal(caring_config()$html_dir, d)                              # con la variable, donde diga
+    expect_true(file.exists(save_html_copy(f, "Red")))
+  })
+})
