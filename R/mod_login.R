@@ -104,7 +104,7 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
       if (!identical(input$reg_pw, input$reg_pw2)) { msg$reg <- t_("Las contraseñas no coinciden."); return() }
       if (!isTRUE(input$reg_privacy)) { msg$reg <- t_("Tienes que aceptar la política de privacidad."); return() }
       if (!rate_try(con, "registro", ip = client_ip_session(session), correo = input$reg_email %||% "")) {
-        msg$reg <- rate_limit_msg; return()
+        msg$reg <- t_(rate_limit_msg); return()
       }
       verify <- isTRUE(get_setting(con, "verificar_correo"))
       r <- create_user(con, input$reg_email, input$reg_name, input$reg_pw,
@@ -132,7 +132,7 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
     observeEvent(input$do_forgot, {
       if (!valid_email(normalize_email(input$forgot_email %||% ""))) { msg$forgot <- t_("Escribe un correo válido."); return() }
       ok <- request_password_reset(con, input$forgot_email, base_url(), ip = client_ip_session(session))
-      msg$forgot <- if (isTRUE(ok)) t_("Si hay una cuenta con ese correo, te hemos enviado un enlace. Caduca en 1 hora.") else rate_limit_msg
+      msg$forgot <- if (isTRUE(ok)) t_("Si hay una cuenta con ese correo, te hemos enviado un enlace. Caduca en 1 hora.") else t_(rate_limit_msg)
     })
 
     observeEvent(input$do_reset, {
@@ -145,7 +145,7 @@ mod_login_server <- function(id, con, state, base_url, on_login) {
     })
 
     observeEvent(input$guest, {
-      if (!rate_try(con, "invitado", ip = client_ip_session(session))) { msg$login <- rate_limit_msg; return() }
+      if (!rate_try(con, "invitado", ip = client_ip_session(session))) { msg$login <- t_(rate_limit_msg); return() }
       id <- create_guest(con)
       on_login(get_user(con, id), FALSE)
     })

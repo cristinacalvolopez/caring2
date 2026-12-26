@@ -87,6 +87,7 @@ app_ui <- function(request) {
       tags$link(rel = "stylesheet", href = asset_url("caring.css")),
       tags$link(rel = "icon", href = asset_url("img/caring-icono.ico"), sizes = "any"),
       tags$link(rel = "icon", type = "image/svg+xml", href = asset_url("img/caring-icono.svg")),
+      script_idioma(lang),                       # antes de caring.js, que define t_() para JavaScript
       tags$script(src = asset_url("caring.js")),
       tags$script(src = asset_url("editor.js")),
       # dependencias que se usan dentro de uiOutput: se cargan desde el principio
@@ -164,7 +165,7 @@ app_server <- function(input, output, session) {
     if (!is.null(q[["ver"]]) || identical(state$page, "public")) return()
     if (!is.null(q$verificar)) {
       ok <- verify_email(con, q$verificar)
-      state$notice <- list(ok = ok, text = if (ok) "Correo confirmado. Ya puedes iniciar sesión." else "El enlace de confirmación no es válido o ya se usó.")
+      state$notice <- list(ok = ok, text = if (ok) t_("Correo confirmado. Ya puedes iniciar sesión.") else t_("El enlace de confirmación no es válido o ya se usó."))
       session$sendCustomMessage("caring-clean-url", list())
     }
     if (!is.null(q$recuperar)) {
@@ -223,7 +224,7 @@ app_server <- function(input, output, session) {
   output$page <- renderUI({
     page <- state$page
     state$login_version
-    if (page == "loading") return(div(class = "c-empty", style = "padding-top:30vh", c2("Cargando caring2…")))
+    if (page == "loading") return(div(class = "c-empty", style = "padding-top:30vh", c2(t_("Cargando caring2…"))))
     if (page == "public") return(public_page(state$public))
     if (page == "login" || is.null(state$user)) {
       return(mod_login_ui("login", notice = state$notice, reset_token = state$reset_token,
@@ -234,7 +235,7 @@ app_server <- function(input, output, session) {
     body <- switch(page,
       projects = mod_projects_ui("projects", user),
       project = mod_project_ui("project"),
-      admin = if (identical(user$rol, "admin")) mod_admin_ui("admin") else div(class = "c-main", "Sin permiso."),
+      admin = if (identical(user$rol, "admin")) mod_admin_ui("admin") else div(class = "c-main", t_("Sin permiso.")),
       account = mod_account_ui("account", user))
     div(style = "min-height:100vh; display:flex; flex-direction:column",
       skip_link(),
@@ -260,10 +261,10 @@ app_server <- function(input, output, session) {
   observeEvent(input$nav_register, state$page <- "account")
   observeEvent(input$nav_logout, {
     if (identical(state$user$rol, "invitado")) {
-      showModal(modalDialog(title = "Salir del modo invitado", easyClose = TRUE,
-        p("Si sales ahora perderás tus proyectos de invitado. Para conservarlos, crea una cuenta."),
-        footer = tagList(actionButton("logout_register", "Crear cuenta", class = "btn-primary"),
-                         actionButton("logout_ok", "Salir igualmente", class = "btn-danger-c"))))
+      showModal(modalDialog(title = t_("Salir del modo invitado"), easyClose = TRUE,
+        p(t_("Si sales ahora perderás tus proyectos de invitado. Para conservarlos, crea una cuenta.")),
+        footer = tagList(actionButton("logout_register", t_("Crear cuenta"), class = "btn-primary"),
+                         actionButton("logout_ok", t_("Salir igualmente"), class = "btn-danger-c"))))
     } else do_logout()
   })
   observeEvent(input$logout_register, { removeModal(); state$page <- "account" })
@@ -279,17 +280,17 @@ app_server <- function(input, output, session) {
     pid <- state$share_project$id
     req(pid, identical(project_access(con, state$user$id, pid), "propietario"))
     if (identical(state$user$rol, "invitado")) {
-      return(showNotification("Crea una cuenta para poder compartir proyectos.", type = "error"))
+      return(showNotification(t_("Crea una cuenta para poder compartir proyectos."), type = "error"))
     }
     session$userData$share_pid <- pid
-    showModal(modalDialog(title = paste("Compartir «", get_project(con, pid)$nombre, "»"), easyClose = TRUE,
-      textInput("share_email", "Correo de la persona", placeholder = "nombre@ejemplo.com"),
+    showModal(modalDialog(title = t_("Compartir «%s»", get_project(con, pid)$nombre), easyClose = TRUE,
+      textInput("share_email", t_("Correo de la persona"), placeholder = t_("nombre@ejemplo.com")),
       div(class = "d-flex gap-2 align-items-end",
-        div(style = "flex:1", selectInput("share_perm", "Permiso", c("Lector" = "lector", "Editor" = "editor"))),
-        actionButton("share_add", "Añadir", class = "btn-primary mb-3")),
-      p(class = "c-hint", c2("Los lectores pueden ver y explorar el proyecto. Los editores también pueden cambiar los datos y los informes. La persona debe tener cuenta en caring2.")),
+        div(style = "flex:1", selectInput("share_perm", t_("Permiso"), t_n(c("Lector" = "lector", "Editor" = "editor")))),
+        actionButton("share_add", t_("Añadir"), class = "btn-primary mb-3")),
+      p(class = "c-hint", c2(t_("Los lectores pueden ver y explorar el proyecto. Los editores también pueden cambiar los datos y los informes. La persona debe tener cuenta en caring2."))),
       uiOutput("share_list"),
-      footer = modalButton("Cerrar")))
+      footer = modalButton(t_("Cerrar"))))
   })
   share_v <- reactiveVal(0)
   output$share_list <- renderUI({
@@ -297,10 +298,10 @@ app_server <- function(input, output, session) {
     pid <- session$userData$share_pid
     req(pid)
     m <- project_members(con, pid)
-    if (!nrow(m)) return(p(class = "c-hint", "Todavía no lo has compartido con nadie."))
+    if (!nrow(m)) return(p(class = "c-hint", t_("Todavía no lo has compartido con nadie.")))
     tags$ul(class = "list-unstyled", lapply(seq_len(nrow(m)), function(i) tags$li(class = "d-flex justify-content-between mb-2",
-      span(m$nombre[i], span(class = "small-2", paste0(" · ", m$email[i], " · ", m$permiso[i]))),
-      tags$a(href = "#", onclick = sprintf("caringAction('share_remove', '%s', 'remove', event)", m$id[i]), "quitar"))))
+      span(m$nombre[i], span(class = "small-2", paste0(" · ", m$email[i], " · ", t_(m$permiso[i])))),
+      tags$a(href = "#", onclick = sprintf("caringAction('share_remove', '%s', 'remove', event)", m$id[i]), t_("quitar")))))
   })
   share_owner <- function() {
     pid <- session$userData$share_pid
@@ -321,11 +322,11 @@ app_server <- function(input, output, session) {
 
   # Ayuda y privacidad -----------------------------------------------------------------------
   observeEvent(input$show_privacy, {
-    showModal(modalDialog(title = "Privacidad", easyClose = TRUE, privacy_text(), footer = modalButton("Cerrar")))
+    showModal(modalDialog(title = t_("Privacidad"), easyClose = TRUE, privacy_text(), footer = modalButton(t_("Cerrar"))))
   })
   observeEvent(input$show_help, {
-    showModal(modalDialog(title = c2("Cómo funciona caring2"), size = "l", easyClose = TRUE, help_text(),
-      footer = tagList(actionButton("tour_start", "Ver la visita guiada", class = "btn-outline-primary"), modalButton("Cerrar"))))
+    showModal(modalDialog(title = c2(t_("Cómo funciona caring2")), size = "l", easyClose = TRUE, help_text(),
+      footer = tagList(actionButton("tour_start", t_("Ver la visita guiada"), class = "btn-outline-primary"), modalButton(t_("Cerrar")))))
   })
   observeEvent(input$tour_start, {
     removeModal()
@@ -354,35 +355,35 @@ app_server <- function(input, output, session) {
 help_text <- function() {
   tagList(
     tags$ol(
-      tags$li(tags$strong("Datos. "), "Sube tu archivo (SPSS, Stata, R, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. ",
-              c2("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios.")),
-      tags$li(tags$strong("Tablas. "), c2("Elige una, dos o tres variables para describirlas o cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística.")),
-      tags$li(tags$strong("Análisis. "), "Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta."),
-      tags$li(tags$strong("Informes. "), "Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML.")
+      tags$li(tags$strong(t_("Datos. ")), t_("Sube tu archivo (SPSS, Stata, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. "),
+              c2(t_("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios."))),
+      tags$li(tags$strong(t_("Tablas. ")), c2(t_("Elige una, dos o tres variables para describirlas o cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística."))),
+      tags$li(tags$strong(t_("Análisis. ")), t_("Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta.")),
+      tags$li(tags$strong(t_("Informes. ")), t_("Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML."))
     ),
-    tags$h3(class = "c-help-h", "Tablas"),
+    tags$h3(class = "c-help-h", t_("Tablas")),
     tags$ul(
-      tags$li(tags$strong("Una variable. "), "Su distribución, con gráfico y tabla. Si eliges varias, salen todas en una tabla conjunta, una detrás de otra y sin gráfico."),
-      tags$li(tags$strong("Dos variables. "), "Su cruce, con gráfico, tabla y prueba estadística. Con varias en filas o en columnas sale una tabla amplia, sin gráfico, que cruza cada una de las filas con cada una de las columnas: ",
-              "puedes ver porcentajes verticales, horizontales, sobre el total o frecuencias. Las pruebas (χ², significación y V de Cramér) van con los verticales."),
-      tags$li(tags$strong("Tres variables. "), "La variable de control abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos, y si no caben hay una pestaña por categoría. ",
-              "El bloque «Todos», opcional, contrasta si la relación es igual en todas las categorías. El gráfico solo sale con una variable en filas y otra en columnas."),
-      tags$li(tags$strong("Opciones. "), "Puedes ordenar las categorías por frecuencia (solo cambia la vista), ponderar y elegir si las variables se nombran por su etiqueta, por su nombre o por ambos."),
-      tags$li(tags$strong("Resultados. "), "«Sobre tus datos» explica lo que estás viendo. La tabla se descarga en CSV (la conjunta y las amplias, también en Excel). ",
-              "Al informe va lo que se ve en pantalla; el Excel y el CSV de las tablas amplias llevan todas las variables de columna y categorías de control.")),
-    tags$h3(class = "c-help-h", "Organizar las variables"),
+      tags$li(tags$strong(t_("Una variable. ")), t_("Su distribución, con gráfico y tabla. Si eliges varias, salen todas en una tabla conjunta, una detrás de otra y sin gráfico.")),
+      tags$li(tags$strong(t_("Dos variables. ")), t_("Su cruce, con gráfico, tabla y prueba estadística. Con varias en filas o en columnas sale una tabla amplia, sin gráfico, que cruza cada una de las filas con cada una de las columnas: "),
+              t_("puedes ver porcentajes verticales, horizontales, sobre el total o frecuencias. Las pruebas (χ², significación y V de Cramér) van con los verticales.")),
+      tags$li(tags$strong(t_("Tres variables. ")), t_("La variable de control abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos, y si no caben hay una pestaña por categoría. "),
+              t_("El bloque «Todos», opcional, contrasta si la relación es igual en todas las categorías. El gráfico solo sale con una variable en filas y otra en columnas.")),
+      tags$li(tags$strong(t_("Opciones. ")), t_("Puedes ordenar las categorías por frecuencia (solo cambia la vista), ponderar y elegir si las variables se nombran por su etiqueta, por su nombre o por ambos.")),
+      tags$li(tags$strong(t_("Resultados. ")), t_("«Sobre tus datos» explica lo que estás viendo. La tabla se descarga en CSV (la conjunta y las amplias, también en Excel). "),
+              t_("Al informe va lo que se ve en pantalla; el Excel y el CSV de las tablas amplias llevan todas las variables de columna y categorías de control."))),
+    tags$h3(class = "c-help-h", t_("Organizar las variables")),
     tags$ul(
-      tags$li(tags$strong("Elegir varias. "), "En la lista de Datos, marca las casillas: aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas."),
-      tags$li(tags$strong("Grupos. "), "Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Tablas, Análisis y las herramientas, para elegir un grupo entero de una vez. No cambian los datos."),
-      tags$li(tags$strong("Ocultar. "), "Una variable oculta sigue en los datos, pero no aparece en las listas de los análisis. No es lo mismo que eliminarla."),
-      tags$li(tags$strong("Renombrar y ordenar. "), "En Herramientas: renombra muchas variables con una expresión regular (con vista previa antes de aplicar) y ordénalas arrastrándolas, de la A a la Z, por grupos…"),
-      tags$li(tags$strong("Respuesta múltiple. "), "Con «+ Conjunto de respuesta múltiple», en Datos, juntas las variables de una pregunta en la que se puede marcar más de una opción ",
-              "(una variable por opción, una por mención o un texto con separador) para analizarlas en Tablas y en Análisis. Con una variable por opción eliges qué categorías cuentan como «marcado» ",
-              "y puedes añadir «Ninguno» y «NS/NC». Después se pueden cambiar los nombres y el orden de las opciones, o juntar varias."),
-      tags$li("Todo queda en el historial, se puede quitar y aparece en el script de R.")),
-    p(class = "c-hint", "Las redes se calculan con el paquete de R netCoin, del proyecto netCoin de la Universidad de Salamanca. ",
-      "Más información en ", tags$a(href = "https://sociocav.usal.es/me/Galerias/", target = "_blank", rel = "noopener", "sociocav.usal.es/me/Galerias"),
-      ". Dudas y sugerencias: ", tags$a(href = "mailto:gas@usal.es", "gas@usal.es"), ".")
+      tags$li(tags$strong(t_("Elegir varias. ")), t_("En la lista de Datos, marca las casillas: aparece una barra para añadirlas a un grupo, ocultarlas, renombrarlas, moverlas o eliminarlas.")),
+      tags$li(tags$strong(t_("Grupos. ")), t_("Reúne las variables que van juntas; una variable puede estar en varios grupos. Sirven para filtrar la lista y, en Tablas, Análisis y las herramientas, para elegir un grupo entero de una vez. No cambian los datos.")),
+      tags$li(tags$strong(t_("Ocultar. ")), t_("Una variable oculta sigue en los datos, pero no aparece en las listas de los análisis. No es lo mismo que eliminarla.")),
+      tags$li(tags$strong(t_("Renombrar y ordenar. ")), t_("En Herramientas: renombra muchas variables con una expresión regular (con vista previa antes de aplicar) y ordénalas arrastrándolas, de la A a la Z, por grupos…")),
+      tags$li(tags$strong(t_("Respuesta múltiple. ")), t_("Con «+ Conjunto de respuesta múltiple», en Datos, juntas las variables de una pregunta en la que se puede marcar más de una opción "),
+              t_("(una variable por opción, una por mención o un texto con separador) para analizarlas en Tablas y en Análisis. Con una variable por opción eliges qué categorías cuentan como «marcado» "),
+              t_("y puedes añadir «Ninguno» y «NS/NC». Después se pueden cambiar los nombres y el orden de las opciones, o juntar varias.")),
+      tags$li(t_("Todo queda en el historial, se puede quitar y aparece en el script de R."))),
+    p(class = "c-hint", t_("Las redes se calculan con el paquete de R netCoin, del proyecto netCoin de la Universidad de Salamanca. "),
+      t_("Más información en "), tags$a(href = "https://sociocav.usal.es/me/Galerias/", target = "_blank", rel = "noopener", "sociocav.usal.es/me/Galerias"),
+      t_(". Dudas y sugerencias: "), tags$a(href = "mailto:gas@usal.es", "gas@usal.es"), ".")
   )
 }
 
@@ -391,8 +392,8 @@ public_page <- function(pub) {
   if (is.null(pub) || isTRUE(pub$error)) {
     return(tags$main(class = "c-empty", style = "padding-top:22vh",
       tags$img(src = "caring/img/caring-logo-azul.png", alt = "caring2", style = "height:36px"),
-      tags$h1(style = "font-size:24px;margin-top:18px", "Este enlace no está disponible"),
-      p("Puede que lo hayan anulado o que el documento se haya borrado. Pide un enlace nuevo a quien te lo envió.")))
+      tags$h1(style = "font-size:24px;margin-top:18px", t_("Este enlace no está disponible")),
+      p(t_("Puede que lo hayan anulado o que el documento se haya borrado. Pide un enlace nuevo a quien te lo envió."))))
   }
   f <- tempfile(fileext = ".html")
   on.exit(unlink(f))
@@ -403,7 +404,7 @@ public_page <- function(pub) {
     div(class = "c-public-bar",
       tags$img(src = "caring/img/caring-logo-blanco.png", alt = "caring2", style = "height:22px"),
       span(class = "c-public-title", pub$doc$title),
-      span(class = "small-2", if (slides) "Presentación · usa las flechas o haz clic para avanzar" else "Informe · solo lectura")),
+      span(class = "small-2", if (slides) t_("Presentación · usa las flechas o haz clic para avanzar") else t_("Informe · solo lectura"))),
     # aislado de la aplicación: el documento no puede leer nada de la página que lo contiene
     tags$iframe(class = "c-public-frame", srcdoc = html, title = pub$doc$title, sandbox = "allow-scripts"))
 }

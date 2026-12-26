@@ -18,7 +18,7 @@ valid_email <- function(x) {
 }
 
 password_problem <- function(pw) {
-  if (!is.character(pw) || nchar(pw) < 10) return("La contraseña debe tener al menos 10 caracteres.")
+  if (!is.character(pw) || nchar(pw) < 10) return(t_("La contraseña debe tener al menos 10 caracteres."))
   NULL
 }
 
@@ -37,11 +37,11 @@ get_user_by_email <- function(con, email) {
 # Crea un usuario. Devuelve list(ok, id | error).
 create_user <- function(con, email, nombre, password, rol = "usuario", estado = "activo") {
   email <- normalize_email(email)
-  if (!valid_email(email)) return(list(ok = FALSE, error = "El correo no es válido."))
+  if (!valid_email(email)) return(list(ok = FALSE, error = t_("El correo no es válido.")))
   p <- password_problem(password)
   if (!is.null(p)) return(list(ok = FALSE, error = p))
   if (!is.null(get_user_by_email(con, email))) {
-    return(list(ok = FALSE, error = "Ya existe una cuenta con ese correo."))
+    return(list(ok = FALSE, error = t_("Ya existe una cuenta con ese correo.")))
   }
   id <- new_id()
   db_run(con, "INSERT INTO users (id, email, nombre, password_hash, rol, estado, creado)
@@ -62,11 +62,11 @@ create_guest <- function(con) {
 # Convierte una cuenta de invitado en cuenta propia: conserva sus proyectos.
 convert_guest <- function(con, id, email, nombre, password, estado = "activo") {
   email <- normalize_email(email)
-  if (!valid_email(email)) return(list(ok = FALSE, error = "El correo no es válido."))
+  if (!valid_email(email)) return(list(ok = FALSE, error = t_("El correo no es válido.")))
   p <- password_problem(password)
   if (!is.null(p)) return(list(ok = FALSE, error = p))
   if (!is.null(get_user_by_email(con, email))) {
-    return(list(ok = FALSE, error = "Ya existe una cuenta con ese correo."))
+    return(list(ok = FALSE, error = t_("Ya existe una cuenta con ese correo.")))
   }
   db_run(con, "UPDATE users SET email = ?, nombre = ?, password_hash = ?, rol = 'usuario', estado = ?
                WHERE id = ? AND rol = 'invitado'",
@@ -88,13 +88,13 @@ revert_guest <- function(con, id) {
 #   Además, `ip` limita los fallos por conexión (R/limites.R): da igual a qué cuentas se pruebe.
 login_user <- function(con, email, password, ip = NULL) {
   if (!is.null(ip) && rate_blocked(con, "login", ip = ip)) {
-    return(list(ok = FALSE, error = rate_limit_msg))
+    return(list(ok = FALSE, error = t_(rate_limit_msg)))
   }
   u <- get_user_by_email(con, email)
-  fail <- list(ok = FALSE, error = "Correo o contraseña incorrectos.")
+  fail <- list(ok = FALSE, error = t_("Correo o contraseña incorrectos."))
   if (is.null(u)) { if (!is.null(ip)) rate_record(con, "login", ip = ip); return(fail) }
   if (!is.na(u$bloqueado_hasta) && parse_utc(u$bloqueado_hasta) > Sys.time()) {
-    return(list(ok = FALSE, error = "Demasiados intentos fallidos. Prueba de nuevo en unos minutos."))
+    return(list(ok = FALSE, error = t_("Demasiados intentos fallidos. Prueba de nuevo en unos minutos.")))
   }
   if (!check_password(u$password_hash, password)) {
     n <- u$intentos_fallidos + 1
@@ -106,10 +106,10 @@ login_user <- function(con, email, password, ip = NULL) {
     return(fail)
   }
   if (u$estado == "bloqueado") {
-    return(list(ok = FALSE, error = "Esta cuenta está bloqueada. Contacta con el equipo de caring2."))
+    return(list(ok = FALSE, error = t_("Esta cuenta está bloqueada. Contacta con el equipo de caring2.")))
   }
   if (u$estado == "pendiente") {
-    return(list(ok = FALSE, error = "Tienes que verificar tu correo antes de entrar. Revisa tu bandeja de entrada."))
+    return(list(ok = FALSE, error = t_("Tienes que verificar tu correo antes de entrar. Revisa tu bandeja de entrada.")))
   }
   db_run(con, "UPDATE users SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = ? WHERE id = ?",
          list(now_utc(), u$id))
@@ -156,12 +156,12 @@ delete_other_sessions <- function(con, user_id, keep_token = NULL) {
 # (si alguien tenía la contraseña vieja, deja de tener acceso). `keep_token` es la sesión actual.
 change_password <- function(con, user_id, old, new, new2 = new, keep_token = NULL) {
   u <- get_user(con, user_id)
-  if (is.null(u)) return(list(ok = FALSE, error = "La cuenta no existe."))
+  if (is.null(u)) return(list(ok = FALSE, error = t_("La cuenta no existe.")))
   if (!check_password(u$password_hash, old %||% "")) {
     audit(con, u$id, "cambio_contraseña_fallido")
-    return(list(ok = FALSE, error = "La contraseña actual no es correcta."))
+    return(list(ok = FALSE, error = t_("La contraseña actual no es correcta.")))
   }
-  if (!identical(new, new2)) return(list(ok = FALSE, error = "Las contraseñas nuevas no coinciden."))
+  if (!identical(new, new2)) return(list(ok = FALSE, error = t_("Las contraseñas nuevas no coinciden.")))
   p <- password_problem(new)
   if (!is.null(p)) return(list(ok = FALSE, error = p))
   db_run(con, "UPDATE users SET password_hash = ? WHERE id = ?", list(hash_password(new), u$id))
@@ -196,9 +196,9 @@ request_password_reset <- function(con, email, base_url = "", ip = NULL) {
   # queda en el registro de auditoría y en la consola del servidor.
   if (!is.null(u) && u$rol != "invitado") {
     tk <- create_token(con, u$id, "recuperar", hours = 1)
-    ok <- isTRUE(send_mail(u$email, "caring2: recuperar contraseña",
-              paste0("Hola ", u$nombre, ",\n\nPara elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n",
-                     base_url, "?recuperar=", tk, "\n\nSi no lo has pedido tú, ignora este mensaje.")))
+    ok <- isTRUE(send_mail(u$email, t_("caring2: recuperar contraseña"),
+              t_("Hola %s,\n\nPara elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n%s\n\nSi no lo has pedido tú, ignora este mensaje.",
+                 u$nombre, paste0(base_url, "?recuperar=", tk))))
     audit(con, u$id, if (ok) "recuperar_solicitado" else "recuperar_correo_fallido")
   }
   invisible(TRUE)
@@ -208,7 +208,7 @@ reset_password <- function(con, token, password) {
   p <- password_problem(password)
   if (!is.null(p)) return(list(ok = FALSE, error = p))
   uid <- use_token(con, token, "recuperar")
-  if (is.null(uid)) return(list(ok = FALSE, error = "El enlace no es válido o ha caducado."))
+  if (is.null(uid)) return(list(ok = FALSE, error = t_("El enlace no es válido o ha caducado.")))
   db_run(con, "UPDATE users SET password_hash = ?, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?",
          list(hash_password(password), uid))
   db_run(con, "DELETE FROM sessions WHERE user_id = ?", list(uid))
@@ -219,9 +219,8 @@ reset_password <- function(con, token, password) {
 send_verification <- function(con, user_id, base_url = "") {
   u <- get_user(con, user_id)
   tk <- create_token(con, user_id, "verificar", hours = 48)
-  isTRUE(send_mail(u$email, "caring2: confirma tu correo",
-            paste0("Hola ", u$nombre, ",\n\nConfirma tu cuenta abriendo este enlace:\n",
-                   base_url, "?verificar=", tk, "\n")))
+  isTRUE(send_mail(u$email, t_("caring2: confirma tu correo"),
+            t_("Hola %s,\n\nConfirma tu cuenta abriendo este enlace:\n%s\n", u$nombre, paste0(base_url, "?verificar=", tk))))
 }
 
 verify_email <- function(con, token) {

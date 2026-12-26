@@ -6,7 +6,7 @@ textos_t <- function() {
     l <- readLines(f, warn = FALSE, encoding = "UTF-8")
     l <- paste(l[!grepl("^\\s*#", l)], collapse = "\n")                    # sin los comentarios
     m <- regmatches(l, gregexpr('\\bt_\\("((?:[^"\\\\]|\\\\.)*)"', l, perl = TRUE))[[1]]
-    gsub('\\\\"', '"', sub('^t_\\("(.*)"$', "\\1", m))
+    vapply(sub("^t_\\(", "", m), function(s) eval(parse(text = s, encoding = "UTF-8")), "")  # como lo lee R: \n, \" …
   }))
   unique(x)
 }
@@ -21,6 +21,21 @@ test_that("todos los textos de t_() están traducidos al inglés, con las mismas
   distintos <- d$es[huecos(d$es) != huecos(d$en)]
   expect_equal(length(distintos), 0, info = paste("Partes variables distintas:", paste(distintos, collapse = " | ")))
   expect_true(all(nzchar(d$en)))
+})
+
+test_that("los textos de t_() de JavaScript (www/caring.js y www/editor.js) también están traducidos", {
+  d <- utils::read.csv(app_file("i18n", "en.csv"), encoding = "UTF-8", colClasses = "character")
+  x <- unlist(lapply(c("caring.js", "editor.js"), function(f) {
+    l <- paste(readLines(app_file("www", f), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    l <- gsub("(^|\n)\\s*//[^\n]*", "\\1", l)                                  # sin los comentarios
+    # t_("…") y t_(a ? "…" : "…")
+    m <- regmatches(l, gregexpr('\\bt_\\(([^()"]*\\?\\s*)?"(?:[^"\\\\]|\\\\.)*"(\\s*:\\s*"(?:[^"\\\\]|\\\\.)*")?', l, perl = TRUE))[[1]]
+    unlist(lapply(regmatches(m, gregexpr('"(?:[^"\\\\]|\\\\.)*"', m, perl = TRUE)), function(s) vapply(s, jsonlite::fromJSON, "")))
+  }))
+  faltan <- setdiff(unique(x), c(d$es, "texto en español"))
+  expect_equal(length(faltan), 0, info = paste("Sin traducir:", paste(faltan, collapse = " | ")))
+  withr::with_options(list(caring2.idioma = "en"), expect_match(as.character(script_idioma("en")), "Saved", fixed = TRUE))
+  expect_null(script_idioma("es"))
 })
 
 test_that("t_() traduce según el idioma y deja el español como está", {

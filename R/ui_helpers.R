@@ -18,28 +18,28 @@ topbar <- function(user, active = "projects", steps = NULL) {
   en_menu <- function(id, texto) tags$li(class = "c-solo-estrecho",
     tags$button(type = "button", class = "dropdown-item", onclick = sprintf("document.getElementById('%s').click()", id), texto))
   tags$header(class = paste("c-topbar", if (!is.null(steps)) "c-topbar-fixed"),
-    actionLink("nav_home", logo_img(), `aria-label` = "caring, mis proyectos"),
+    actionLink("nav_home", logo_img(), `aria-label` = t_("caring, mis proyectos")),
     steps,
     div(class = "c-nav",
-      if (guest) span(class = "c-guest-badge", "Modo invitado · ",
-                      actionLink("nav_register", tagList("crea una cuenta", span(class = "c-largo", "para guardar")))),
-      actionLink("nav_projects", "Mis proyectos", class = paste("c-navlink", if (active == "projects") "active")),
+      if (guest) span(class = "c-guest-badge", t_("Modo invitado · "),
+                      actionLink("nav_register", tagList(t_("crea una cuenta"), span(class = "c-largo", t_("para guardar"))))),
+      actionLink("nav_projects", t_("Mis proyectos"), class = paste("c-navlink", if (active == "projects") "active")),
       if (identical(user$rol, "admin"))
-        actionLink("nav_admin", "Administración", class = paste("c-navlink", if (active == "admin") "active")),
-      tags$a(href = "#", id = "nav_help", class = "c-navlink", onclick = "Shiny.setInputValue('show_help', Date.now()); return false;", "Ayuda"),
+        actionLink("nav_admin", t_("Administración"), class = paste("c-navlink", if (active == "admin") "active")),
+      tags$a(href = "#", id = "nav_help", class = "c-navlink", onclick = "Shiny.setInputValue('show_help', Date.now()); return false;", t_("Ayuda")),
       div(class = "dropdown",
         tags$button(class = "c-avatar", type = "button", `data-bs-toggle` = "dropdown",
-                    `aria-expanded` = "false", `aria-label` = "Mi cuenta",
+                    `aria-expanded` = "false", `aria-label` = t_("Mi cuenta"),
                     if (guest) "?" else initials(user$nombre)),
         tags$ul(class = "dropdown-menu dropdown-menu-end",
           tags$li(tags$span(class = "dropdown-item-text fw-bold", user$nombre %||% "")),
           if (!guest) tags$li(tags$span(class = "dropdown-item-text small-2", user$email)),
           tags$li(tags$hr(class = "dropdown-divider")),
-          if (!is.null(steps)) tagList(en_menu("nav_projects", "Mis proyectos"),
-                                       if (identical(user$rol, "admin")) en_menu("nav_admin", "Administración"),
-                                       en_menu("nav_help", "Ayuda")),
-          tags$li(actionLink("nav_account", if (guest) "Crear cuenta" else "Mi cuenta", class = "dropdown-item")),
-          tags$li(actionLink("nav_logout", "Cerrar sesión", class = "dropdown-item"))
+          if (!is.null(steps)) tagList(en_menu("nav_projects", t_("Mis proyectos")),
+                                       if (identical(user$rol, "admin")) en_menu("nav_admin", t_("Administración")),
+                                       en_menu("nav_help", t_("Ayuda"))),
+          tags$li(actionLink("nav_account", if (guest) t_("Crear cuenta") else t_("Mi cuenta"), class = "dropdown-item")),
+          tags$li(actionLink("nav_logout", t_("Cerrar sesión"), class = "dropdown-item"))
         )
       )
     )
@@ -47,15 +47,16 @@ topbar <- function(user, active = "projects", steps = NULL) {
 }
 
 # Enlace para saltar la barra superior e ir directo al contenido (aparece al pulsar Tab).
-skip_link <- function() tags$a(class = "c-skip", href = "#main", "Saltar al contenido")
+skip_link <- function() tags$a(class = "c-skip", href = "#main", t_("Saltar al contenido"))
 
 footer_bar <- function() {
   tags$footer(class = "c-footer",
-    span("© 2026 proyecto netCoin · Universidad de Salamanca"),
-    span(tags$a(href = "https://sociocav.usal.es/me/Galerias/", target = "_blank", rel = "noopener", "El proyecto"),
-         " · ", tags$a(href = "mailto:gas@usal.es", "Contacto: gas@usal.es"),
+    span(t_("© 2026 proyecto netCoin · Universidad de Salamanca")),
+    span(tags$a(href = "https://sociocav.usal.es/me/Galerias/", target = "_blank", rel = "noopener", t_("El proyecto")),
+         " · ", tags$a(href = "mailto:gas@usal.es", t_("Contacto: %s", "gas@usal.es")),
          " · ", tags$a(href = "#", onclick = "Shiny.setInputValue('show_privacy', Date.now()); return false;",
-                       "Privacidad"))
+                       t_("Privacidad")),
+         " · ", selector_idioma())
   )
 }
 
@@ -65,11 +66,11 @@ step_defs <- c(datos = "Datos", explorar = "Tablas", redes = "Análisis", inform
 datos_vistas <- c("Variables" = "variables", "Tabla de casos" = "casos", "Filtrar casos" = "filtro", "Revisar" = "revisar")
 explorar_modos <- c("Una variable" = "one", "Dos variables" = "two", "Tres variables" = "three")
 step_options <- function(paso) {
-  switch(paso,
+  t_n(switch(paso,
     datos = datos_vistas,
     explorar = explorar_modos,
     redes = stats::setNames(names(net_types), vapply(net_types, function(x) x$titulo, "")),
-    informes = c("Nuevas diapositivas" = "slides", "Nuevo informe" = "report"))
+    informes = c("Nuevas diapositivas" = "slides", "Nuevo informe" = "report")))
 }
 
 # Pasos del proyecto en la barra azul. Al pulsar uno se va a él y se despliegan sus opciones (entrada
@@ -79,7 +80,7 @@ steps_nav <- function(active = "datos", input_id = "project-step", docs_output =
   items <- list()
   for (i in seq_along(step_defs)) {
     key <- names(step_defs)[i]
-    nombre <- step_defs[[i]]
+    nombre <- t_(step_defs[[i]])
     opciones <- step_options(key)
     if (i > 1) items <- c(items, list(span(class = "sep", `aria-hidden` = "true")))
     items <- c(items, list(div(class = "dropdown",
@@ -100,7 +101,7 @@ steps_nav <- function(active = "datos", input_id = "project-step", docs_output =
         # en Informes, además, los documentos del proyecto (los pone mod_informes sin redibujar la barra)
         if (key == "informes") uiOutput(docs_output, container = tags$li)))))
   }
-  tags$nav(class = "c-steps", `aria-label` = "Pasos del proyecto", items)
+  tags$nav(class = "c-steps", `aria-label` = t_("Pasos del proyecto"), items)
 }
 
 # Texto con el nombre de la aplicación en cursiva: «caring2» → <em>caring2</em>.
@@ -126,10 +127,15 @@ elegidas_primero <- function(choices, selected) {
 # Si la tabla lleva attr(, "cabeceras") (filas que encabezan un bloque, como cada variable en la tabla conjunta de
 # Explorar), esas filas se muestran con el texto de la primera columna combinado a todo el ancho.
 html_table <- function(df, num_cols = NULL, total_last = FALSE) {
-  if (is.null(df) || !nrow(df)) return(div(class = "c-hint", "Sin datos."))
+  if (is.null(df) || !nrow(df)) return(div(class = "c-hint", t_("Sin datos.")))
   cabeceras <- attr(df, "cabeceras", exact = TRUE)
   # nombres de columna vacíos o NA (categorías sin etiqueta): se muestran y no rompen la tabla
-  nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- "(sin etiqueta)"; names(df) <- make.unique(nm, sep = " ")
+  nm <- names(df); nm[is.na(nm) | !nzchar(nm)] <- t_("(sin etiqueta)"); names(df) <- make.unique(nm, sep = " ")
+  # en otro idioma se traducen las cabeceras y los rótulos de la primera columna (Total, Perdidos, Media…)
+  if (idioma() != "es") {
+    nm <- t_(nm)
+    if (is.character(df[[1]])) df[[1]] <- t_(df[[1]])
+  }
   # las columnas se señalan por su posición: en la tabla con variable de control los nombres se repiten
   es_num <- if (is.null(num_cols)) seq_along(nm) > 1 else nm %in% num_cols
   es_total <- nm == "Total"
@@ -173,7 +179,7 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
         v <- as.character(df[i, 1])
         return(tags$tr(class = "grp", tags$td(colspan = ncol(df), if (is.na(v)) "" else v)))
       }
-      tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
+      tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)", t_("Casos (n)")))) "total",
               lapply(seq_along(df), function(j) {
                 v <- as.character(df[i, j])
                 k <- if (!is.null(sig) && j > 1) sig[i, j] else 0L
@@ -181,10 +187,10 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
                 niveles <- c("0,05", "0,01", "0,001")
                 tags$td(class = clase(if (es_num[j]) "num", if (es_total[j]) "tot", if ((k != 0 || h != 0) && !sig_ast) "sig",
                                       if (inicio[j]) "bloque"),
-                        title = if (k != 0) paste0("Por ", if (k > 0) "encima " else "debajo ", sig_txt %||% "de la referencia",
-                                                   " (p < ", niveles[abs(k)], ")")
-                                else if (h != 0) paste0("El exceso o defecto de esta casilla no es igual en todas las categorías de «",
-                                                        attr(df, "inter_texto", exact = TRUE), "» (p < ", niveles[h], ")"),
+                        title = if (k != 0) t_(if (k > 0) "Por encima %s (p < %s)" else "Por debajo %s (p < %s)",
+                                               sig_txt %||% t_("de la referencia"), fmt_p_nivel(niveles[abs(k)]))
+                                else if (h != 0) t_("El exceso o defecto de esta casilla no es igual en todas las categorías de «%s» (p < %s)",
+                                                    attr(df, "inter_texto", exact = TRUE), fmt_p_nivel(niveles[h])),
                         if (is.na(v)) "" else if (k != 0 && sig_ast) tagList(sub("[*]+$", "", v), tags$span(
                           class = "ast", style = paste0("font-weight:700;color:", cruces_colores[[if (k > 0) "arriba" else "abajo"]]),
                           strrep("*", abs(k))))
@@ -198,19 +204,22 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
 
 type_chip <- function(tipo) {
   cls <- switch(tipo, "categórica" = "cat", "ordinal" = "cat", "numérica" = "num", "múltiple" = "mr", "txt")
-  span(class = paste("c-chip", cls), tipo)
+  span(class = paste("c-chip", cls), t_(tipo))
 }
+
+# «0,05» en español, «0.05» en inglés (los niveles de significación escritos como texto)
+fmt_p_nivel <- function(x) if (identical(idioma(), "en")) chartr(",", ".", x) else x
 
 time_ago <- function(x) {
   t <- parse_utc(x)
   if (is.na(t)) return("")
   s <- as.numeric(difftime(Sys.time(), t, units = "secs"))
-  if (s < 60) "hace un momento"
-  else if (s < 3600) paste0("hace ", floor(s / 60), " min")
-  else if (s < 86400) paste0("hace ", floor(s / 3600), " h")
-  else if (s < 2 * 86400) "ayer"
-  else if (s < 30 * 86400) paste0("hace ", floor(s / 86400), " días")
-  else format(as.Date(t), "%d/%m/%Y")
+  if (s < 60) t_("hace un momento")
+  else if (s < 3600) t_("hace %s min", floor(s / 60))
+  else if (s < 86400) t_("hace %s h", floor(s / 3600))
+  else if (s < 2 * 86400) t_("ayer")
+  else if (s < 30 * 86400) t_("hace %s días", floor(s / 86400))
+  else format(as.Date(t), if (identical(idioma(), "en")) "%m/%d/%Y" else "%d/%m/%Y")
 }
 
 fmt_bytes <- function(b) {
@@ -235,30 +244,30 @@ seg_radio <- function(id, choices, selected = NULL, label = NULL) {
 }
 
 net_placeholder_svg <- function() {
-  HTML('<svg role="img" aria-label="Sin vista previa" width="200" height="100" viewBox="0 0 200 100">
+  HTML(paste0('<svg role="img" aria-label="', htmltools::htmlEscape(t_("Sin vista previa"), attribute = TRUE), '" width="200" height="100" viewBox="0 0 200 100">
   <g stroke="#C6C6C6" stroke-width="1.5"><line x1="40" y1="30" x2="95" y2="55"/><line x1="95" y1="55" x2="150" y2="25"/>
   <line x1="95" y1="55" x2="70" y2="85"/><line x1="150" y1="25" x2="170" y2="75"/><line x1="40" y1="30" x2="70" y2="85"/></g>
   <circle cx="40" cy="30" r="9" fill="#1F77B4"/><circle cx="95" cy="55" r="13" fill="#FF7F0E"/>
   <circle cx="150" cy="25" r="8" fill="#2CA02C"/><circle cx="70" cy="85" r="7" fill="#1F77B4"/>
-  <circle cx="170" cy="75" r="9" fill="#9467BD"/></svg>')
+  <circle cx="170" cy="75" r="9" fill="#9467BD"/></svg>'))
 }
 
 privacy_text <- function() {
   tagList(
-    p(c2("caring2 guarda los archivos que subes y los resultados que generas solo para que puedas trabajar con ellos.")),
+    p(c2(t_("caring2 guarda los archivos que subes y los resultados que generas solo para que puedas trabajar con ellos."))),
     tags$ul(
-      tags$li("Tus proyectos solo los ves tú y las personas con las que los compartas."),
-      tags$li("El equipo de administración ve tu nombre, correo y el espacio que usas, pero no el contenido de tus datos."),
-      tags$li("Los proyectos de invitado se borran automáticamente pasadas 24 horas."),
-      tags$li("Puedes descargar o borrar tus proyectos y tu cuenta en cualquier momento desde «Mi cuenta»."),
-      tags$li("Los proyectos y documentos que borras pasan a la papelera y se eliminan del todo a los 30 días."),
-      tags$li("Si creas un enlace público de un informe o presentación, quien tenga el enlace verá ese documento (no los datos). Puedes anularlo cuando quieras."),
-      tags$li("No usamos analítica de terceros ni compartimos datos con nadie."),
-      tags$li(tags$strong("Cookies: "), "solo usamos una cookie técnica, imprescindible para mantener tu sesión iniciada. ",
-              "No usamos cookies de análisis ni de publicidad, ni cargamos contenido de otras webs; por eso no hace falta pedirte permiso.")
+      tags$li(t_("Tus proyectos solo los ves tú y las personas con las que los compartas.")),
+      tags$li(t_("El equipo de administración ve tu nombre, correo y el espacio que usas, pero no el contenido de tus datos.")),
+      tags$li(t_("Los proyectos de invitado se borran automáticamente pasadas 24 horas.")),
+      tags$li(t_("Puedes descargar o borrar tus proyectos y tu cuenta en cualquier momento desde «Mi cuenta».")),
+      tags$li(t_("Los proyectos y documentos que borras pasan a la papelera y se eliminan del todo a los 30 días.")),
+      tags$li(t_("Si creas un enlace público de un informe o presentación, quien tenga el enlace verá ese documento (no los datos). Puedes anularlo cuando quieras.")),
+      tags$li(t_("No usamos analítica de terceros ni compartimos datos con nadie.")),
+      tags$li(tags$strong(t_("Cookies: ")), t_("solo usamos cookies técnicas, imprescindibles para mantener tu sesión iniciada y recordar tu idioma. "),
+              t_("No usamos cookies de análisis ni de publicidad, ni cargamos contenido de otras webs; por eso no hace falta pedirte permiso."))
     ),
-    p(class = "small-2", "Si tus datos contienen información personal, eres responsable de tener la base legal para tratarlos (RGPD)."),
-    p(class = "small-2", c2("Responsable: equipo de caring2, proyecto netCoin (Universidad de Salamanca). Contacto: "),
+    p(class = "small-2", t_("Si tus datos contienen información personal, eres responsable de tener la base legal para tratarlos (RGPD).")),
+    p(class = "small-2", c2(t_("Responsable: equipo de caring2, proyecto netCoin (Universidad de Salamanca). Contacto: ")),
       tags$a(href = "mailto:gas@usal.es", "gas@usal.es"), ".")
   )
 }

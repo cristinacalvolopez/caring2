@@ -124,7 +124,7 @@ cor_ayuda <- list(
 cor_sin_pesos <- c("kendall", "dcor")
 cor_metodo_nombre <- function(m) {
   n <- names(cor_metodos)[cor_metodos == m][1]
-  if (is.na(n)) m else sub(" \\(.*$", "", n)
+  if (is.na(n)) m else t_(sub(" \\(.*$", "", n))
 }
 
 # Métodos que se piden a netCorr: el principal y los que se añaden (sin repetir)
@@ -272,8 +272,7 @@ net_build <- function(d, spec) {
       check_types(d, vars, "num", min_need)
       metodos <- cor_metodos_spec(spec)
       if (!is.null(w) && any(metodos %in% cor_sin_pesos)) {
-        stop("Con ponderación no se puede calcular ", paste(vapply(intersect(metodos, cor_sin_pesos), cor_metodo_nombre, ""), collapse = " ni "),
-             ": quita la ponderación o elige otro método.")
+        stop(t_("Con ponderación no se puede calcular %s: quita la ponderación o elige otro método.", paste(vapply(intersect(metodos, cor_sin_pesos), cor_metodo_nombre, ""), collapse = " ni ")))
       }
       # El primer método decide qué enlaces se dibujan (valor, z y p); los demás son columnas de más.
       # frequency = TRUE da los casos de cada variable; con pairwise cada pareja lleva además su n.
@@ -289,7 +288,7 @@ net_build <- function(d, spec) {
       ftype <- spec$ftype
       if (identical(ftype, "mca")) check_types(d, vars, "cat", min_need)
       else if (identical(ftype, "pca")) check_types(d, vars, "num", min_need)
-      if (length(vars) < min_need) stop("Elige al menos ", min_need, " variables activas.")
+      if (length(vars) < min_need) stop(t_("Elige al menos %s variables activas.", min_need))
       passive <- setdiff(spec$passive %||% character(), vars)
       for (v in passive) need_var(d, v)
       dd <- d[c(vars, passive, w)]
@@ -326,7 +325,7 @@ net_build <- function(d, spec) {
       # Factores que van en cada eje (por defecto 1 y 2), factores que se usan (por defecto 2) y
       # si se tipifican los ejes (por defecto sí). Solo se pasan si se cambian.
       fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
-      if (fx == fy) stop("El eje horizontal y el vertical deben ser factores distintos.")
+      if (fx == fy) stop(t_("El eje horizontal y el vertical deben ser factores distintos."))
       if (fx != 1L || fy != 2L) { args$xaxis <- fx; args$yaxis <- fy }
       nf <- axes_int(spec$nfactors, 2L)
       if (nf != 2L) args$nfactors <- nf
@@ -343,8 +342,8 @@ net_build <- function(d, spec) {
     },
     regresion = {
       dep <- spec$dep[nzchar(spec$dep)]
-      if (!length(dep)) stop("Elige la variable que quieres explicar.")
-      if (!length(setdiff(vars, dep))) stop("Elige al menos una variable explicativa.")
+      if (!length(dep)) stop(t_("Elige la variable que quieres explicar."))
+      if (!length(setdiff(vars, dep))) stop(t_("Elige al menos una variable explicativa."))
       prep <- glm_prepare(d, dep, vars, w)
       args <- c(list(formulas = prep$formula, data = prep$data, pmax = maxL), common)
       args$community <- NULL
@@ -352,7 +351,7 @@ net_build <- function(d, spec) {
       # Siempre enlaces bipolares (el color distingue el signo del efecto). Por defecto se ocultan los
       # efectos negativos y los nodos que se quedan sin ningún enlace visible (grado 0).
       if (!all(c("hideNegative", "hideIsolated") %in% names(formals(netCoin::glmCoin)))) {
-        stop("Esta regresión necesita una versión más reciente de netCoin (con hideNegative y hideIsolated).")
+        stop(t_("Esta regresión necesita una versión más reciente de netCoin (con hideNegative y hideIsolated)."))
       }
       args$linkBipolar <- TRUE
       args$hideNegative <- !isFALSE(spec$hide_neg)
@@ -367,15 +366,14 @@ net_build <- function(d, spec) {
       keep <- colSums(m) > 0
       if (sum(keep) < 2) {
         vacias <- names(m)[!keep]
-        stop("Hacen falta al menos dos opciones con respuestas para dibujar la red",
-             if (length(vacias)) paste0(". Sin ninguna respuesta: ", paste(utils::head(vacias, 8), collapse = ", "),
-                                        ". Revisa en Datos qué valor cuenta como «marcado» en el conjunto."), ".")
+        stop(t_("Hacen falta al menos dos opciones con respuestas para dibujar la red%s.", if (length(vacias)) paste0(t_(". Sin ninguna respuesta: "), paste(utils::head(vacias, 8), collapse = ", "),
+                                        t_(". Revisa en Datos qué valor cuenta como «marcado» en el conjunto."))))
       }
       m <- m[, keep, drop = FALSE]
       nodes <- data.frame(nombre = names(m), grupo = inc$grupo[keep], check.names = FALSE)
       red <- do.call(netCoin::allNet, c(compact(list(
         incidences = m, weight = if (!is.null(w)) w_all[ok],
-        nodes = nodes, color = "grupo",
+        nodes = nodes, name = "nombre", color = "grupo",   # name: si no, netCoin la busca con el nombre del idioma
         procedures = net_procedures(spec), criteria = "Z", maxL = maxL, frequency = TRUE,
         Bonferroni = isTRUE(spec$bonferroni),
         minimum = if (isTRUE(spec$min_freq > 0)) spec$min_freq)), common))
@@ -396,12 +394,13 @@ net_build <- function(d, spec) {
       # los controles de timeCoin muestran los nombres de columna: se usan las etiquetas
       g_lab <- if ("grupo" %in% names(p)) var_label(d, spec$group)
       if (identical(g_lab, "Nombre") || identical(g_lab, "Inicio") || identical(g_lab, "Fin")) g_lab <- paste(g_lab, "(grupo)")
-      names(p)[names(p) == "nombre"] <- "Nombre"; names(p)[names(p) == "inicio"] <- "Inicio"; names(p)[names(p) == "fin"] <- "Fin"
+      cn <- t_(c("Nombre", "Inicio", "Fin", "Información"))         # nombres de columna que ve la persona
+      names(p)[names(p) == "nombre"] <- cn[1]; names(p)[names(p) == "inicio"] <- cn[2]; names(p)[names(p) == "fin"] <- cn[3]
       if (!is.null(g_lab)) names(p)[names(p) == "grupo"] <- g_lab
-      if ("info" %in% names(p)) names(p)[names(p) == "info"] <- "Información"
-      do.call(netCoin::timeCoin, compact(list(periods = p, name = "Nombre", start = "Inicio", end = "Fin",
+      if ("info" %in% names(p)) names(p)[names(p) == "info"] <- cn[4]
+      do.call(netCoin::timeCoin, compact(list(periods = p, name = cn[1], start = cn[2], end = cn[3],
                                               group = g_lab,
-                                              info = if ("Información" %in% names(p)) "Información",
+                                              info = if (cn[4] %in% names(p)) cn[4],
                                               main = nz(spec$title), note = nz(spec$note), language = idioma(),
                                               cex = if (!is.null(spec$cex) && spec$cex != 1) spec$cex)))
     },
@@ -414,12 +413,12 @@ net_build <- function(d, spec) {
                      ltext = "texto"), common)
       args$community <- NULL; args$degreeFilter <- NULL; args$note <- NULL
       net <- do.call(netCoin::netCoin, args)
-      net$options$note <- paste0("<p>Ajuste del modelo: ", sem_fit_text(fit), "</p>",
+      net$options$note <- paste0("<p>", t_("Ajuste del modelo: "), sem_fit_text(fit), "</p>",
                                  if (nzchar(spec$note %||% "")) paste0("<p>", htmltools::htmlEscape(spec$note), "</p>"))
       attr(net, "fit_text") <- sem_fit_text(fit)
       net
     },
-    stop("Tipo de red desconocido")
+    stop(t_("Tipo de red desconocido"))
   ), warning = function(w) {
     if (startsWith(conditionMessage(w), "Check max and min values")) invokeRestart("muffleWarning")
   })
@@ -478,7 +477,7 @@ net_readable <- function(net, d, style = "legible") {
 # categóricas (spec$cross) cuyas categorías se añaden como nodos de otro grupo.
 mr_network_incidences <- function(d, spec) {
   ids <- unlist(spec$vars)
-  if (!length(ids)) stop("Elige al menos un conjunto de respuesta múltiple.")
+  if (!length(ids)) stop(t_("Elige al menos un conjunto de respuesta múltiple."))
   sets <- mrsets(d)
   partes <- list(); grupo <- character()
   # Además de los nombres de los nodos, cómo se llaman «por dentro» (nombre de la variable o del conjunto):
@@ -487,11 +486,11 @@ mr_network_incidences <- function(d, spec) {
   for (id in ids) {
     s <- if (startsWith(id, "mr:")) sets[[sub("^mr:", "", id)]]
          else if (id %in% names(d)) list(name = id, label = var_label(d, id), type = "texto", vars = id, sep = spec$sep %||% ";")
-    if (is.null(s)) stop("No existe el conjunto «", sub("^mr:", "", id), "».")
+    if (is.null(s)) stop(t_("No existe el conjunto «%s».", sub("^mr:", "", id)))
     # en la red solo van las opciones: ni «Ninguno» ni «NS/NC», y quien no contesta una cuenta como que no la marca
     s[c("ninguno", "fila_nsnc", "base")] <- NULL
     m <- mr_incidences(d, s)
-    if (ncol(m) < 1) stop("El conjunto «", mr_label(s), "» no tiene opciones con respuestas.")
+    if (ncol(m) < 1) stop(t_("El conjunto «%s» no tiene opciones con respuestas.", mr_label(s)))
     op <- names(m)
     # en las dicotomías la opción lleva el nombre de su variable (si no se ha juntado con otras)
     op_id <- if (identical(s$type, "dicotomias")) {
@@ -509,7 +508,7 @@ mr_network_incidences <- function(d, spec) {
   for (v in unlist(spec$cross)) {
     need_var(d, v)
     f <- d[[v]]
-    if (!is.factor(f)) stop("Para cruzar, «", var_label(d, v), "» debe ser categórica (puedes agruparla en tramos en Datos).")
+    if (!is.factor(f)) stop(t_("Para cruzar, «%s» debe ser categórica (puedes agruparla en tramos en Datos).", var_label(d, v)))
     f <- droplevels(f)
     dm <- vapply(levels(f), function(l) ifelse(is.na(f), NA_integer_, as.integer(f == l)), integer(length(f)))
     dm <- as.data.frame(matrix(dm, nrow = length(f)), check.names = FALSE)
@@ -547,7 +546,7 @@ parse_nclusters <- function(x) {
     else if (grepl("^[0-9]+:[0-9]+$", t)) {
       ab <- as.integer(strsplit(t, ":")[[1]])
       out <- c(out, as.list(ab[1]:ab[2]))
-    } else stop("No entiendo «", t, "» en el número de conglomerados. Usa, por ejemplo, 3 · 2:4 · 3, 5 · auto · auto, 2:6.")
+    } else stop(t_("No entiendo «%s» en el número de conglomerados. Usa, por ejemplo, 3 · 2:4 · 3, 5 · auto · auto, 2:6.", t))
   }
   v <- unlist(out)
   if (is.character(v)) v else as.integer(v)
@@ -585,7 +584,7 @@ axes_align_to <- function(spec) {
 axes_int <- function(x, default) {
   if (is.null(x) || !length(x) || is.na(x) || !nzchar(as.character(x))) return(default)
   v <- suppressWarnings(as.numeric(x)[1])
-  if (is.na(v) || v < 1 || v != round(v)) stop("Los factores de los ejes deben ser números enteros positivos (1, 2, 3…).")
+  if (is.na(v) || v < 1 || v != round(v)) stop(t_("Los factores de los ejes deben ser números enteros positivos (1, 2, 3…)."))
   as.integer(v)
 }
 
@@ -610,13 +609,13 @@ net_clusters_omitidos <- function(net, spec) {
 }
 
 check_types <- function(d, vars, kind, min_need) {
-  if (length(vars) < min_need) stop("Elige al menos ", min_need, " variables.")
+  if (length(vars) < min_need) stop(t_("Elige al menos %s variables.", min_need))
   bad <- if (kind == "cat") vars[!vapply(d[vars], is.factor, logical(1))]
          else vars[!vapply(d[vars], is.numeric, logical(1))]
   if (length(bad)) {
-    stop(if (kind == "cat") "Estas variables no son categóricas: " else "Estas variables no son numéricas: ",
+    stop(if (kind == "cat") t_("Estas variables no son categóricas: ") else t_("Estas variables no son numéricas: "),
          paste(bad, collapse = ", "),
-         if (kind == "cat") ". Puedes agruparlas en tramos en el paso Datos." else ".")
+         if (kind == "cat") t_(". Puedes agruparlas en tramos en el paso Datos.") else ".")
   }
 }
 
@@ -631,7 +630,7 @@ glm_prepare <- function(d, dep, indep, w = NULL) {
   formulas <- character()
   for (dv in dep) {
     x <- setdiff(indep, dv)
-    if (!length(x)) stop("Elige al menos una variable explicativa distinta de «", dv, "».")
+    if (!length(x)) stop(t_("Elige al menos una variable explicativa distinta de «%s».", dv))
     y <- dd[[dv]]
     if (is.numeric(y)) {
       fam <- "gaussian"
@@ -660,7 +659,7 @@ glm_prepare <- function(d, dep, indep, w = NULL) {
 time_periods <- function(d, spec) {
   for (k in c("name", "start", "end")) {
     if (!length(spec[[k]]) || !nzchar(spec[[k]])) {
-      stop(switch(k, name = "Elige la variable con el nombre de cada caso.", start = "Elige la variable de inicio.", "Elige la variable de fin."))
+      stop(t_(switch(k, name = "Elige la variable con el nombre de cada caso.", start = "Elige la variable de inicio.", "Elige la variable de fin.")))
     }
     need_var(d, spec[[k]])
   }
@@ -669,22 +668,22 @@ time_periods <- function(d, spec) {
     if (inherits(x, c("Date", "POSIXct"))) return(as.Date(x))
     if (is.numeric(x)) return(x)
     y <- suppressWarnings(as.numeric(as.character(x)))
-    if (sum(!is.na(y)) < 0.8 * sum(!is.na(x))) stop("La variable ", v, " no contiene años, números ni fechas.")
+    if (sum(!is.na(y)) < 0.8 * sum(!is.na(x))) stop(t_("La variable %s no contiene años, números ni fechas.", v))
     y
   }
   ini <- tiempo(spec$start); fin <- tiempo(spec$end)
-  if (inherits(ini, "Date") != inherits(fin, "Date")) stop("El inicio y el fin tienen que ser del mismo tipo (los dos fechas o los dos números).")
+  if (inherits(ini, "Date") != inherits(fin, "Date")) stop(t_("El inicio y el fin tienen que ser del mismo tipo (los dos fechas o los dos números)."))
   nom <- as.character(d[[spec$name]])
   ok <- !is.na(ini) & !is.na(nom) & nzchar(nom)
-  if (!any(ok)) stop("Ningún caso tiene nombre e inicio.")
+  if (!any(ok)) stop(t_("Ningún caso tiene nombre e inicio."))
   hoy <- if (inherits(ini, "Date")) Sys.Date() else max(c(ini, fin), na.rm = TRUE)
   fin[is.na(fin)] <- hoy                                  # sin fin: sigue hasta hoy (o el último año)
-  if (sum(ok) > 3000) stop("Hay demasiados casos para una línea de tiempo (", fmt_int(sum(ok)), "; máximo 3.000). Filtra antes los casos en el paso Datos.")
-  if (any(fin[ok] < ini[ok])) stop("Hay casos que terminan antes de empezar: revisa las variables de inicio y fin.")
+  if (sum(ok) > 3000) stop(t_("Hay demasiados casos para una línea de tiempo (%s; máximo 3.000). Filtra antes los casos en el paso Datos.", fmt_int(sum(ok))))
+  if (any(fin[ok] < ini[ok])) stop(t_("Hay casos que terminan antes de empezar: revisa las variables de inicio y fin."))
   p <- data.frame(nombre = make.unique(nom[ok], sep = " "), inicio = ini[ok], fin = fin[ok], stringsAsFactors = FALSE)
   if (length(spec$group) && nzchar(spec$group)) {
     need_var(d, spec$group)
-    g <- as.character(d[[spec$group]])[ok]; g[is.na(g)] <- "(sin grupo)"
+    g <- as.character(d[[spec$group]])[ok]; g[is.na(g)] <- t_("(sin grupo)")
     p$grupo <- g
   }
   if (length(spec$info) && nzchar(spec$info)) {
@@ -704,13 +703,13 @@ sem_parse <- function(model) {
   txt <- gsub("#[^\n]*", "", model %||% "")
   partes <- trimws(unlist(strsplit(txt, "[\n;]")))
   partes <- partes[nzchar(partes)]
-  if (!length(partes)) stop("Escribe el modelo: al menos una relación (por ejemplo, satisfaccion ~ edad + ingresos).")
+  if (!length(partes)) stop(t_("Escribe el modelo: al menos una relación (por ejemplo, satisfaccion ~ edad + ingresos)."))
   nombre <- "[A-Za-z][A-Za-z0-9_.]*"
   termino <- paste0("(([0-9]+(\\.[0-9]+)?|NA|", nombre, ")\\s*\\*\\s*)?(", nombre, "|1)")
   patron <- paste0("^(", nombre, ")\\s*(=~|~~|~)\\s*(", termino, "(\\s*\\+\\s*", termino, ")*)$")
   out <- lapply(partes, function(l) {
     if (!grepl(patron, l, perl = TRUE)) {
-      stop("No se entiende esta línea del modelo: «", l, "». Usa solo =~ (variable latente), ~ (regresión) y ~~ (correlación).")
+      stop(t_("No se entiende esta línea del modelo: «%s». Usa solo =~ (variable latente), ~ (regresión) y ~~ (correlación).", l))
     }
     m <- regmatches(l, regexec(patron, l, perl = TRUE))[[1]]
     rhs <- trimws(strsplit(m[4], "+", fixed = TRUE)[[1]])
@@ -721,22 +720,21 @@ sem_parse <- function(model) {
 }
 
 sem_fit <- function(d, model, weight = NULL) {
-  if (!requireNamespace("lavaan", quietly = TRUE)) stop("Falta el paquete lavaan para los modelos de ecuaciones estructurales.")
+  if (!requireNamespace("lavaan", quietly = TRUE)) stop(t_("Falta el paquete lavaan para los modelos de ecuaciones estructurales."))
   ps <- sem_parse(model)
   latentes <- unique(vapply(Filter(function(p) p$op == "=~", ps), `[[`, "", "lhs"))
   usadas <- unique(c(unlist(lapply(ps, function(p) c(p$lhs, p$rhs)))))
   observadas <- setdiff(usadas, latentes)
   falta <- setdiff(observadas, names(d))
-  if (length(falta)) stop("Estas variables no existen: ", paste(falta, collapse = ", "), ". Las variables latentes se definen con =~.")
-  if (length(intersect(latentes, names(d)))) stop("El nombre de una variable latente no puede coincidir con el de una variable de los datos: ",
-                                                  paste(intersect(latentes, names(d)), collapse = ", "), ".")
+  if (length(falta)) stop(t_("Estas variables no existen: %s. Las variables latentes se definen con =~.", paste(falta, collapse = ", ")))
+  if (length(intersect(latentes, names(d)))) stop(t_("El nombre de una variable latente no puede coincidir con el de una variable de los datos: %s.", paste(intersect(latentes, names(d)), collapse = ", ")))
   dd <- d[observadas]
   for (v in observadas) {
     x <- dd[[v]]
     if (is.factor(x)) {
       if (nlevels(x) == 2 || is.ordered(x) || nlevels(x) <= 11) dd[[v]] <- as.numeric(as.integer(x))
-      else stop("La variable ", v, " es categórica con muchas categorías: no puede entrar en el modelo.")
-    } else if (!is.numeric(x)) stop("La variable ", v, " no es numérica.")
+      else stop(t_("La variable %s es categórica con muchas categorías: no puede entrar en el modelo.", v))
+    } else if (!is.numeric(x)) stop(t_("La variable %s no es numérica.", v))
   }
   args <- list(model = paste(vapply(ps, `[[`, "", "line"), collapse = "
 "), data = dd, missing = "ml")
@@ -748,9 +746,9 @@ sem_fit <- function(d, model, weight = NULL) {
   }
   avisos <- character()
   fit <- withCallingHandlers(tryCatch(do.call(lavaan::sem, args), error = function(e) {
-    stop("lavaan no ha podido estimar el modelo: ", conditionMessage(e))
+    stop(t_("lavaan no ha podido estimar el modelo: %s", conditionMessage(e)))
   }), warning = function(w) { avisos <<- c(avisos, conditionMessage(w)); invokeRestart("muffleWarning") })
-  if (!isTRUE(lavaan::lavInspect(fit, "converged"))) stop("El modelo no converge. Prueba con menos variables o revisa las relaciones.")
+  if (!isTRUE(lavaan::lavInspect(fit, "converged"))) stop(t_("El modelo no converge. Prueba con menos variables o revisa las relaciones."))
   attr(fit, "avisos") <- avisos
   fit
 }
@@ -763,7 +761,7 @@ sem_graph <- function(fit, ps) {
   keep <- pe$op %in% c("~", "=~") | (pe$op == "~~" & pe$lhs != pe$rhs &
                                        (paste(pe$lhs, pe$rhs) %in% pedidas | paste(pe$rhs, pe$lhs) %in% pedidas))
   pe <- pe[keep, , drop = FALSE]
-  if (!nrow(pe)) stop("El modelo no tiene relaciones que dibujar.")
+  if (!nrow(pe)) stop(t_("El modelo no tiene relaciones que dibujar."))
   links <- data.frame(
     Source = ifelse(pe$op == "~", pe$rhs, pe$lhs),
     Target = ifelse(pe$op == "~", pe$lhs, pe$rhs),
@@ -915,15 +913,15 @@ net_render_png <- function(html_file, png_file, width = 1200, height = 750) {
     png_registrar_error(e)
     FALSE
   })
-  if (!ok && is.null(.caring$png_error)) .caring$png_error <- "Chrome no ha creado el archivo de la imagen."
+  if (!ok && is.null(.caring$png_error)) .caring$png_error <- t_("Chrome no ha creado el archivo de la imagen.")
   if (ok) png_file else NULL
 }
 
 # Motivo del último fallo al crear una imagen con Chrome (red o tabla); NULL si no ha habido.
 png_registrar_error <- function(e) {
   msg <- error_es(e)
-  .caring$png_error <- if (grepl("detalle técnico", msg, fixed = TRUE)) msg
-                       else paste0(msg, " (detalle técnico: ", trimws(conditionMessage(e)), ")")
+  .caring$png_error <- if (grepl(t_("detalle técnico"), msg, fixed = TRUE)) msg
+                       else paste0(msg, t_(" (detalle técnico: %s)", trimws(conditionMessage(e))))
   invisible(NULL)
 }
 png_ultimo_error <- function() .caring$png_error
@@ -935,9 +933,9 @@ png_ultimo_error <- function() .caring$png_error
 avisar_sin_imagen <- function(png, que = "El resultado") {
   if (!is.null(png) && file.exists(png)) return(invisible(FALSE))
   shiny::showNotification(type = "warning", duration = 30,
-    paste0(que, " se ha guardado, pero sin imagen: no se ha podido crear con Chrome. ",
-           "En Informes saldrá un recuadro gris y no podrás exportarlo a PowerPoint, Word ni PDF. ",
-           "Avisa a quien administre el servidor: hace falta Google Chrome o Chromium. ",
+    paste0(t_("%s se ha guardado, pero sin imagen: no se ha podido crear con Chrome. ", t_(que)),
+           t_("En Informes saldrá un recuadro gris y no podrás exportarlo a PowerPoint, Word ni PDF. "),
+           t_("Avisa a quien administre el servidor: hace falta Google Chrome o Chromium. "),
            png_ultimo_error() %||% ""))
   invisible(TRUE)
 }

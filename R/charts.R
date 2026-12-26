@@ -67,7 +67,7 @@ plot_cat_ <- function(pd, chart) {
       ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), vjust = -0.4, size = 3.6, colour = "#333333") +
       ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.12))) +
       ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)) +
-      ggplot2::labs(x = NULL, y = "% de respuestas válidas") + theme_caring() + grid_y(),
+      ggplot2::labs(x = NULL, y = t_("% de respuestas válidas")) + theme_caring() + grid_y(),
     sectores = , anillo = {
       hole <- chart == "anillo"
       ggplot2::ggplot(pd, ggplot2::aes(x = if (hole) 2 else 1, y = .data$pct, fill = .data$cat)) +
@@ -86,14 +86,14 @@ plot_cat_ <- function(pd, chart) {
       ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), hjust = -0.4, size = 3.6, colour = "#333333") +
       ggplot2::scale_x_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.15)), limits = c(0, NA)) +
       ggplot2::scale_y_discrete(labels = function(z) wrap_labels(z, 28)) +
-      ggplot2::labs(x = "% de respuestas válidas", y = NULL) + theme_caring() + grid_x(),
+      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + theme_caring() + grid_x(),
     # barras horizontales
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$pct, y = forcats_rev(.data$cat))) +
       ggplot2::geom_col(aes_hover(), fill = pal_main(), width = 0.7) +
       ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), hjust = -0.1, size = 3.6, colour = "#333333") +
       ggplot2::scale_x_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.15))) +
       ggplot2::scale_y_discrete(labels = function(z) wrap_labels(z, 28)) +
-      ggplot2::labs(x = "% de respuestas válidas", y = NULL) + theme_caring() + grid_x()
+      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + theme_caring() + grid_x()
   )
 }
 
@@ -111,23 +111,23 @@ plot_num <- function(pd, chart, m, lab) {
     hist_dens = base +
       ggplot2::geom_histogram(ggplot2::aes(y = ggplot2::after_stat(density)), bins = bins, fill = pal_light(), colour = "white") +
       ggplot2::geom_density(colour = pal_main(), linewidth = 1.1) + media +
-      ggplot2::labs(x = lab, y = "Densidad") + theme_caring() + grid_y(),
+      ggplot2::labs(x = lab, y = t_("Densidad")) + theme_caring() + grid_y(),
     densidad = base +
       ggplot2::geom_density(fill = pal_main(), alpha = 0.35, colour = pal_main(), linewidth = 1) + media +
-      ggplot2::labs(x = lab, y = "Densidad") + theme_caring() + grid_y(),
+      ggplot2::labs(x = lab, y = t_("Densidad")) + theme_caring() + grid_y(),
     caja = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, y = "", weight = .data$w)) +
       ggplot2::geom_boxplot(fill = pal_light(), colour = pal_dark(), width = 0.4, outlier.colour = "#999999") +
       ggplot2::stat_summary(ggplot2::aes(group = 1), fun = mean, geom = "point", shape = 23, size = 3.5,
                             fill = "white", colour = "#000000", orientation = "y") +
-      ggplot2::labs(x = lab, y = NULL, caption = "El rombo es la media") + theme_caring() + grid_x(),
+      ggplot2::labs(x = lab, y = NULL, caption = t_("El rombo es la media")) + theme_caring() + grid_x(),
     violin = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, y = "")) +
       ggplot2::geom_violin(fill = pal_light(), colour = pal_dark(), orientation = "y") +
       ggplot2::geom_boxplot(width = 0.12, fill = "white", outlier.shape = NA) +
-      ggplot2::labs(x = lab, y = NULL, caption = if (length(unique(pd$w)) > 1) "La forma del violín no tiene en cuenta la ponderación") +
+      ggplot2::labs(x = lab, y = NULL, caption = if (length(unique(pd$w)) > 1) t_("La forma del violín no tiene en cuenta la ponderación")) +
       theme_caring() + grid_x(),
     # histograma
     base + ggplot2::geom_histogram(bins = bins, fill = pal_main(), colour = "white") + media +
-      ggplot2::labs(x = lab, y = "Casos") + theme_caring() + grid_y()
+      ggplot2::labs(x = lab, y = t_("Casos")) + theme_caring() + grid_y()
   )
 }
 
@@ -136,7 +136,7 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
   pal <- pal_serie(pd$serie)
   pd$hover <- paste0(pd$serie, " · ", pd$grupo, if (!is.null(pd$capa)) paste0(" · ", pd$capa) else "",
                      "<br><b>", fmt_pct(pd$pct), "</b>")
-  ylab <- ylab %||% switch(pct, col = paste("% dentro de", tolower(xl)), row = paste("% dentro de", tolower(xl)), "% del total")
+  ylab <- ylab %||% switch(pct, col = paste(t_("% dentro de"), tolower(xl)), row = paste(t_("% dentro de"), tolower(xl)), t_("% del total"))
   switch(chart,
     calor = {
       mx <- max(pd$pct)
@@ -180,7 +180,7 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
         ggplot2::scale_fill_manual(values = pal) +
         ggplot2::scale_x_continuous(breaks = mid, labels = wrap_labels(rownames(m), 14), expand = c(0, 0)) +
         ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = c(0, 0)) +
-        ggplot2::labs(x = paste(xl, "(ancho = peso de cada grupo)"), y = paste("% dentro de", tolower(xl)), fill = fl) +
+        ggplot2::labs(x = paste(xl, t_("(ancho = peso de cada grupo)")), y = paste(t_("% dentro de"), tolower(xl)), fill = fl) +
         theme_caring() + ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.position = "bottom")
     },
     {
@@ -227,22 +227,22 @@ plot_numcat <- function(pd, chart, xlab_g, ylab_n) {
         ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0.2, linewidth = 1, show.legend = FALSE) +
         ggplot2::geom_point(size = 4, show.legend = FALSE) +
         ggplot2::geom_text(ggplot2::aes(label = fmt_num(.data$m, 1)), hjust = -0.5, size = 3.6, colour = "#333333") +
-        ejes + ggplot2::labs(y = paste("Media de", tolower(ylab_n)), caption = "Barras: intervalo de confianza del 95%")
+        ejes + ggplot2::labs(y = paste(t_("Media de"), tolower(ylab_n)), caption = t_("Barras: intervalo de confianza del 95%"))
     },
     densidades = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, weight = .data$w, fill = .data$g, colour = .data$g)) +
       ggplot2::geom_density(alpha = 0.25, linewidth = 1) +
       ggplot2::scale_fill_manual(values = pal) + ggplot2::scale_colour_manual(values = pal) +
-      ggplot2::labs(x = ylab_n, y = "Densidad", fill = xlab_g, colour = xlab_g) + theme_caring() + grid_y() +
+      ggplot2::labs(x = ylab_n, y = t_("Densidad"), fill = xlab_g, colour = xlab_g) + theme_caring() + grid_y() +
       ggplot2::theme(legend.position = "bottom"),
     puntos = {
       if (nrow(pd) > 4000) pd <- pd[sample(nrow(pd), 4000), ]
       ggplot2::ggplot(pd, ggplot2::aes(x = .data$g, y = .data$x, colour = .data$g)) +
         ggplot2::geom_jitter(width = 0.25, height = 0, alpha = 0.45, size = 1.6, show.legend = FALSE) +
         ggplot2::stat_summary(fun = mean, geom = "crossbar", width = 0.5, colour = "#000000", linewidth = 0.4) +
-        ejes + ggplot2::labs(caption = "La barra negra es la media")
+        ejes + ggplot2::labs(caption = t_("La barra negra es la media"))
     },
     base + ggplot2::geom_boxplot(width = 0.55, alpha = 0.85, outlier.colour = "#999999", show.legend = FALSE) +
-      media + ejes + ggplot2::labs(caption = "El rombo es la media")
+      media + ejes + ggplot2::labs(caption = t_("El rombo es la media"))
   )
 }
 
@@ -257,7 +257,7 @@ plot_numnum <- function(pd, chart, xl, yl) {
       ggplot2::geom_smooth(method = "loess", formula = y ~ x, colour = pal_colors()[2], fill = pal_light(), se = TRUE) + fin,
     densidad2d = ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, y = .data$y)) +
       ggplot2::geom_bin2d(bins = 30) +
-      ggplot2::scale_fill_gradient(low = pal_low(), high = pal_dark(), name = "Casos") + fin +
+      ggplot2::scale_fill_gradient(low = pal_low(), high = pal_dark(), name = t_("Casos")) + fin +
       ggplot2::theme(legend.position = "right"),
     tramos = {
       br <- unique(stats::quantile(pd$x, probs = seq(0, 1, 0.1), na.rm = TRUE))
@@ -271,7 +271,7 @@ plot_numnum <- function(pd, chart, xl, yl) {
         ggplot2::geom_line(colour = pal_dark(), linewidth = 1) +
         ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$lo, ymax = .data$hi), width = 0, colour = pal_main()) +
         ggplot2::geom_point(colour = pal_main(), size = 3.5) + fin +
-        ggplot2::labs(y = paste("Media de", tolower(yl)), caption = "Puntos: media en cada décimo de la variable horizontal (IC 95%)")
+        ggplot2::labs(y = paste(t_("Media de"), tolower(yl)), caption = t_("Puntos: media en cada décimo de la variable horizontal (IC 95%)"))
     },
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$x, y = .data$y)) + puntos +
       ggplot2::geom_smooth(method = "lm", formula = y ~ x, colour = pal_dark(), se = TRUE, fill = pal_light()) + fin

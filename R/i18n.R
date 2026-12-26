@@ -34,15 +34,44 @@ idioma <- function() {
   if (l %in% names(idiomas)) l else "es"
 }
 
-# Traduce un texto al idioma de la sesión. Con argumentos, como sprintf.
+# Traduce un texto (o varios) al idioma de la sesión. Con argumentos, como sprintf.
 t_ <- function(x, ...) {
   l <- idioma()
-  if (l != "es") {
-    y <- traducciones(l)[x]
-    if (!is.na(y)) x <- unname(y)
+  if (l != "es" && length(x)) {
+    y <- unname(traducciones(l)[x])
+    x[!is.na(y)] <- y[!is.na(y)]
   }
   if (...length()) sprintf(x, ...) else x
 }
+
+# Textos de www/caring.js y www/editor.js: se escriben t_("…") (la función está en caring.js) y la página
+# recibe sus traducciones en window.caringI18n. Se mandan las de todos los textos entre comillas de esos
+# archivos que estén en el diccionario (así entran también los de t_(a ? "…" : "…")).
+textos_js <- function() {
+  if (is.null(.i18n$textos_js)) {
+    .i18n$textos_js <- unique(unlist(lapply(c("caring.js", "editor.js"), function(f) {
+      l <- paste(readLines(app_file("www", f), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+      m <- regmatches(l, gregexpr('"(?:[^"\\\\\n]|\\\\.)*"', l, perl = TRUE))[[1]]
+      vapply(m, function(s) tryCatch(jsonlite::fromJSON(s), error = function(e) ""), "", USE.NAMES = FALSE)
+    })))
+  }
+  .i18n$textos_js
+}
+
+traducciones_js <- function(lang) {
+  d <- traducciones(lang)
+  as.list(d[intersect(textos_js(), names(d))])
+}
+
+# <script> con las traducciones de los textos de JavaScript (nada en español)
+script_idioma <- function(lang) {
+  if (identical(lang, "es")) return(NULL)
+  js <- jsonlite::toJSON(traducciones_js(lang), auto_unbox = TRUE)
+  shiny::tags$script(shiny::HTML(paste0("window.caringI18n = ", gsub("</", "<\\/", js, fixed = TRUE), ";")))
+}
+
+# Traduce los nombres de un vector o lista (las etiquetas de unas opciones: c("Una variable" = "one", …))
+t_n <- function(x) { names(x) <- t_(names(x)); x }
 
 # Idioma de una petición: el de la cookie caring_lang si lo eligió la persona; si no, el primero de su
 # navegador que tengamos (Accept-Language); si no, español.

@@ -1,4 +1,13 @@
 // caring2 · utilidades del navegador
+
+// Traducción de los textos de este archivo y de editor.js: t_("texto en español", a, b…). La página
+// recibe las traducciones en window.caringI18n (ver traducciones_js() en R/i18n.R); cada %s se cambia
+// por el argumento que le toca.
+window.t_ = function (s) {
+  var d = window.caringI18n, r = (d && d[s]) || s, a = arguments, i = 1;
+  return a.length > 1 ? r.replace(/%s/g, function () { return i < a.length ? a[i++] : ""; }) : r;
+};
+
 (function () {
   var COOKIE = "caring_session";
 
@@ -115,11 +124,11 @@
   // sandbox y sin allow-same-origin: el documento se ejecuta aislado, con origen propio.
   Shiny.addCustomMessageHandler("caring-open-html", function (m) {
     var w = window.open("", "_blank");
-    if (!w) { alert("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para caring2."); return; }
+    if (!w) { alert(t_("El navegador ha bloqueado la ventana emergente. Permite las ventanas emergentes para caring2.")); return; }
     try { w.opener = null; } catch (e) {}
     var d = w.document;
     d.open();
-    d.write("<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>caring2</title>" +
+    d.write("<!DOCTYPE html><html lang=\"" + (document.documentElement.lang || "es") + "\"><head><meta charset=\"utf-8\"><title>caring2</title>" +
             "<style>html,body{margin:0;height:100%;background:#000}iframe{display:block;border:0;width:100%;height:100%;background:#fff}</style>" +
             "</head><body></body></html>");
     d.close();
@@ -159,12 +168,12 @@
       e.stopImmediatePropagation();
       e.stopPropagation();
       t.value = "";
-      var mb = function (b) { return (b / 1024 / 1024).toLocaleString("es-ES", { maximumFractionDigits: 1 }); };
+      var mb = function (b) { return (b / 1024 / 1024).toLocaleString(document.documentElement.lang === "en" ? "en-US" : "es-ES", { maximumFractionDigits: 1 }); };
       msg = document.createElement("div");
       msg.className = "c-msg-error c-size-error";
       msg.style.marginTop = "6px";
-      msg.textContent = "«" + f.name + "» pesa " + mb(f.size) + " MB y el máximo permitido es " +
-        mb(max) + " MB. Pide al equipo de administración que amplíe el límite.";
+      msg.textContent = t_("«%s» pesa %s MB y el máximo permitido es %s MB. Pide al equipo de administración que amplíe el límite.",
+        f.name, mb(f.size), mb(max));
       container.appendChild(msg);
     }
   }, true);
@@ -182,13 +191,13 @@
 // muestran en español; el texto original queda como detalle técnico.
 (function () {
   var conocidos = [
-    [/subscript out of bounds|subíndice fuera de\s+los límites/i, "Se ha pedido un elemento que no existe (índice fuera de los límites)."],
-    [/object '([^']+)' not found/i, "No existe «$1»."],
-    [/undefined columns selected/i, "Alguna de las variables elegidas no existe."],
-    [/non-numeric argument/i, "Se ha intentado hacer una operación numérica con una variable que no es numérica."],
-    [/missing value where TRUE\/FALSE needed|valor ausente donde TRUE\/FALSE es necesario/i, "Hay valores perdidos (o categorías sin etiqueta) donde se necesitaba un sí/no."],
-    [/argument is of length zero/i, "Falta un valor necesario."],
-    [/An error has occurred/i, "Ha ocurrido un error inesperado. Si se repite, avisa a la administración de caring2."]
+    [/subscript out of bounds|subíndice fuera de\s+los límites/i, t_("Se ha pedido un elemento que no existe (índice fuera de los límites).")],
+    [/object '([^']+)' not found/i, t_("No existe «$1».")],
+    [/undefined columns selected/i, t_("Alguna de las variables elegidas no existe.")],
+    [/non-numeric argument/i, t_("Se ha intentado hacer una operación numérica con una variable que no es numérica.")],
+    [/missing value where TRUE\/FALSE needed|valor ausente donde TRUE\/FALSE es necesario/i, t_("Hay valores perdidos (o categorías sin etiqueta) donde se necesitaba un sí/no.")],
+    [/argument is of length zero/i, t_("Falta un valor necesario.")],
+    [/An error has occurred/i, t_("Ha ocurrido un error inesperado. Si se repite, avisa a la administración de caring2.")]
   ];
   var ingles = /\b(the|of|is|are|not|must|be|argument|object|cannot|could|found|invalid|undefined|missing|length|unused|specify|please|error|should|need|failed|unable|with|to)\b/i;
   var espanol = /[áéíóúñ¿¡]|\b(el|la|los|las|de|del|que|una?|para|con|hay)\b/;
@@ -197,7 +206,9 @@
     for (var i = 0; i < conocidos.length; i++) {
       if (conocidos[i][0].test(msg)) return msg.replace(/^[\s\S]*$/, function (m) { var r = m.match(conocidos[i][0]); return conocidos[i][1].replace("$1", r && r[1] ? r[1] : ""); });
     }
-    if (ingles.test(msg) && !espanol.test(msg)) return "No se ha podido mostrar este apartado (detalle técnico: " + msg + ").";
+    // en inglés, el mensaje original ya se entiende
+    if (document.documentElement.lang === "es" && ingles.test(msg) && !espanol.test(msg))
+      return t_("No se ha podido mostrar este apartado (detalle técnico: %s).", msg);
     return msg;
   }
   window.caringTraducirError = traducir;
@@ -208,6 +219,7 @@
 
 // Textos de la barra de subida de archivos de Shiny en español.
 (function () {
+  if (document.documentElement.lang !== "es") return;
   var es = { "Upload complete": "Archivo subido", "Finishing upload": "Terminando la subida…" };
   new MutationObserver(function (muts) {
     muts.forEach(function (m) {
@@ -295,14 +307,14 @@
     var h = document.createElement("h2"); h.id = "c-tour-title"; h.textContent = steps[i].title;
     var p = document.createElement("p"); p.textContent = steps[i].text;
     var foot = document.createElement("div"); foot.className = "c-tour-foot";
-    var cnt = document.createElement("span"); cnt.className = "small-2"; cnt.textContent = pos + " de " + n;
+    var cnt = document.createElement("span"); cnt.className = "small-2"; cnt.textContent = t_("%s de %s", pos, n);
     var bx = document.createElement("div"); bx.className = "d-flex gap-2";
     function btn(txt, cls, fn) { var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-sm " + cls; b.textContent = txt; b.onclick = fn; return b; }
-    if (pos > 1) bx.appendChild(btn("Anterior", "btn-light-c", function () { show(T.i - 1); }));
+    if (pos > 1) bx.appendChild(btn(t_("Anterior"), "btn-light-c", function () { show(T.i - 1); }));
     var last = pos === n;
-    var next = btn(last ? "Terminar" : "Siguiente", "btn-primary", function () { last ? close() : show(T.i + 1); });
+    var next = btn(last ? t_("Terminar") : t_("Siguiente"), "btn-primary", function () { last ? close() : show(T.i + 1); });
     bx.appendChild(next);
-    foot.appendChild(cnt); foot.appendChild(btn("Saltar la visita", "btn-link-c", close)); foot.appendChild(bx);
+    foot.appendChild(cnt); foot.appendChild(btn(t_("Saltar la visita"), "btn-link-c", close)); foot.appendChild(bx);
     T.pop.appendChild(h); T.pop.appendChild(p); T.pop.appendChild(foot);
     place();
     requestAnimationFrame(function () { place(); if (T) next.focus({ preventScroll: true }); });
@@ -382,14 +394,14 @@
       if (tr.hasAttribute("tabindex") || tr.classList.contains("-padRow")) return;
       tr.setAttribute("tabindex", "0");
       var first = tr.querySelector(".rt-td:not(.rt-td-select)");
-      if (first) tr.setAttribute("aria-label", "Abrir " + first.textContent.trim());
+      if (first) tr.setAttribute("aria-label", t_("Abrir %s", first.textContent.trim()));
     });
     // Mensajes de los formularios (contraseña incorrecta, enlace enviado…): se leen al aparecer
     root.querySelectorAll(".c-msg-error:not([aria-live]), .c-msg-ok:not([aria-live])").forEach(function (m) {
       m.setAttribute("aria-live", m.classList.contains("c-msg-error") ? "assertive" : "polite");
     });
     // Ventanas de red y de informes: un título para el lector de pantalla
-    root.querySelectorAll("iframe:not([title])").forEach(function (f) { f.setAttribute("title", "Contenido incrustado"); });
+    root.querySelectorAll("iframe:not([title])").forEach(function (f) { f.setAttribute("title", t_("Contenido incrustado")); });
   }
   $(document).on("keydown", ".c-rows-kbd .rt-tbody .rt-tr", function (e) {
     if ((e.key === "Enter" || e.key === " ") && e.target === this) {
@@ -476,10 +488,10 @@
     var ant = nav.querySelector("[data-dir='-1']"), sig = nav.querySelector("[data-dir='1']"), txt = nav.querySelector(".c-vnav-pos");
     if (!v) { ant.disabled = sig.disabled = true; if (txt) txt.textContent = ""; return; }
     ant.disabled = !v.prev; sig.disabled = !v.next;
-    var ambito = v.soloMarcadas ? "las variables marcadas" : "las variables de la lista";
-    ant.title = "Variable anterior entre " + ambito; ant.setAttribute("aria-label", ant.title);
-    sig.title = "Variable siguiente entre " + ambito; sig.setAttribute("aria-label", sig.title);
-    if (txt) txt.textContent = (v.pos >= 0 ? v.pos + 1 : "–") + " de " + v.lista.length + (v.soloMarcadas ? " marcadas" : "");
+    var ambito = v.soloMarcadas ? t_("las variables marcadas") : t_("las variables de la lista");
+    ant.title = t_("Variable anterior entre %s", ambito); ant.setAttribute("aria-label", ant.title);
+    sig.title = t_("Variable siguiente entre %s", ambito); sig.setAttribute("aria-label", sig.title);
+    if (txt) txt.textContent = t_(v.soloMarcadas ? "%s de %s marcadas" : "%s de %s", v.pos >= 0 ? v.pos + 1 : "–", v.lista.length);
     // la tabla avisa de sus cambios (orden, búsqueda, casillas); se engancha una vez por tabla dibujada
     var el = document.getElementById(v.id);
     if (el && hooked[v.id] !== el) {
@@ -562,7 +574,7 @@
 // Cajas de varias variables (selectize múltiple): un aspa arriba a la derecha para quitarlas todas. Solo se ve cuando
 // la caja tiene alguna (selectize marca entonces el cuadro con «has-items»; ver caring.css).
 window.caringAspa = function (sel) {
-  var aspa = $('<button type="button" class="c-vaciar" title="Quitar todas" aria-label="Quitar todas las variables">&times;</button>');
+  var aspa = $('<button type="button" class="c-vaciar" title="' + t_("Quitar todas") + '" aria-label="' + t_("Quitar todas las variables") + '">&times;</button>');
   aspa.on("mousedown", function (e) { e.preventDefault(); e.stopPropagation(); });     // sin abrir el desplegable
   aspa.on("click", function (e) { e.preventDefault(); e.stopPropagation(); sel.clear(); sel.close(); });
   sel.$wrapper.append(aspa);
@@ -581,12 +593,12 @@ window.caringAspa = function (sel) {
     var a = document.getElementById("c-offline");
     if (intentando || !a) return;
     var boton = a.querySelector("button"), estado = a.querySelector(".c-offline-estado");
-    intentando = true; boton.disabled = true; estado.textContent = "Conectando…";
+    intentando = true; boton.disabled = true; estado.textContent = t_("Conectando…");
     fetch(location.href, { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); location.reload(); })
       .catch(function () {
         intentando = false; boton.disabled = false;
-        estado.textContent = "El servidor no responde. Comprueba la red (o que la aplicación siga en marcha) y vuelve a intentarlo.";
+        estado.textContent = t_("El servidor no responde. Comprueba la red (o que la aplicación siga en marcha) y vuelve a intentarlo.");
       });
   }
   $(document).on("shiny:disconnected", function () {
@@ -596,11 +608,10 @@ window.caringAspa = function (sel) {
     a.id = "c-offline"; a.className = "c-offline";
     a.setAttribute("role", "alertdialog"); a.setAttribute("aria-modal", "true");
     a.setAttribute("aria-labelledby", "c-offline-titulo"); a.setAttribute("aria-describedby", "c-offline-texto");
-    a.innerHTML = '<div class="c-offline-caja"><h2 id="c-offline-titulo">Se ha perdido la conexión</h2>' +
-      '<p id="c-offline-texto">Tus cambios están guardados. Al reconectar volverás al mismo proyecto y paso; ' +
-      'las variables elegidas en pantalla tendrás que elegirlas de nuevo.</p>' +
+    a.innerHTML = '<div class="c-offline-caja"><h2 id="c-offline-titulo">' + t_("Se ha perdido la conexión") + '</h2>' +
+      '<p id="c-offline-texto">' + t_("Tus cambios están guardados. Al reconectar volverás al mismo proyecto y paso; las variables elegidas en pantalla tendrás que elegirlas de nuevo.") + '</p>' +
       '<p class="c-offline-estado" role="status"></p>' +
-      '<button type="button" class="btn btn-primary">Reconectar</button></div>';
+      '<button type="button" class="btn btn-primary">' + t_("Reconectar") + '</button></div>';
     document.body.appendChild(a);
     var boton = a.querySelector("button");
     boton.addEventListener("click", reconectar);

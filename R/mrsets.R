@@ -25,7 +25,7 @@ mr_valor_marcado <- function(valores) {
 }
 # Pueden contar varias categorías (p. ej., «Muy de acuerdo» y «De acuerdo»): el valor de un conjunto es un vector
 mr_lista_valores <- function(x) { x <- unique(as.character(unlist(x))); x[!is.na(x) & nzchar(x)] }
-mr_cuenta_txt <- function(valor) paste0("cuenta «", paste(mr_lista_valores(valor), collapse = "» o «"), "»")
+mr_cuenta_txt <- function(valor) t_("cuenta «%s»", paste(mr_lista_valores(valor), collapse = t_("» o «")))
 
 # Valores que significan lo mismo que el elegido: "Sí" y su código original (1), en
 # cualquiera de las variables. Así cuenta igual una variable leída como categórica
@@ -63,7 +63,7 @@ mr_empty_options <- function(d, set) {
   idx <- match(vacias, names(m))
   detalle <- vapply(set$vars[idx], function(v) {
     vals <- if (is.factor(d[[v]])) levels(droplevels(d[[v]])) else as.character(sort(unique(stats::na.omit(d[[v]]))))
-    paste0(v, " (valores: ", paste(utils::head(vals, 6), collapse = ", "), ")")
+    paste0(v, t_(" (valores: "), paste(utils::head(vals, 6), collapse = ", "), ")")
   }, "")
   list(opciones = vacias, detalle = unname(detalle))
 }
@@ -88,7 +88,7 @@ mr_shown_sets <- function(d) Filter(Negate(mr_is_hidden), mrsets(d))
 # Paso mrset_hide: s$name es el conjunto y s$hidden si queda oculto (TRUE) o a la vista (FALSE).
 mr_set_hide <- function(d, s) {
   sets <- mrsets(d)
-  if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
+  if (is.null(sets[[s$name]])) stop(t_("No existe el conjunto «%s».", s$name))
   sets[[s$name]]$hidden <- if (isTRUE(s$hidden)) TRUE
   attr(d, "mrsets") <- sets
   d
@@ -97,19 +97,19 @@ mr_set_hide <- function(d, s) {
 # Valida y guarda un conjunto en los datos (lo usa apply_step).
 mr_add <- function(d, s) {
   if (is.null(s$name) || !grepl("^[[:alpha:]][[:alnum:]_.]*$", s$name)) {
-    stop("El nombre del conjunto no es válido: usa letras, números, _ o . y empieza por una letra.")
+    stop(t_("El nombre del conjunto no es válido: usa letras, números, _ o . y empieza por una letra."))
   }
-  if (!s$type %in% mr_types) stop("Tipo de conjunto desconocido.")
+  if (!s$type %in% mr_types) stop(t_("Tipo de conjunto desconocido."))
   vars <- unlist(s$vars)
-  if (!length(vars)) stop("Elige las variables del conjunto.")
+  if (!length(vars)) stop(t_("Elige las variables del conjunto."))
   for (v in vars) need_var(d, v)
-  if (s$type %in% c("dicotomias", "categorias") && length(vars) < 2) stop("Un conjunto necesita al menos dos variables.")
-  if (s$type == "texto" && length(vars) != 1) stop("En un conjunto de texto se elige una sola variable.")
+  if (s$type %in% c("dicotomias", "categorias") && length(vars) < 2) stop(t_("Un conjunto necesita al menos dos variables."))
+  if (s$type == "texto" && length(vars) != 1) stop(t_("En un conjunto de texto se elige una sola variable."))
   values <- NULL
   value <- NULL
   if (s$type == "dicotomias") {
     value <- mr_lista_valores(s$value)
-    if (!length(value)) stop("Indica qué valor cuenta como «marcado» (por ejemplo, Sí o 1).")
+    if (!length(value)) stop(t_("Indica qué valor cuenta como «marcado» (por ejemplo, Sí o 1)."))
     values <- mr_marcado_check(d, vars, value)
   }
   set <- list(name = s$name, label = s$label %||% "", type = s$type, vars = vars,
@@ -124,10 +124,10 @@ mr_add <- function(d, s) {
 
 # Las categorías que cuentan como marcadas: a la vista y sin ninguna elegida si no se reconoce cuál es
 mr_valor_ui <- function(id, valores, elegido = NULL) {
-  titulo <- "Categorías que cuentan como «marcado» (puedes elegir varias)"
+  titulo <- t_("Categorías que cuentan como «marcado» (puedes elegir varias)")
   if (length(valores) > 8) {
     return(selectizeInput(id, titulo, valores, selected = elegido %||% character(0), multiple = TRUE, width = "100%",
-                          options = list(placeholder = "Elige una o varias")))
+                          options = list(placeholder = t_("Elige una o varias"))))
   }
   checkboxGroupInput(id, titulo, valores, selected = elegido %||% character(0), inline = TRUE, width = "100%")
 }
@@ -137,9 +137,9 @@ mr_valor_ui <- function(id, valores, elegido = NULL) {
 mr_casillas <- function(ns, pref, set = list()) {
   casilla <- function(campo, texto, valor) checkboxInput(ns(paste0(pref, "_", campo)), texto, valor, width = "100%")
   div(class = "mt-1",
-    casilla("ninguno", "Añadir la opción «Ninguno» (contestan todo y no marcan ninguna)", isTRUE(set$ninguno)),
-    casilla("fila_nsnc", "Añadir la opción «NS/NC» (no marcan ninguna y dejan algo sin contestar)", isTRUE(set$fila_nsnc)),
-    casilla("por_opcion", "Calcular el % de cada opción sobre quienes contestan su pregunta", identical(set$base, "opcion")))
+    casilla("ninguno", t_("Añadir la opción «Ninguno» (contestan todo y no marcan ninguna)"), isTRUE(set$ninguno)),
+    casilla("fila_nsnc", t_("Añadir la opción «NS/NC» (no marcan ninguna y dejan algo sin contestar)"), isTRUE(set$fila_nsnc)),
+    casilla("por_opcion", t_("Calcular el % de cada opción sobre quienes contestan su pregunta"), identical(set$base, "opcion")))
 }
 
 # Qué valores significan NS/NC y cuáles «No procede» (solo si se ha marcado alguna casilla)
@@ -147,14 +147,14 @@ mr_valores_ui <- function(ns, pref, d, vars, marcado, actual = list()) {
   valores <- setdiff(mr_valores(d, vars), mr_equivalent_values(d, vars, marcado))
   elegidos <- function(campo, parece) intersect(actual[[campo]] %||% valores[parece(valores)], valores)
   lista <- function(campo, texto, parece) selectizeInput(ns(paste0(pref, "_", campo)), texto, valores, selected = elegidos(campo, parece),
-                                                         multiple = TRUE, options = list(placeholder = "Ningún valor"), width = "100%")
+                                                         multiple = TRUE, options = list(placeholder = t_("Ningún valor")), width = "100%")
   alguna <- paste0("input['", pref, "_ninguno'] || input['", pref, "_fila_nsnc'] || input['", pref, "_por_opcion']")
   conditionalPanel(alguna, ns = ns,
     div(class = "row",
-      div(class = "col-md-6", lista("nsnc", "Valores que significan NS/NC", mr_parece_nsnc)),
-      div(class = "col-md-6", lista("np", "Valores que significan «No procede»", mr_parece_np))),
-    p(class = "c-hint", "Las casillas vacías cuentan como sin contestar. Quien no tiene dato en ninguna variable (o solo ",
-      "«No procede») no fue preguntado: queda fuera del conjunto."))
+      div(class = "col-md-6", lista("nsnc", t_("Valores que significan NS/NC"), mr_parece_nsnc)),
+      div(class = "col-md-6", lista("np", t_("Valores que significan «No procede»"), mr_parece_np))),
+    p(class = "c-hint", t_("Las casillas vacías cuentan como sin contestar. Quien no tiene dato en ninguna variable (o solo "),
+      t_("«No procede») no fue preguntado: queda fuera del conjunto.")))
 }
 
 # Lo elegido en esos controles, con la forma que lleva el paso (nada, si no se ha marcado ninguna casilla)
@@ -175,12 +175,10 @@ mr_reparto_ui <- function(d, set) {
   tagList(
     # sin ningún valor de «no marcada», quien no marca nada queda en blanco, como quien no fue preguntado
     if (all(z$marca | z$vacio | z$nsnc | z$np)) div(class = "alert alert-warning py-2",
-      "Estas variables solo tienen el valor «marcado»: quien no marca ninguna queda en blanco, igual que quien no fue preguntado, ",
-      "así que no se puede contar «Ninguno»."),
-    p(class = "c-hint", paste0("De los ", fmt_int(sum(r)), " casos: ", fmt_int(r[["alguna"]]), " marcan alguna opción; ",
-      fmt_int(r[["ninguno"]]), " no marcan ninguna; ", fmt_int(r[["sin_contestar"]]),
-      " no marcan ninguna y dejan algo sin contestar (NS/NC), y ", fmt_int(r[["fuera"]]),
-      " no tienen ningún dato o son «No procede» (quedan fuera).")))
+      t_("Estas variables solo tienen el valor «marcado»: quien no marca ninguna queda en blanco, igual que quien no fue preguntado, "),
+      t_("así que no se puede contar «Ninguno».")),
+    p(class = "c-hint", t_("De los %s casos: %s marcan alguna opción; %s no marcan ninguna; %s no marcan ninguna y dejan algo sin contestar (NS/NC), y %s no tienen ningún dato o son «No procede» (quedan fuera).",
+      fmt_int(sum(r)), fmt_int(r[["alguna"]]), fmt_int(r[["ninguno"]]), fmt_int(r[["sin_contestar"]]), fmt_int(r[["fuera"]]))))
 }
 
 # Ninguno, NS/NC y base de cada opción (solo dicotomías) ------------------------------------------
@@ -197,9 +195,9 @@ mr_opciones_check <- function(d, vars, s, value) {
   np <- unique(as.character(unlist(s$np))); np <- np[!is.na(np) & nzchar(np)]
   marcado <- mr_equivalent_values(d, vars, as.character(value))
   choca <- intersect(mr_equivalentes(d, vars, c(nsnc, np)), marcado)
-  if (length(choca)) stop("El valor «", choca[1], "» cuenta como «marcado»: no puede ser a la vez NS/NC o «No procede».")
+  if (length(choca)) stop(t_("El valor «%s» cuenta como «marcado»: no puede ser a la vez NS/NC o «No procede».", choca[1]))
   dos <- intersect(nsnc, np)
-  if (length(dos)) stop("El valor «", dos[1], "» no puede ser a la vez NS/NC y «No procede».")
+  if (length(dos)) stop(t_("El valor «%s» no puede ser a la vez NS/NC y «No procede».", dos[1]))
   compact(list(ninguno = if (isTRUE(s$ninguno)) TRUE, fila_nsnc = if (isTRUE(s$fila_nsnc)) TRUE,
                base = if (identical(s$base, "opcion")) "opcion", nsnc = if (length(nsnc)) nsnc, np = if (length(np)) np))
 }
@@ -209,7 +207,7 @@ mr_marcado_check <- function(d, vars, value) {
   for (x in value) {
     iguales <- mr_equivalent_values(d, vars, x)
     if (!any(vapply(vars, function(v) any(as.character(d[[v]]) %in% iguales, na.rm = TRUE), logical(1)))) {
-      stop("Ninguna de las variables tiene el valor «", x, "».")
+      stop(t_("Ninguna de las variables tiene el valor «%s».", x))
     }
   }
   mr_equivalent_values(d, vars, value)
@@ -220,8 +218,8 @@ mr_marcado_check <- function(d, vars, value) {
 mr_set_opciones <- function(d, s) {
   sets <- mrsets(d)
   set <- sets[[s$name]]
-  if (is.null(set)) stop("No existe el conjunto «", s$name, "».")
-  if (set$type != "dicotomias") stop("«Ninguno», «NS/NC» y la base por pregunta solo se aplican a los conjuntos de dicotomías.")
+  if (is.null(set)) stop(t_("No existe el conjunto «%s».", s$name))
+  if (set$type != "dicotomias") stop(t_("«Ninguno», «NS/NC» y la base por pregunta solo se aplican a los conjuntos de dicotomías."))
   value <- mr_lista_valores(s$value %||% set$value)
   values <- mr_marcado_check(d, set$vars, value)
   nuevas <- mr_opciones_check(d, set$vars, s, value)
@@ -278,9 +276,9 @@ mr_nombres_orden <- function(nombres, extras) ifelse(nombres %in% extras, "Otros
 # La explicación que acompaña a un resultado con un conjunto que lleva estas opciones
 mr_nota <- function(set) {
   paste0("",
-    if (identical(set$base, "opcion")) " Cada % es sobre quienes contestan esa pregunta, así que la base cambia de una opción a otra.",
-    if (isTRUE(set$ninguno)) " «Ninguno»: contestan todo y no marcan ninguna opción.",
-    if (isTRUE(set$fila_nsnc)) " «NS/NC»: no marcan ninguna y dejan algo sin contestar.")
+    if (identical(set$base, "opcion")) t_(" Cada % es sobre quienes contestan esa pregunta, así que la base cambia de una opción a otra."),
+    if (isTRUE(set$ninguno)) t_(" «Ninguno»: contestan todo y no marcan ninguna opción."),
+    if (isTRUE(set$fila_nsnc)) t_(" «NS/NC»: no marcan ninguna y dejan algo sin contestar."))
 }
 
 # Mantiene los conjuntos al cambiar nombres o eliminar variables.
@@ -344,9 +342,9 @@ mr_incidences <- function(d, set) {
     if (isTRUE(set$ninguno)) {
       v <- as.integer(z$ninguno)
       if (identical(set$base, "opcion")) v[z$sin_contestar] <- NA      # no se sabe si es «ninguno»
-      m <- anadir(m, "Ninguno", "Ninguna de las anteriores", v)
+      m <- anadir(m, t_("Ninguno"), t_("Ninguna de las anteriores"), v)
     }
-    if (isTRUE(set$fila_nsnc)) m <- anadir(m, "NS/NC", "NS/NC (sin contestar)", as.integer(z$sin_contestar))
+    if (isTRUE(set$fila_nsnc)) m <- anadir(m, t_("NS/NC"), t_("NS/NC (sin contestar)"), as.integer(z$sin_contestar))
   }
   mr_apply_edit(m, set, extras)
 }
@@ -409,29 +407,29 @@ mr_merge_check <- function(d, set, merge) {
     nm <- trimws(g$name %||% "")
     if (!nzchar(nm)) nm <- from[1]
     falta <- setdiff(from, opts)
-    if (length(falta)) stop("El conjunto «", set$name, "» no tiene la opción «", falta[1], "».")
+    if (length(falta)) stop(t_("El conjunto «%s» no tiene la opción «%s».", set$name, falta[1]))
     rep <- intersect(from, usadas)
-    if (length(rep)) stop("La opción «", rep[1], "» está en dos grupos.")
+    if (length(rep)) stop(t_("La opción «%s» está en dos grupos.", rep[1]))
     usadas <- c(usadas, from)
     out[[length(out) + 1]] <- list(name = nm, from = from)
   }
   nombres <- vapply(out, `[[`, "", "name")
-  if (anyDuplicated(nombres)) stop("Dos opciones nuevas se llaman igual: «", nombres[duplicated(nombres)][1], "».")
+  if (anyDuplicated(nombres)) stop(t_("Dos opciones nuevas se llaman igual: «%s».", nombres[duplicated(nombres)][1]))
   # Un grupo no puede llamarse como una opción que junta otro grupo: al aplicarlos en
   # orden, el segundo cogería la opción nueva del primero en vez de la original.
   for (g in out) {
     if (g$name %in% usadas && !g$name %in% g$from) {
-      stop("La opción nueva «", g$name, "» se llama como una de las que junta otro grupo: ponle otro nombre.")
+      stop(t_("La opción nueva «%s» se llama como una de las que junta otro grupo: ponle otro nombre.", g$name))
     }
   }
   choca <- intersect(nombres, setdiff(opts, usadas))
-  if (length(choca)) stop("Ya hay una opción «", choca[1], "» que no estás juntando: ponle otro nombre o júntala también.")
+  if (length(choca)) stop(t_("Ya hay una opción «%s» que no estás juntando: ponle otro nombre o júntala también.", choca[1]))
   out
 }
 
 mr_set_merge <- function(d, s) {
   sets <- mrsets(d)
-  if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
+  if (is.null(sets[[s$name]])) stop(t_("No existe el conjunto «%s».", s$name))
   m <- mr_merge_check(d, sets[[s$name]], s$merge)
   sets[[s$name]]$merge <- if (length(m)) m
   attr(d, "mrsets") <- sets
@@ -506,7 +504,7 @@ mr_edit_check <- function(d, set, s) {
     if (nzchar(n) && !identical(n, k)) nuevo[k] <- n
   }
   final <- opts; final[match(names(nuevo), opts)] <- unname(nuevo)
-  if (anyDuplicated(final)) stop("Dos opciones se llamarían igual: «", final[duplicated(final)][1], "». Ponles nombres distintos.")
+  if (anyDuplicated(final)) stop(t_("Dos opciones se llamarían igual: «%s». Ponles nombres distintos.", final[duplicated(final)][1]))
   ord <- unique(intersect(as.character(unlist(s$order)), final))
   if (identical(c(ord, setdiff(final, ord)), final)) ord <- character()       # el orden de siempre
   list(label = if (!is.null(s$label)) trimws(as.character(s$label)), relabel = as.list(nuevo), order = as.list(ord))
@@ -516,7 +514,7 @@ mr_edit_check <- function(d, set, s) {
 mr_set_edit <- function(d, s) {
   sets <- mrsets(d)
   set <- sets[[s$name]]
-  if (is.null(set)) stop("No existe el conjunto «", s$name, "».")
+  if (is.null(set)) stop(t_("No existe el conjunto «%s».", s$name))
   e <- mr_edit_check(d, set, s)
   if (!is.null(e$label)) set$label <- e$label
   set$relabel <- if (length(e$relabel)) e$relabel

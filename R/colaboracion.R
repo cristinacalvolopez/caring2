@@ -73,8 +73,8 @@ purge_document <- function(dir, id) {
 # Comentarios ------------------------------------------------------------------------------------------
 add_comment <- function(con, project_id, user_id, texto) {
   texto <- trimws(texto %||% "")
-  if (!nzchar(texto)) return(list(ok = FALSE, error = "Escribe el comentario."))
-  if (nchar(texto) > 2000) return(list(ok = FALSE, error = "El comentario es demasiado largo (máximo 2.000 caracteres)."))
+  if (!nzchar(texto)) return(list(ok = FALSE, error = t_("Escribe el comentario.")))
+  if (nchar(texto) > 2000) return(list(ok = FALSE, error = t_("El comentario es demasiado largo (máximo 2.000 caracteres).")))
   id <- substr(gsub("-", "", new_id()), 1, 16)
   db_run(con, "INSERT INTO comments (id, project_id, user_id, texto, creado) VALUES (?, ?, ?, ?, ?)",
          list(id, project_id, user_id, texto, now_utc()))

@@ -105,7 +105,7 @@ clean_page <- function(p) {
 clean_document <- function(doc) {
   id <- if (is.list(doc)) v_hex(doc$id)
   type <- if (is.list(doc)) v_choice(doc$type, c("slides", "report"))
-  if (is.null(id) || is.null(type) || !is.list(doc$pages)) stop("Documento no válido")
+  if (is.null(id) || is.null(type) || !is.list(doc$pages)) stop(t_("Documento no válido"))
   compact(list(
     id = id, title = v_text(doc$title, 500) %||% "", type = type,
     mode = v_choice(doc$mode, c("free", "blocks")) %||% "free", theme = v_choice(doc$theme, names(caring_themes)),
@@ -114,7 +114,7 @@ clean_document <- function(doc) {
 }
 
 doc_path <- function(dir, id) {
-  if (!grepl("^[a-f0-9]+$", id)) stop("Documento no válido")
+  if (!grepl("^[a-f0-9]+$", id)) stop(t_("Documento no válido"))
   file.path(dir, "informes", paste0(id, ".json"))
 }
 
@@ -153,7 +153,7 @@ image_dir <- function(dir) file.path(dir, "informes", "img")
 
 save_image <- function(dir, path, name) {
   ext <- tolower(tools::file_ext(name))
-  if (!ext %in% c("png", "jpg", "jpeg", "gif", "svg", "webp")) stop("Formato de imagen no admitido.")
+  if (!ext %in% c("png", "jpg", "jpeg", "gif", "svg", "webp")) stop(t_("Formato de imagen no admitido."))
   dir.create(image_dir(dir), showWarnings = FALSE, recursive = TRUE)
   id <- paste0(substr(gsub("-", "", new_id()), 1, 12), ".", ext)
   file.copy(path, file.path(image_dir(dir), id))
@@ -263,7 +263,7 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
             img <- if (file.exists(png)) sprintf('<img src="%s" style="width:100%%;height:100%%;object-fit:contain">', data_uri(png, "image/png")) else ""
             if (!static && file.exists(h)) {
               nets[[r$id]] <<- paste(readLines(h, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-              paste0(img, sprintf('<button class="net-open" onclick="openNet(\'%s\', event)">Ver red interactiva</button>', r$id))
+              paste0(img, sprintf('<button class="net-open" onclick="openNet(\'%s\', event)">%s</button>', r$id, t_("Ver red interactiva")))
             } else img
           } else if (identical(r$kind, "tabla")) {
             tc <- table_colors(v_choice(e$style$palette, names(chart_palettes)))
@@ -349,7 +349,7 @@ addEventListener("click",function(e){if(!e.target.closest("#netbox")&&!e.target.
 addEventListener("resize",fit);fit();show(0);
 </script>', sz["w"], sz["h"]) else ""
   net_js <- if (length(nets)) paste0(
-    '<div id="netbox"><button onclick="closeNet(event)" aria-label="Cerrar">✕</button><iframe title="Red interactiva"></iframe></div>',
+    '<div id="netbox"><button onclick="closeNet(event)" aria-label="', t_("Cerrar"), '">✕</button><iframe title="', t_("Red interactiva"), '"></iframe></div>',
     '<script>var NETS=', jsonlite::toJSON(nets, auto_unbox = TRUE), ';',
     'function openNet(id,e){e.stopPropagation();var b=document.getElementById("netbox");b.querySelector("iframe").srcdoc=NETS[id];b.classList.add("on")}',
     'function closeNet(e){e.stopPropagation();var b=document.getElementById("netbox");b.classList.remove("on");b.querySelector("iframe").srcdoc=""}',
@@ -371,7 +371,7 @@ addEventListener("resize",fit);fit();show(0);
            'var L=Object.assign({},f.layout,{width:el.clientWidth,height:el.clientHeight,autosize:false});',
            'Plotly.newPlot(d,f.data,L,{displayModeBar:false,locale:"es",responsive:false})})}drawPlots();</script>')
   } else ""
-  html <- paste0('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>',
+  html <- paste0('<!DOCTYPE html><html lang="', idioma(), '"><head><meta charset="utf-8"><title>',
                  htmltools::htmlEscape(doc$title), '</title><style>', css, '</style></head><body>',
                  paste(pages, collapse = "\n"), net_js, plt_js, js, '</body></html>')
   writeLines(html, file, useBytes = TRUE)
@@ -385,7 +385,7 @@ export_pdf <- function(dir, doc, file) {
   sz <- page_size(doc$type)
   ok <- tryCatch({ html_to_pdf(leer_texto(tmp), file, sz[["w"]], sz[["h"]]); TRUE },
                  error = function(e) { message("PDF: ", conditionMessage(e)); FALSE })
-  if (!ok) stop("No se ha podido generar el PDF (hace falta Google Chrome o Chromium).")
+  if (!ok) stop(t_("No se ha podido generar el PDF (hace falta Google Chrome o Chromium)."))
   invisible(file)
 }
 
@@ -435,7 +435,7 @@ export_pptx <- function(dir, doc, file) {
         # «Elaborado con caring2» en la primera diapositiva (no es un elemento editable)
         claro <- is_light(css_color(e$bg, "#FFFFFF"))
         psz <- page_size(doc$type)
-        pp <- officer::ph_with(pp, officer::fpar(officer::ftext("Elaborado con",
+        pp <- officer::ph_with(pp, officer::fpar(officer::ftext(t_("Elaborado con"),
                  officer::fp_text(font.size = 9, color = if (claro) "#555555" else "#FFFFFF", font.family = "Arial")),
                  fp_p = officer::fp_par(text.align = "right")),
                  location = officer::ph_location(left = inch(psz[["w"]] - 16 - 66 - 96), top = inch(psz[["h"]] - 12 - 22), width = inch(92), height = inch(22)))
@@ -738,7 +738,7 @@ doc_tables <- function(dir, doc) {
 
 export_tables_xlsx <- function(dir, doc, file) {
   tabs <- doc_tables(dir, doc)
-  if (!length(tabs)) stop("Este documento no tiene tablas ni gráficos con tabla.")
+  if (!length(tabs)) stop(t_("Este documento no tiene tablas ni gráficos con tabla."))
   wb <- openxlsx::createWorkbook()
   tit <- openxlsx::createStyle(textDecoration = "bold", fontSize = 13)
   sub <- openxlsx::createStyle(fontColour = "#555555", fontSize = 10, wrapText = FALSE)
@@ -755,14 +755,14 @@ export_tables_xlsx <- function(dir, doc, file) {
     usados <- c(usados, hoja)
     openxlsx::addWorksheet(wb, hoja)
     openxlsx::writeData(wb, hoja, t$title, startRow = 1); openxlsx::addStyle(wb, hoja, tit, rows = 1, cols = 1)
-    openxlsx::writeData(wb, hoja, paste(c(t$subtitle, paste0("Página ", t$page, if (identical(t$kind, "grafico")) " · tabla del gráfico")), collapse = " · "), startRow = 2)
+    openxlsx::writeData(wb, hoja, paste(c(t$subtitle, paste0(t_("Página %s", t$page), if (identical(t$kind, "grafico")) t_(" · tabla del gráfico"))), collapse = " · "), startRow = 2)
     openxlsx::addStyle(wb, hoja, sub, rows = 2, cols = 1)
     tab <- t$table
     nh <- cabecera_xlsx(wb, hoja, tab, centrada(t$palette))        # tabla amplia: cabecera de varias filas
     if (nh > 0) openxlsx::writeData(wb, hoja, tab, startRow = 4 + nh, colNames = FALSE)
     else openxlsx::writeData(wb, hoja, tab, startRow = 4, headerStyle = hs_de(t$palette))
     antes <- 3L + max(nh, 1L)                                      # filas que hay antes de los datos
-    filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + antes
+    filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)", t_("Casos (n)"))) + antes
     if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
     for (i in attr(t$table, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)
       openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = i + antes)
@@ -783,7 +783,7 @@ export_tables_xlsx <- function(dir, doc, file) {
 
 export_tables_docx <- function(dir, doc, file) {
   tabs <- doc_tables(dir, doc)
-  if (!length(tabs)) stop("Este documento no tiene tablas ni gráficos con tabla.")
+  if (!length(tabs)) stop(t_("Este documento no tiene tablas ni gráficos con tabla."))
   dx <- officer::read_docx()
   seccion <- function(orient) officer::prop_section(page_size = officer::page_size(orient = orient), type = "nextPage")
   orient <- vapply(tabs, function(t) orientacion_word(list(t$table)), "")

@@ -7,23 +7,23 @@ mod_redes_ui <- function(id) {
     div(class = "row g-4",
       div(class = "col-xl-3 col-lg-4",
         div(class = "c-card c-card-pad mb-3 c-analysis",
-          tags$h2("¿Qué quieres ver?"),
-          selectInput(ns("type"), span(class = "visually-hidden", "Tipo de análisis"), selected = "factorial",
-            choices = stats::setNames(types, vapply(net_types, function(x) x$titulo, ""))),
+          tags$h2(t_("¿Qué quieres ver?")),
+          selectInput(ns("type"), span(class = "visually-hidden", t_("Tipo de análisis")), selected = "factorial",
+            choices = stats::setNames(types, t_(vapply(net_types, function(x) x$titulo, "")))),
           uiOutput(ns("type_desc"))
         ),
         div(class = "c-card c-card-pad",
           uiOutput(ns("var_inputs")),
           uiOutput(ns("main_opts")),
-          selectInput(ns("weight"), "Ponderar por", choices = c("Sin ponderar" = "")),
+          selectInput(ns("weight"), t_("Ponderar por"), choices = stats::setNames("", t_("Sin ponderar"))),
           bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Opciones de texto",
-              textInput(ns("title"), "Título del gráfico"),
-              textInput(ns("note"), "Nota al pie"),
+            bslib::accordion_panel(t_("Opciones de texto"),
+              textInput(ns("title"), t_("Título del gráfico")),
+              textInput(ns("note"), t_("Nota al pie")),
               uiOutput(ns("adv_opts"))
             )
           ),
-          actionButton(ns("go"), "Crear red", class = "btn-primary btn-lg-c w-100")
+          actionButton(ns("go"), t_("Crear red"), class = "btn-primary btn-lg-c w-100")
         )
       ),
       div(class = "col-xl-9 col-lg-8",
@@ -55,7 +55,7 @@ mod_redes_server <- function(id, ctx) {
 
     observeEvent(data(), {
       nums <- numeric_vars(data())
-      updateSelectInput(session, "weight", choices = c("Sin ponderar" = "", nums),
+      updateSelectInput(session, "weight", choices = c(stats::setNames("", t_("Sin ponderar")), nums),
                         selected = if (isTRUE(input$weight %in% nums)) input$weight else "")
     })
 
@@ -67,7 +67,7 @@ mod_redes_server <- function(id, ctx) {
     })
 
     output$type_desc <- renderUI({
-      tagList(p(class = "c-hint", style = "margin:-4px 0 0", net_types[[input$type %||% "factorial"]]$desc),
+      tagList(p(class = "c-hint", style = "margin:-4px 0 0", t_(net_types[[input$type %||% "factorial"]]$desc)),
               net_help_ui(input$type %||% "factorial"))
     })
 
@@ -87,7 +87,7 @@ mod_redes_server <- function(id, ctx) {
         tagList(
           selectizeInput(ns("vars"), label, choices = elegidas_primero(choices, prev), multiple = TRUE,
                          selected = intersect(prev, choices),
-                         options = opciones_ordenadas("Elige variables…")),
+                         options = opciones_ordenadas(t_("Elige variables…"))),
           group_adder_ui(ns("vars_grp"), d),
           p(class = "c-hint", style = "margin-top:-8px", help))
       }
@@ -101,45 +101,45 @@ mod_redes_server <- function(id, ctx) {
       }
       switch(t,
         evolucion = tagList(
-          p(class = "c-hint", "Cada caso es un periodo: por ejemplo, personas (nacimiento y muerte), cargos, legislaturas o contratos."),
-          selectInput(ns("t_name"), "Nombre de cada caso", todas,
+          p(class = "c-hint", t_("Cada caso es un periodo: por ejemplo, personas (nacimiento y muerte), cargos, legislaturas o contratos.")),
+          selectInput(ns("t_name"), t_("Nombre de cada caso"), todas,
                       selected = sel_keep("t_name", todas, adivina(todas, "^(nombre|name|titulo|caso|persona)", todas[1]))),
-          selectInput(ns("t_start"), "Inicio (año o fecha)", tiempos,
+          selectInput(ns("t_start"), t_("Inicio (año o fecha)"), tiempos,
                       selected = sel_keep("t_start", tiempos, adivina(tiempos, "nacim|inicio|start|birth|desde|alta", tiempos[1]))),
-          selectInput(ns("t_end"), "Fin (año o fecha)", tiempos,
+          selectInput(ns("t_end"), t_("Fin (año o fecha)"), tiempos,
                       selected = sel_keep("t_end", tiempos, adivina(tiempos, "muerte|fallec|fin|end|death|hasta|baja", tiempos[min(2, length(tiempos))]))),
-          p(class = "c-hint", style = "margin-top:-8px", "Si falta el fin, el periodo llega hasta el último año de los datos."),
-          selectInput(ns("t_group"), "Color según (opcional)", c("Ninguno" = "", cats, txt),
+          p(class = "c-hint", style = "margin-top:-8px", t_("Si falta el fin, el periodo llega hasta el último año de los datos.")),
+          selectInput(ns("t_group"), t_("Color según (opcional)"), c(stats::setNames("", t_("Ninguno")), cats, txt),
                       selected = sel_keep("t_group", c(cats, txt), adivina(cats, "escuela|grupo|group|tipo|partido|corriente", ""))),
-          selectInput(ns("t_info"), "Texto al pulsar un caso (opcional)", c("Ninguno" = "", todas), selected = sel_keep("t_info", todas, ""))),
+          selectInput(ns("t_info"), t_("Texto al pulsar un caso (opcional)"), c(stats::setNames("", t_("Ninguno")), todas), selected = sel_keep("t_info", todas, ""))),
         trayectorias = tagList(
-          textAreaInput(ns("model"), "Modelo", rows = 6, value = isolate(input$model) %||% "",
+          textAreaInput(ns("model"), t_("Modelo"), rows = 6, value = isolate(input$model) %||% "",
                         placeholder = "satisfaccion ~ edad + ingresos\nconfianza =~ p1 + p2 + p3"),
           div(class = "c-hint", style = "margin-top:-8px; margin-bottom:10px",
-              tags$code("y ~ x1 + x2"), " regresión · ", tags$code("lat =~ a + b + c"), " variable latente · ",
-              tags$code("a ~~ b"), " correlación. Usa los nombres de las variables."),
+              tags$code("y ~ x1 + x2"), t_(" regresión · "), tags$code("lat =~ a + b + c"), t_(" variable latente · "),
+              tags$code("a ~~ b"), t_(" correlación. Usa los nombres de las variables.")),
           tags$details(class = "c-mr-sug mb-3", open = if (!nzchar(isolate(input$model) %||% "")) NA,
-            tags$summary(tags$strong("Construir el modelo paso a paso")),
+            tags$summary(tags$strong(t_("Construir el modelo paso a paso"))),
             div(class = "mt-2",
-              tags$strong(class = "small-2", "Regresión"),
-              selectInput(ns("sb_dep"), "Variable explicada", c(nums, cats)),
-              selectizeInput(ns("sb_indep"), "Variables explicativas", c(nums, cats), multiple = TRUE,
+              tags$strong(class = "small-2", t_("Regresión")),
+              selectInput(ns("sb_dep"), t_("Variable explicada"), c(nums, cats)),
+              selectizeInput(ns("sb_indep"), t_("Variables explicativas"), c(nums, cats), multiple = TRUE,
                              options = opciones_ordenadas()),
-              actionButton(ns("sb_add_reg"), "Añadir regresión", class = "btn-light-c btn-sm mb-3"),
-              tags$strong(class = "small-2", "Variable latente"),
-              textInput(ns("sb_lat"), "Nombre", placeholder = "confianza"),
-              selectizeInput(ns("sb_ind"), "Indicadores (tres o más)", c(nums, cats), multiple = TRUE,
+              actionButton(ns("sb_add_reg"), t_("Añadir regresión"), class = "btn-light-c btn-sm mb-3"),
+              tags$strong(class = "small-2", t_("Variable latente")),
+              textInput(ns("sb_lat"), t_("Nombre"), placeholder = "confianza"),
+              selectizeInput(ns("sb_ind"), t_("Indicadores (tres o más)"), c(nums, cats), multiple = TRUE,
                              options = opciones_ordenadas()),
-              actionButton(ns("sb_add_lat"), "Añadir variable latente", class = "btn-light-c btn-sm mb-3"),
-              tags$strong(class = "small-2", "Correlación"),
+              actionButton(ns("sb_add_lat"), t_("Añadir variable latente"), class = "btn-light-c btn-sm mb-3"),
+              tags$strong(class = "small-2", t_("Correlación")),
               div(class = "row g-1",
                 div(class = "col-6", selectInput(ns("sb_c1"), NULL, c(nums, cats))),
                 div(class = "col-6", selectInput(ns("sb_c2"), NULL, c(nums, cats)))),
-              actionButton(ns("sb_add_cor"), "Añadir correlación", class = "btn-light-c btn-sm"))),
-          p(class = "c-hint", "Las categóricas entran con sus códigos (1, 2, 3…): conviene que sean ordinales o dicotómicas.")),
-        coincidencias = multi(cats, "Variables", "Categóricas. Cada categoría será un nodo. Las numéricas se pueden agrupar en tramos en Datos."),
-        loglineal = multi(cats, "Variables", "Categóricas. Mejor pocas variables (3–6)."),
-        correlaciones = multi(nums, "Variables", "Numéricas. Cada variable será un nodo."),
+              actionButton(ns("sb_add_cor"), t_("Añadir correlación"), class = "btn-light-c btn-sm"))),
+          p(class = "c-hint", t_("Las categóricas entran con sus códigos (1, 2, 3…): conviene que sean ordinales o dicotómicas."))),
+        coincidencias = multi(cats, t_("Variables"), t_("Categóricas. Cada categoría será un nodo. Las numéricas se pueden agrupar en tramos en Datos.")),
+        loglineal = multi(cats, t_("Variables"), t_("Categóricas. Mejor pocas variables (3–6).")),
+        correlaciones = multi(nums, t_("Variables"), t_("Numéricas. Cada variable será un nodo.")),
         factorial = {
           # Dos modelos distintos: correspondencias múltiples (cualitativas) y componentes principales (cuantitativas)
           ft <- input$f_type
@@ -147,49 +147,49 @@ mod_redes_server <- function(id, ctx) {
           act <- if (ft == "mca") cats else nums
           todas_vars <- c(cats, nums)
           tagList(
-            radioButtons(ns("f_type"), "Tipo de análisis", selected = ft,
+            radioButtons(ns("f_type"), t_("Tipo de análisis"), selected = ft,
               choiceValues = c("mca", "pca"),
-              choiceNames = c("Correspondencias (variables cualitativas)",
-                              "Factorial (variables cuantitativas)")),
-            selectizeInput(ns("vars"), "Variables activas", choices = elegidas_primero(act, prev), multiple = TRUE,
+              choiceNames = c(t_("Correspondencias (variables cualitativas)"),
+                              t_("Factorial (variables cuantitativas)"))),
+            selectizeInput(ns("vars"), t_("Variables activas"), choices = elegidas_primero(act, prev), multiple = TRUE,
                            selected = intersect(prev, act),
-                           options = opciones_ordenadas("Elige variables…")),
+                           options = opciones_ordenadas(t_("Elige variables…"))),
             { session$userData$vars_choices <- act; group_adder_ui(ns("vars_grp"), d) },
             p(class = "c-hint", style = "margin-top:-8px",
-              if (ft == "mca") "Categóricas. Construyen los ejes. Las numéricas se pueden agrupar en tramos en Datos."
-              else "Numéricas. Construyen los ejes."),
-            selectizeInput(ns("passive"), "Variables pasivas (opcional)",
+              if (ft == "mca") t_("Categóricas. Construyen los ejes. Las numéricas se pueden agrupar en tramos en Datos.")
+              else t_("Numéricas. Construyen los ejes.")),
+            selectizeInput(ns("passive"), t_("Variables pasivas (opcional)"),
                            choices = elegidas_primero(todas_vars, isolate(input$passive)), multiple = TRUE,
                            selected = intersect(isolate(input$passive), todas_vars),
-                           options = opciones_ordenadas("Categóricas o numéricas…")),
+                           options = opciones_ordenadas(t_("Categóricas o numéricas…"))),
             { session$userData$passive_choices <- todas_vars; group_adder_ui(ns("passive_grp"), d) },
             p(class = "c-hint", style = "margin-top:-8px",
-              "No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas."))
+              t_("No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas.")))
         },
         regresion = tagList(
-          selectizeInput(ns("dep"), "Variables que quieres explicar",
+          selectizeInput(ns("dep"), t_("Variables que quieres explicar"),
                          choices = elegidas_primero(c(cats, nums), isolate(input$dep)), multiple = TRUE,
                          selected = intersect(isolate(input$dep), c(cats, nums)),
-                         options = opciones_ordenadas("Una o varias; cada una tendrá su ecuación…")),
-          multi(c(cats, nums), "Variables explicativas", "Pueden ser categóricas o numéricas.")),
+                         options = opciones_ordenadas(t_("Una o varias; cada una tendrá su ecuación…"))),
+          multi(c(cats, nums), t_("Variables explicativas"), t_("Pueden ser categóricas o numéricas."))),
         multiple = {
           sets <- mr_shown_sets(d)                   # los conjuntos ocultos no se ofrecen
           mr <- if (length(sets)) stats::setNames(paste0("mr:", names(sets)), vapply(sets, mr_label, "")) else character()
-          ch <- c(mr, if (length(txt)) stats::setNames(unname(txt), paste("Texto:", names(txt))))
+          ch <- c(mr, if (length(txt)) stats::setNames(unname(txt), paste(t_("Texto:"), names(txt))))
           tagList(
-            selectizeInput(ns("vars"), "Conjuntos de respuesta múltiple", choices = elegidas_primero(ch, prev), multiple = TRUE,
+            selectizeInput(ns("vars"), t_("Conjuntos de respuesta múltiple"), choices = elegidas_primero(ch, prev), multiple = TRUE,
                            selected = intersect(prev, ch),
-                           options = opciones_ordenadas("Elige uno o varios conjuntos…")),
+                           options = opciones_ordenadas(t_("Elige uno o varios conjuntos…"))),
             if (!length(mrsets(d))) p(class = "c-hint", style = "margin-top:-8px",
-              "Todavía no hay conjuntos. Créalos en el paso Datos con «+ Conjunto de respuesta múltiple»",
-              if (length(txt)) " o elige una variable de texto con las opciones separadas." else "."),
+              t_("Todavía no hay conjuntos. Créalos en el paso Datos con «+ Conjunto de respuesta múltiple»"),
+              if (length(txt)) t_(" o elige una variable de texto con las opciones separadas.") else "."),
             conditionalPanel("input.vars && input.vars.some(function(v){ return v.indexOf('mr:') !== 0; })", ns = ns,
-              textInput(ns("sep"), "Separador de las opciones (variables de texto)", value = isolate(input$sep) %||% ";")),
-            selectizeInput(ns("cross"), "Cruzar con (opcional)", choices = elegidas_primero(cats, isolate(input$cross)),
+              textInput(ns("sep"), t_("Separador de las opciones (variables de texto)"), value = isolate(input$sep) %||% ";")),
+            selectizeInput(ns("cross"), t_("Cruzar con (opcional)"), choices = elegidas_primero(cats, isolate(input$cross)),
                            multiple = TRUE, selected = intersect(isolate(input$cross), cats),
-                           options = opciones_ordenadas("Variables categóricas…")),
+                           options = opciones_ordenadas(t_("Variables categóricas…"))),
             p(class = "c-hint", style = "margin-top:-8px",
-              "Las categorías de estas variables aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros."))
+              t_("Las categorías de estas variables aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros.")))
         }
       )
     })
@@ -201,18 +201,18 @@ mod_redes_server <- function(id, ctx) {
     }
     observeEvent(input$sb_add_reg, {
       ind <- setdiff(input$sb_indep, input$sb_dep)
-      if (!length(ind)) return(showNotification("Elige al menos una variable explicativa distinta de la explicada.", type = "error"))
+      if (!length(ind)) return(showNotification(t_("Elige al menos una variable explicativa distinta de la explicada."), type = "error"))
       add_model_line(paste(input$sb_dep, "~", paste(ind, collapse = " + ")))
     })
     observeEvent(input$sb_add_lat, {
       nm <- trimws(input$sb_lat %||% "")
-      if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) return(showNotification("El nombre de la variable latente debe empezar por una letra y no llevar espacios.", type = "error"))
-      if (nm %in% names(data())) return(showNotification("Ese nombre ya es el de una variable de los datos: elige otro.", type = "error"))
-      if (length(input$sb_ind) < 2) return(showNotification("Elige al menos dos indicadores (mejor tres o más).", type = "error"))
+      if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) return(showNotification(t_("El nombre de la variable latente debe empezar por una letra y no llevar espacios."), type = "error"))
+      if (nm %in% names(data())) return(showNotification(t_("Ese nombre ya es el de una variable de los datos: elige otro."), type = "error"))
+      if (length(input$sb_ind) < 2) return(showNotification(t_("Elige al menos dos indicadores (mejor tres o más)."), type = "error"))
       add_model_line(paste(nm, "=~", paste(input$sb_ind, collapse = " + ")))
     })
     observeEvent(input$sb_add_cor, {
-      if (identical(input$sb_c1, input$sb_c2)) return(showNotification("Elige dos variables distintas.", type = "error"))
+      if (identical(input$sb_c1, input$sb_c2)) return(showNotification(t_("Elige dos variables distintas."), type = "error"))
       add_model_line(paste(input$sb_c1, "~~", input$sb_c2))
     })
 
@@ -222,131 +222,131 @@ mod_redes_server <- function(id, ctx) {
     output$main_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        if ("method" %in% o) selectInput(ns("method"), "Tipo de correlación", cor_metodos,
+        if ("method" %in% o) selectInput(ns("method"), t_("Tipo de correlación"), t_n(cor_metodos),
           selected = keep("method", "pearson")),
         # Coincidencias y Respuesta múltiple: Haberman (con su significación) decide siempre qué enlaces se dibujan;
         # los demás estadísticos son columnas de más en los enlaces. En Correlaciones, el método de arriba decide
         # los enlaces y estos son otros métodos. Panel plegado, como las disposiciones.
         if ("otros" %in% o && "method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
-          bslib::accordion_panel("Otros métodos",
+          bslib::accordion_panel(t_("Otros métodos"),
             checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
-              choiceNames = lapply(names(cor_metodos), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[cor_metodos[[n]]]])),
+              choiceNames = lapply(names(cor_metodos), function(n) tags$span(sub(" \\(.*$", "", t_(n)), title = t_(cor_ayuda[[cor_metodos[[n]]]]))),
               choiceValues = unname(cor_metodos), selected = keep("otros", NULL)),
             p(class = "c-hint", style = "margin-top:-8px",
-              "Los enlaces salen del tipo de correlación elegido arriba. Cada método marcado añade su correlación y su p a los enlaces ",
-              "y a la tabla; no cambia qué enlaces salen. Kendall y Distancia no admiten pesos."))),
+              t_("Los enlaces salen del tipo de correlación elegido arriba. Cada método marcado añade su correlación y su p a los enlaces "),
+              t_("y a la tabla; no cambia qué enlaces salen. Kendall y Distancia no admiten pesos.")))),
         # Qué casos entran en cada correlación: no es un filtro, sino cómo se calcula
         if ("pairwise" %in% o) tagList(
-          checkboxInput(ns("pairwise"), "Usar en cada pareja todos los casos disponibles", value = keep("pairwise", FALSE)),
+          checkboxInput(ns("pairwise"), t_("Usar en cada pareja todos los casos disponibles"), value = keep("pairwise", FALSE)),
           p(class = "c-hint", style = "margin-top:-8px",
-            "Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. ",
-            "La correlación parcial siempre usa solo los casos completos.")),
+            t_("Si no, solo entran los casos con datos en todas las variables. Con «por pares» cada correlación lleva su número de casos. "),
+            t_("La correlación parcial siempre usa solo los casos completos."))),
         if ("otros" %in% o && !"method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
-          bslib::accordion_panel("Otros estadísticos",
+          bslib::accordion_panel(t_("Otros estadísticos"),
             checkboxGroupInput(ns("otros"), NULL, inline = TRUE,
-              choiceNames = lapply(names(otros_estadisticos), function(n) tags$span(n, title = otros_ayuda[[otros_estadisticos[[n]]]])),
+              choiceNames = lapply(names(otros_estadisticos), function(n) tags$span(t_(n), title = t_(otros_ayuda[[otros_estadisticos[[n]]]]))),
               choiceValues = unname(otros_estadisticos), selected = keep("otros", NULL)),
             p(class = "c-hint", style = "margin-top:-8px",
-              "Se unen dos categorías cuando coinciden más de lo esperado (Haberman, con su significación). ",
-              "Cada estadístico marcado se añade a los enlaces como una columna más; no cambia qué enlaces salen."))),
-        if ("order" %in% o) radioButtons(ns("order"), "Orden del modelo log-lineal",
-          c("2 · asociaciones entre pares" = 2, "3 · también entre tríos" = 3), selected = keep("order", 2)),
+              t_("Se unen dos categorías cuando coinciden más de lo esperado (Haberman, con su significación). "),
+              t_("Cada estadístico marcado se añade a los enlaces como una columna más; no cambia qué enlaces salen.")))),
+        if ("order" %in% o) radioButtons(ns("order"), t_("Orden del modelo log-lineal"),
+          t_n(c("2 · asociaciones entre pares" = 2, "3 · también entre tríos" = 3)), selected = keep("order", 2)),
         # Los ejes (forma de construir el plano) van en su propio panel plegado, igual que los conglomerados.
         # Etiquetas cortas (siglas); su significado sale al acercar el ratón.
         if ("axes" %in% o) {
           chk <- function(id, choices, label = NULL) checkboxGroupInput(ns(id), label, inline = TRUE,
-            choiceNames = lapply(names(choices), function(n) tags$span(n, title = axes_help[[choices[[n]]]])),
+            choiceNames = lapply(names(choices), function(n) tags$span(n, title = t_(axes_help[[choices[[n]]]]))),
             choiceValues = unname(choices), selected = keep(id, NULL))
           fila <- function(...) div(style = "display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end", ...)
           todos <- c(axes_methods, axes_rotations)
           sel <- as.character(c(keep("axes", NULL), keep("rot", NULL)))
           bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Ejes",
-              chk("axes", axes_methods, "Otros planos"),
+            bslib::accordion_panel(t_("Ejes"),
+              chk("axes", axes_methods, t_("Otros planos")),
               conditionalPanel("input.f_type == 'pca'", ns = ns, chk("rot", axes_rotations)),
               conditionalPanel("(input.axes && input.axes.length) || (input.rot && input.rot.length)", ns = ns,
                 fila(
-                  div(title = "Añade una copia de cada plano, rotada, trasladada y reescalada para parecerse al plano elegido",
+                  div(title = t_("Añade una copia de cada plano, rotada, trasladada y reescalada para parecerse al plano elegido"),
                       checkboxInput(ns("procrustes"), "Procrustes", value = keep("procrustes", FALSE))),
                   conditionalPanel("input.procrustes", ns = ns,
-                    selectInput(ns("align"), "Ajustar a", width = "150px",
-                      choices = c("Por defecto" = "", stats::setNames(sel, names(todos)[match(sel, todos)])),
+                    selectInput(ns("align"), t_("Ajustar a"), width = "150px",
+                      choices = c(stats::setNames("", t_("Por defecto")), stats::setNames(sel, names(todos)[match(sel, todos)])),
                       selected = keep("align", ""))))),
               fila(
-                div(title = "Factor del eje horizontal (1 = el primero)",
-                    numericInput(ns("xaxis"), "Eje X", value = keep("xaxis", 1), min = 1, step = 1, width = "75px")),
-                div(title = "Factor del eje vertical (2 = el segundo)",
-                    numericInput(ns("yaxis"), "Eje Y", value = keep("yaxis", 2), min = 1, step = 1, width = "75px")),
-                div(title = "Factores con los que se calculan los conglomerados y las rotaciones",
-                    numericInput(ns("nfactors"), "Factores", value = keep("nfactors", 2), min = 1, step = 1, width = "75px")),
-                div(title = "Pone cada eje con media 0 y desviación 1",
-                    checkboxInput(ns("scale_axes"), "Tipificar", value = keep("scale_axes", TRUE))))))
+                div(title = t_("Factor del eje horizontal (1 = el primero)"),
+                    numericInput(ns("xaxis"), t_("Eje X"), value = keep("xaxis", 1), min = 1, step = 1, width = "75px")),
+                div(title = t_("Factor del eje vertical (2 = el segundo)"),
+                    numericInput(ns("yaxis"), t_("Eje Y"), value = keep("yaxis", 2), min = 1, step = 1, width = "75px")),
+                div(title = t_("Factores con los que se calculan los conglomerados y las rotaciones"),
+                    numericInput(ns("nfactors"), t_("Factores"), value = keep("nfactors", 2), min = 1, step = 1, width = "75px")),
+                div(title = t_("Pone cada eje con media 0 y desviación 1"),
+                    checkboxInput(ns("scale_axes"), t_("Tipificar"), value = keep("scale_axes", TRUE))))))
         },
         # Todo lo de conglomerados va junto en un panel plegado, como los filtros
         if (any(c("nclusters", "clusters") %in% o)) bslib::accordion(open = FALSE, class = "mb-3",
-          bslib::accordion_panel("Conglomerados",
+          bslib::accordion_panel(t_("Conglomerados"),
             if ("nclusters" %in% o) tagList(
-              textInput(ns("nclusters"), "Número de conglomerados", value = keep("nclusters", "auto"),
+              textInput(ns("nclusters"), t_("Número de conglomerados"), value = keep("nclusters", "auto"),
                         placeholder = "auto"),
               p(class = "c-hint", style = "margin-top:-8px",
-                tags$code("auto"), " para que se elija solo (por defecto), un número (3), un rango (2:4) o varios (3, 5); ",
-                "también ", tags$code("auto, 2:6"), ". Con varios, el último colorea el gráfico. 0 = sin conglomerados.")),
+                tags$code("auto"), t_(" para que se elija solo (por defecto), un número (3), un rango (2:4) o varios (3, 5); "),
+                t_("también "), tags$code("auto, 2:6"), t_(". Con varios, el último colorea el gráfico. 0 = sin conglomerados."))),
             if ("clusters" %in% o) tagList(
-              checkboxGroupInput(ns("clusters"), "Otros métodos de conglomerados (opcional)",
-                choices = cluster_methods, selected = keep("clusters", NULL)),
+              checkboxGroupInput(ns("clusters"), t_("Otros métodos de conglomerados (opcional)"),
+                choices = t_n(cluster_methods), selected = keep("clusters", NULL)),
               conditionalPanel("input.clusters && (input.clusters.indexOf('pam') >= 0 || input.clusters.indexOf('hclust') >= 0)", ns = ns,
-                checkboxInput(ns("force_clusters"), "Calcular PAM y jerárquico aunque haya más de 5000 casos (lento y con mucha memoria)",
+                checkboxInput(ns("force_clusters"), t_("Calcular PAM y jerárquico aunque haya más de 5000 casos (lento y con mucha memoria)"),
                               value = keep("force_clusters", FALSE))),
               p(class = "c-hint", style = "margin-top:-8px",
-                "El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. ",
-                "Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")))),
+                t_("El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. "),
+                t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo."))))),
         # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
         # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
         if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
           subtitulo <- function(txt) tags$h3(style = "font-size:14px; font-weight:600; margin:6px 0 8px", txt)
           bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Filtros",
+            bslib::accordion_panel(t_("Filtros"),
               if (any(filtros_relaciones %in% o)) tagList(
-                subtitulo("Relaciones"),
+                subtitulo(t_("Relaciones")),
                 if ("pmax" %in% o) tagList(
-                  numericInput(ns("pmax"), "Mostrar solo las relaciones con p menor que", value = keep("pmax", 0.05),
+                  numericInput(ns("pmax"), t_("Mostrar solo las relaciones con p menor que"), value = keep("pmax", 0.05),
                                min = 0, max = 1, step = 0.01),
                   p(class = "c-hint", style = "margin-top:-8px",
-                    "Un número entre 0 y 1: 0,05 es lo habitual y 1 significa que no se filtra nada.",
+                    t_("Un número entre 0 y 1: 0,05 es lo habitual y 1 significa que no se filtra nada."),
                     if (identical(input$type, "loglineal"))
-                      " Con una cola (lo habitual) solo se dibujan asociaciones positivas y a partir de 0,5 no cambia nada."
+                      t_(" Con una cola (lo habitual) solo se dibujan asociaciones positivas y a partir de 0,5 no cambia nada.")
                     else if (isTRUE(input$type %in% tipos_unilaterales))
-                      " Aquí solo se dibujan asociaciones positivas, así que a partir de 0,5 no cambia nada.")),
-                if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), "Corrección de Bonferroni (más exigente con muchas variables)",
+                      t_(" Aquí solo se dibujan asociaciones positivas, así que a partir de 0,5 no cambia nada."))),
+                if ("bonferroni" %in% o) checkboxInput(ns("bonferroni"), t_("Corrección de Bonferroni (más exigente con muchas variables)"),
                                                        value = keep("bonferroni", FALSE)),
-                if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), "Ocultar los efectos negativos", value = keep("hide_neg", TRUE)),
+                if ("hide_neg" %in% o) checkboxInput(ns("hide_neg"), t_("Ocultar los efectos negativos"), value = keep("hide_neg", TRUE)),
                 if ("twotails" %in% o) tagList(
-                  checkboxInput(ns("twotails"), "Incluir también las asociaciones negativas (dos colas)", value = keep("twotails", FALSE)),
+                  checkboxInput(ns("twotails"), t_("Incluir también las asociaciones negativas (dos colas)"), value = keep("twotails", FALSE)),
                   p(class = "c-hint", style = "margin-top:-8px",
-                    "Por defecto, una cola: solo se dibujan las asociaciones positivas. Con esta casilla salen también las que se dan ",
-                    "menos de lo esperado, con otro color, y el p máximo vale para los dos lados."))),
+                    t_("Por defecto, una cola: solo se dibujan las asociaciones positivas. Con esta casilla salen también las que se dan "),
+                    t_("menos de lo esperado, con otro color, y el p máximo vale para los dos lados.")))),
               if (any(filtros_nodos %in% o)) tagList(
-                subtitulo("Nodos"),
-                if ("min_freq" %in% o) numericInput(ns("min_freq"), "Frecuencia mínima de una categoría (casos)",
+                subtitulo(t_("Nodos")),
+                if ("min_freq" %in% o) numericInput(ns("min_freq"), t_("Frecuencia mínima de una categoría (casos)"),
                                                     value = keep("min_freq", 0), min = 0),
-                if ("degree" %in% o) numericInput(ns("degree"), "Ocultar nodos con menos de … enlaces", value = keep("degree", 0), min = 0),
-                if ("isolated" %in% o) checkboxInput(ns("isolated"), "Ocultar los nodos sin ningún enlace", value = keep("isolated", TRUE)),
+                if ("degree" %in% o) numericInput(ns("degree"), t_("Ocultar nodos con menos de … enlaces"), value = keep("degree", 0), min = 0),
+                if ("isolated" %in% o) checkboxInput(ns("isolated"), t_("Ocultar los nodos sin ningún enlace"), value = keep("isolated", TRUE)),
                 if ("maxn" %in% o) tagList(
-                  numericInput(ns("maxn"), "Máximo de puntos a representar", value = keep("maxn", 2000), min = 1, step = 500),
+                  numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
                   p(class = "c-hint", style = "margin-top:-8px",
-                    "Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")))))
+                    t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento)."))))))
         },
         # Disposiciones de los nodos, en su propio panel plegado, como los conglomerados. Cada una marcada
         # añade un plano que se elige en el gráfico; sin marcar ninguna se usa la automática (fuerzas).
         if ("layout" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
-          bslib::accordion_panel("Disposición de los nodos",
+          bslib::accordion_panel(t_("Disposición de los nodos"),
             checkboxGroupInput(ns("layout"), NULL, inline = TRUE,
-              choiceNames = lapply(names(layout_planes), function(n) tags$span(n, title = layout_help[[layout_planes[[n]]]])),
+              choiceNames = lapply(names(layout_planes), function(n) tags$span(t_(n), title = t_(layout_help[[layout_planes[[n]]]]))),
               choiceValues = unname(layout_planes), selected = keep("layout", NULL)),
             p(class = "c-hint", style = "margin-top:-8px",
-              "Sin marcar ninguna, la automática (fuerzas). Cada disposición marcada añade un plano que eliges en el propio gráfico; ",
-              "con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más."))),
-        if ("community" %in% o) selectInput(ns("community"), "Agrupar en comunidades", community_methods,
+              t_("Sin marcar ninguna, la automática (fuerzas). Cada disposición marcada añade un plano que eliges en el propio gráfico; "),
+              t_("con el primero se abre. Con muchos nodos, algunas (MDS, DrL) tardan más.")))),
+        if ("community" %in% o) selectInput(ns("community"), t_("Agrupar en comunidades"), t_n(community_methods),
           selected = keep("community", ""))
       )
     })
@@ -357,7 +357,7 @@ mod_redes_server <- function(id, ctx) {
       sel <- as.character(c(input$axes, input$rot))
       cur <- isolate(input$align)
       updateSelectInput(session, "align",
-        choices = c("Por defecto" = "", stats::setNames(sel, names(todos)[match(sel, todos)])),
+        choices = c(stats::setNames("", t_("Por defecto")), stats::setNames(sel, names(todos)[match(sel, todos)])),
         selected = if (!is.null(cur) && cur %in% sel) cur else "")
     })
 
@@ -366,7 +366,7 @@ mod_redes_server <- function(id, ctx) {
       if (!identical(input$type, "correlaciones")) return()
       ch <- cor_metodos[cor_metodos != (input$method %||% "pearson")]
       updateCheckboxGroupInput(session, "otros",
-        choiceNames = lapply(names(ch), function(n) tags$span(sub(" \\(.*$", "", n), title = cor_ayuda[[ch[[n]]]])),
+        choiceNames = lapply(names(ch), function(n) tags$span(sub(" \\(.*$", "", t_(n)), title = t_(cor_ayuda[[ch[[n]]]]))),
         choiceValues = unname(ch), selected = intersect(isolate(input$otros), ch))
     })
 
@@ -374,7 +374,7 @@ mod_redes_server <- function(id, ctx) {
     output$adv_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        sliderInput(ns("cex"), "Tamaño del texto", min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
+        sliderInput(ns("cex"), t_("Tamaño del texto"), min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
         if ("labels" %in% o) {
           # en las redes de variables solo hay dos maneras (la etiqueta o el nombre de la variable) y en Respuesta
           # múltiple cuatro (con o sin el conjunto), con la etiqueta por defecto
@@ -382,7 +382,7 @@ mod_redes_server <- function(id, ctx) {
           est <- switch(tp, correlaciones = node_label_styles_var, multiple = node_label_styles_mr, node_label_styles)
           por_defecto <- if (identical(tp, "multiple")) "etiqueta" else "legible"
           sel <- keep("labels", por_defecto)
-          selectInput(ns("labels"), "Nombres de los nodos", est, selected = if (sel %in% est) sel else por_defecto)
+          selectInput(ns("labels"), t_("Nombres de los nodos"), t_n(est), selected = if (sel %in% est) sel else por_defecto)
         }
       )
     })
@@ -431,9 +431,9 @@ mod_redes_server <- function(id, ctx) {
       d <- data()
       if (!nzchar(s$title %||% "")) { s$title <- default_net_title(d, s); s$auto_title <- TRUE }
       current$error <- NULL
-      res <- withProgress(message = "Calculando la red…", value = 0.3, tryCatch({
+      res <- withProgress(message = t_("Calculando la red…"), value = 0.3, tryCatch({
         net <- suppressWarnings(net_build(d, s))
-        incProgress(0.4, message = "Dibujando…")
+        incProgress(0.4, message = t_("Dibujando…"))
         f <- tempfile(fileext = ".html")
         net_render_html(net, f)
         list(net = net, html = f)
@@ -447,60 +447,60 @@ mod_redes_server <- function(id, ctx) {
       if (identical(s$type, "factorial")) {
         oa <- net_axes_omitidos(res$net, s)
         if (length(oa)) showNotification(type = "warning", duration = 15,
-          paste0("No se han calculado los planos: ", paste(names(c(axes_methods, axes_rotations))[match(oa, c(axes_methods, axes_rotations))], collapse = "; "),
-                 ". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); ",
-                 "los demás pueden fallar si hay muy pocos casos o variables."))
+          paste0(t_("No se han calculado los planos: "), paste(t_(names(c(axes_methods, axes_rotations))[match(oa, c(axes_methods, axes_rotations))]), collapse = "; "),
+                 t_(". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); "),
+                 t_("los demás pueden fallar si hay muy pocos casos o variables.")))
         om <- net_clusters_omitidos(res$net, s)
         if (length(om)) showNotification(type = "warning", duration = 15,
-          paste0("No se han calculado: ", paste(names(cluster_methods)[match(om, cluster_methods)], collapse="; "),
-                 ". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias ",
-                 "entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. ",
-                 "Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos»."))
+          paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
+                 t_(". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias "),
+                 t_("entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. "),
+                 t_("Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos».")))
       }
       current$net <- res$net; current$html <- res$html; current$spec <- s; current$title <- s$title
       copia <- save_html_copy(res$html, s$title)
-      if (!is.null(copia)) showNotification(paste("Red guardada también en", file.path(basename(dirname(copia)), basename(copia))),
+      if (!is.null(copia)) showNotification(paste(t_("Red guardada también en"), file.path(basename(dirname(copia)), basename(copia))),
                                             type = "message", duration = 4)
     })
 
-    output$net_title <- renderText(current$title %||% "Red")
+    output$net_title <- renderText(current$title %||% t_("Red"))
     output$net_info <- renderText({
-      if (is.null(current$net)) return("Elige el tipo de análisis y las variables, y pulsa «Crear red».")
+      if (is.null(current$net)) return(t_("Elige el tipo de análisis y las variables, y pulsa «Crear red»."))
       sm <- net_summary(current$net)
       if (current$spec$type == "factorial") {
-        return(paste0("Nube de puntos (factorial) · ", fmt_int(sm$nodes), " puntos"))
+        return(paste0(t_("Nube de puntos (factorial) · "), fmt_int(sm$nodes), t_(" puntos")))
       }
-      if (current$spec$type == "evolucion") return(paste0("Evolución temporal · ", fmt_int(sm$nodes), " periodos"))
+      if (current$spec$type == "evolucion") return(paste0(t_("Evolución temporal · "), fmt_int(sm$nodes), t_(" periodos")))
       if (current$spec$type == "trayectorias") {
-        return(paste0("Ecuaciones estructurales · ", sm$nodes, " variables · ", sm$links, " relaciones · ",
+        return(paste0(t_("Ecuaciones estructurales · "), sm$nodes, t_(" variables · "), sm$links, t_(" relaciones · "),
                       attr(current$net, "fit_text") %||% ""))
       }
-      paste0(net_types[[current$spec$type]]$titulo,
-             if (!is.na(sm$nodes)) paste0(" · ", sm$nodes, " nodos"),
-             " · ", sm$links, if (sm$links == 1) " enlace" else " enlaces",
-             if (net_pmax(current$spec) < 1 && !is.null(current$spec$pmax)) paste0(" con p < ", pmax_txt(net_pmax(current$spec))) else "",
-             if (sm$links == 0) paste0(". Prueba a subir el valor de p en «Filtros»",
-               if (identical(current$spec$type, "regresion") && !isFALSE(current$spec$hide_neg)) ", «Ocultar los efectos negativos»" else "",
-               " o a añadir variables.") else "")
+      paste0(t_(net_types[[current$spec$type]]$titulo),
+             if (!is.na(sm$nodes)) paste0(" · ", sm$nodes, t_(" nodos")),
+             " · ", sm$links, if (sm$links == 1) t_(" enlace") else t_(" enlaces"),
+             if (net_pmax(current$spec) < 1 && !is.null(current$spec$pmax)) paste0(t_(" con p < "), pmax_txt(net_pmax(current$spec))) else "",
+             if (sm$links == 0) paste0(t_(". Prueba a subir el valor de p en «Filtros»"),
+               if (identical(current$spec$type, "regresion") && !isFALSE(current$spec$hide_neg)) t_(", «Ocultar los efectos negativos»") else "",
+               t_(" o a añadir variables.")) else "")
     })
 
     output$net_actions <- renderUI({
       req(current$html)
       div(class = "d-flex flex-wrap gap-2",
-        actionButton(ns("about"), "Sobre tus datos", class = "btn-light-c c-about-btn"),
-        actionButton(ns("fullscreen"), "Pantalla completa", class = "btn-light-c"),
-        downloadButton(ns("dl_html"), "Descargar HTML", class = "btn-light-c", icon = NULL),
-        actionButton(ns("show_code"), "Código R", class = "btn-light-c"),
-        actionButton(ns("add"), "+ Añadir al informe", class = "btn-primary"))
+        actionButton(ns("about"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn"),
+        actionButton(ns("fullscreen"), t_("Pantalla completa"), class = "btn-light-c"),
+        downloadButton(ns("dl_html"), t_("Descargar HTML"), class = "btn-light-c", icon = NULL),
+        actionButton(ns("show_code"), t_("Código R"), class = "btn-light-c"),
+        actionButton(ns("add"), t_("+ Añadir al informe"), class = "btn-primary"))
     })
 
     output$net_view <- renderUI({
       if (!is.null(current$error)) {
-        return(div(class = "c-empty", tags$h3("No se ha podido crear la red"), div(class = "c-msg-error", current$error)))
+        return(div(class = "c-empty", tags$h3(t_("No se ha podido crear la red")), div(class = "c-msg-error", current$error)))
       }
       if (is.null(current$html)) {
         return(div(class = "c-empty", HTML(as.character(net_placeholder_svg())),
-                   p("Aquí aparecerá la red interactiva.")))
+                   p(t_("Aquí aparecerá la red interactiva."))))
       }
       html <- paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
       # aislado de la aplicación (sin allow-same-origin): el HTML de la red no puede leer nada de la página que lo contiene
@@ -554,7 +554,7 @@ mod_redes_server <- function(id, ctx) {
       observeEvent(input[[id("add_tabla")]], {
         req(current$net)
         pv <- prov(); req(pv)
-        if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+        if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
         s <- sel()
         sp <- c(current$spec, pv$spec_extra(op(), s))
         tab <- pv$df(data(), current$net, sp, s)
@@ -567,7 +567,7 @@ mod_redes_server <- function(id, ctx) {
         save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Análisis", data_hash = recipe_hash(ctx$proj$recipe))
         ctx$results_changed()
         if (!avisar_sin_imagen(png, "La tabla"))
-          showNotification("Tabla añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+          showNotification(t_("Tabla añadida a los resultados del proyecto. La encontrarás en Informes."), type = "message")
       })
       list(prov = prov, op = op, tabla = tabla, id = id)
     }))
@@ -586,18 +586,18 @@ mod_redes_server <- function(id, ctx) {
           div(class = "d-flex flex-wrap column-gap-4",
             pv$ui_extra(ns, isolate(rx$op())),
             { tp <- tipos_prov(pv, current$spec)
-              checkboxGroupInput(ns(rx$id("tabla_cols")), "Columnas que se muestran", inline = TRUE,
-                choices = stats::setNames(names(tp), tp), selected = names(tp)) }),
+              checkboxGroupInput(ns(rx$id("tabla_cols")), t_("Columnas que se muestran"), inline = TRUE,
+                choices = stats::setNames(names(tp), t_(unname(tp))), selected = names(tp)) }),
           # las tablas largas se pueden limitar a algunas variables
           if (!is.null(pv$filtro)) { ch <- pv$filtro(data(), current$net, current$spec)
-            div(class = "c-tags", checkboxGroupInput(ns(rx$id("tabla_filtro")), "Variables (sin marcar ninguna, todas)",
+            div(class = "c-tags", checkboxGroupInput(ns(rx$id("tabla_filtro")), t_("Variables (sin marcar ninguna, todas)"),
               choices = ch, inline = TRUE, selected = intersect(isolate(input[[rx$id("tabla_filtro")]]), ch))) },
           # volver al orden con el que sale la tabla, sin redibujarla
-          div(class = "text-end", tags$a(href = "#", class = "small-2", title = "Quitar la ordenación por columnas",
+          div(class = "text-end", tags$a(href = "#", class = "small-2", title = t_("Quitar la ordenación por columnas"),
             onclick = sprintf("var t = Reactable.getInstance('%s'); t.setSortBy((t.initialState && t.initialState.sortBy) || []); return false;",
-                              ns(rx$id("tabla_table"))), "↺ Orden inicial")),
+                              ns(rx$id("tabla_table"))), t_("↺ Orden inicial"))),
           reactable::reactableOutput(ns(rx$id("tabla_table"))),
-          div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), "+ Añadir la tabla al informe", class = "btn-primary")),
+          div(style = "margin-top:10px", actionButton(ns(rx$id("add_tabla")), t_("+ Añadir la tabla al informe"), class = "btn-primary")),
           uiOutput(ns(rx$id("tabla_note"))))
         # en la nube de puntos cada tabla se ve en su vista (factores o grupos) y las adicionales si se marcan
         cond <- if (factorial) scat_condicion(k, length(scat_agrupaciones(current$net)) > 0)
@@ -613,7 +613,7 @@ mod_redes_server <- function(id, ctx) {
     observeEvent(input$about, {
       req(current$net)
       about_modal(tryCatch(explain_network(data(), current$spec, current$net),
-                           error = function(e) p("No se ha podido preparar la explicación: ", error_es(e))))
+                           error = function(e) p(t_("No se ha podido preparar la explicación: "), error_es(e))))
     })
 
     observeEvent(input$fullscreen, {
@@ -629,16 +629,16 @@ mod_redes_server <- function(id, ctx) {
 
     observeEvent(input$show_code, {
       req(current$spec)
-      showModal(modalDialog(title = "Código R de esta red", size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto)."),
-        tags$pre(class = "c-code", net_code(current$spec)), footer = modalButton("Cerrar")))
+      showModal(modalDialog(title = t_("Código R de esta red"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto).")),
+        tags$pre(class = "c-code", net_code(current$spec)), footer = modalButton(t_("Cerrar"))))
     })
 
     observeEvent(input$add, {
       req(current$net)
       if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
       sin_imagen <- FALSE
-      withProgress(message = "Guardando la red y su imagen…", value = 0.4, {
+      withProgress(message = t_("Guardando la red y su imagen…"), value = 0.4, {
         png <- tempfile(fileext = ".png")
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
         save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
@@ -649,20 +649,20 @@ mod_redes_server <- function(id, ctx) {
       })
       ctx$results_changed()
       if (!sin_imagen)
-        showNotification("Red añadida a los resultados del proyecto. La encontrarás en Informes.", type = "message")
+        showNotification(t_("Red añadida a los resultados del proyecto. La encontrarás en Informes."), type = "message")
     })
   })
 }
 
 default_net_title <- function(d, s) {
-  base <- net_types[[s$type]]$titulo
+  base <- t_(net_types[[s$type]]$titulo)
   if (s$type == "evolucion") return(paste(base, "·", if (length(s$name) && s$name %in% names(d)) var_label(d, s$name) else ""))
   if (s$type == "trayectorias") return(base)
   if (s$type == "regresion" && length(s$dep) && any(nzchar(s$dep))) return(paste(base, "·", paste(vapply(s$dep, function(v) var_label(d, v), ""), collapse = ", ")))
   vars <- s$vars
   nombre <- function(v) if (startsWith(v, "mr:")) mr_label(mrsets(d)[[sub("^mr:", "", v)]] %||% list(name = v)) else var_label(d, v)
   if (s$type == "multiple" && length(s$cross)) {
-    return(paste(base, "·", paste(vapply(vars, nombre, ""), collapse = ", "), "según",
+    return(paste(base, "·", paste(vapply(vars, nombre, ""), collapse = ", "), t_("según"),
                  paste(tolower(vapply(s$cross, function(v) var_label(d, v), "")), collapse = ", ")))
   }
   if (length(vars) && length(vars) <= 3) paste(base, "·", paste(vapply(vars, nombre, ""), collapse = ", "))

@@ -8,18 +8,18 @@ mod_project_ui <- function(id) {
         div(class = "pname", textOutput(ns("name"), inline = TRUE)),
         div(class = "small-2", textOutput(ns("status"), inline = TRUE))),
       div(class = "c-projectactions d-flex gap-2 flex-wrap",
-        actionButton(ns("code"), "Código R", class = "btn-light-c"),
+        actionButton(ns("code"), t_("Código R"), class = "btn-light-c"),
         div(class = "dropdown",
           tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
-                      "Descargar datos"),
+                      t_("Descargar datos")),
           tags$ul(class = "dropdown-menu",
             tags$li(downloadLink(ns("dl_sav"), "SPSS (.sav)", class = "dropdown-item")),
             tags$li(downloadLink(ns("dl_dta"), "Stata (.dta)", class = "dropdown-item")),
             tags$li(downloadLink(ns("dl_rds"), "R (.rds)", class = "dropdown-item")),
             tags$li(downloadLink(ns("dl_csv"), "CSV (.csv)", class = "dropdown-item")),
             tags$li(tags$hr(class = "dropdown-divider")),
-            tags$li(downloadLink(ns("dl_project"), "Proyecto completo (.caring)", class = "dropdown-item",
-                                 title = "Datos, cambios, resultados e informes, para abrirlo en otro caring2")))),
+            tags$li(downloadLink(ns("dl_project"), t_("Proyecto completo (.caring)"), class = "dropdown-item",
+                                 title = t_("Datos, cambios, resultados e informes, para abrirlo en otro caring2"))))),
         uiOutput(ns("comments_btn"), inline = TRUE),
         uiOutput(ns("share_btn"), inline = TRUE))
     ),
@@ -44,9 +44,9 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       pid <- state$project
       req(pid, state$user)
       perm <- project_access(con, state$user$id, pid)
-      if (is.null(perm)) { showNotification("No tienes acceso a este proyecto.", type = "error"); return() }
+      if (is.null(perm)) { showNotification(t_("No tienes acceso a este proyecto."), type = "error"); return() }
       dir <- project_path(con, pid)
-      d <- tryCatch(withProgress(message = "Abriendo el proyecto…", value = 0.5,
+      d <- tryCatch(withProgress(message = t_("Abriendo el proyecto…"), value = 0.5,
                                  read_any_app(project_original(dir))),
                     error = function(e) { notify_error(e); NULL })
       req(d)
@@ -67,14 +67,14 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       proj$version
       req(proj$original)
       tryCatch(apply_recipe(proj$original, proj$recipe, proj$dir), error = function(e) {
-        notify_error(paste("Error al aplicar los cambios:", error_es(e)))
+        notify_error(t_("Error al aplicar los cambios: %s", error_es(e)))
         proj$original
       })
     })
 
     # Añade un paso a la receta (comprueba permisos y que el paso funciona)
     add_step <- function(step) {
-      if (!can_edit(proj$permiso)) { showNotification("Este proyecto es de solo lectura.", type = "error"); return(FALSE) }
+      if (!can_edit(proj$permiso)) { showNotification(t_("Este proyecto es de solo lectura."), type = "error"); return(FALSE) }
       test <- tryCatch(apply_step(data(), step, proj$dir), error = function(e) e)
       if (inherits(test, "error")) { notify_error(test); return(FALSE) }
       proj$recipe <- c(proj$recipe, list(step))
@@ -85,7 +85,7 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
     # paso es del mismo tipo, se sustituye en vez de añadir otro.
     # same(prev): si el último paso cuenta como el mismo (por defecto, el mismo tipo de paso)
     upsert_step <- function(step, same = function(prev) identical(prev$op, step$op)) {
-      if (!can_edit(proj$permiso)) { showNotification("Este proyecto es de solo lectura.", type = "error"); return(FALSE) }
+      if (!can_edit(proj$permiso)) { showNotification(t_("Este proyecto es de solo lectura."), type = "error"); return(FALSE) }
       r <- proj$recipe
       n <- length(r)
       if (n && isTRUE(same(r[[n]]))) {
@@ -134,14 +134,14 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
     output$status <- renderText({
       invalidateLater(30000)
       req(proj$saved)
-      ro <- if (!can_edit(proj$permiso)) "Solo lectura · " else ""
+      ro <- if (!can_edit(proj$permiso)) t_("Solo lectura · ") else ""
       d <- data()
-      paste0(ro, fmt_int(nrow(d)), " casos · ", ncol(d), " variables · guardado ",
-             time_ago(format(proj$saved, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")))
+      paste0(ro, t_("%s casos · %s variables · guardado %s", fmt_int(nrow(d)), ncol(d),
+             time_ago(format(proj$saved, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))))
     })
     output$share_btn <- renderUI({
       if (identical(proj$permiso, "propietario") && !identical(state$user$rol, "invitado"))
-        actionButton(ns("share"), "Compartir", class = "btn-light-c")
+        actionButton(ns("share"), t_("Compartir"), class = "btn-light-c")
     })
 
     observeEvent(input$step, {
@@ -177,25 +177,25 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       invalidateLater(60000)
       if (!project_is_shared(con, proj$id)) return(NULL)
       n <- unread_comments(con, proj$id, state$user$id)
-      actionButton(ns("comments"), tagList("Comentarios", if (n > 0) span(class = "c-badge", `aria-label` = paste(n, "sin leer"), n)),
+      actionButton(ns("comments"), tagList(t_("Comentarios"), if (n > 0) span(class = "c-badge", `aria-label` = t_("%s sin leer", n), n)),
                    class = "btn-light-c")
     })
     comments_modal <- function() {
       cs <- list_comments(con, proj$id)
       owner <- identical(proj$permiso, "propietario")
-      showModal(modalDialog(title = "Comentarios del proyecto", easyClose = TRUE, size = "l",
-        p(class = "c-hint", "Los ven todas las personas con acceso al proyecto."),
+      showModal(modalDialog(title = t_("Comentarios del proyecto"), easyClose = TRUE, size = "l",
+        p(class = "c-hint", t_("Los ven todas las personas con acceso al proyecto.")),
         div(class = "c-comments",
-          if (!nrow(cs)) p(class = "c-hint", "Todavía no hay comentarios.")
+          if (!nrow(cs)) p(class = "c-hint", t_("Todavía no hay comentarios."))
           else lapply(seq_len(nrow(cs)), function(i) div(class = paste("c-comment", if (identical(cs$user_id[i], state$user$id)) "mine"),
             div(class = "c-comment-head", tags$strong(cs$autor[i]), span(class = "small-2", time_ago(cs$creado[i])),
               if (owner || identical(cs$user_id[i], state$user$id))
-                tags$button(class = "btn-link-c small-2", type = "button", `aria-label` = "Borrar comentario",
-                            onclick = sprintf("caringAction('%s', '%s', 'del', event)", ns("comment_act"), cs$id[i]), "Borrar")),
+                tags$button(class = "btn-link-c small-2", type = "button", `aria-label` = t_("Borrar comentario"),
+                            onclick = sprintf("caringAction('%s', '%s', 'del', event)", ns("comment_act"), cs$id[i]), t_("Borrar"))),
             div(class = "c-comment-text", cs$texto[i])))),
-        textAreaInput(ns("comment_text"), "Nuevo comentario", rows = 3, width = "100%",
-                      placeholder = "Por ejemplo: he recodificado la edad en tramos; revisad la red de la diapositiva 3."),
-        footer = tagList(modalButton("Cerrar"), actionButton(ns("comment_send"), "Publicar", class = "btn-primary"))))
+        textAreaInput(ns("comment_text"), t_("Nuevo comentario"), rows = 3, width = "100%",
+                      placeholder = t_("Por ejemplo: he recodificado la edad en tramos; revisad la red de la diapositiva 3.")),
+        footer = tagList(modalButton(t_("Cerrar")), actionButton(ns("comment_send"), t_("Publicar"), class = "btn-primary"))))
       mark_comments_read(con, proj$id, state$user$id)
       comments_v(comments_v() + 1)
     }
@@ -215,11 +215,11 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
 
     observeEvent(input$code, {
       code <- recipe_to_code(proj$recipe, proj$info$archivo)
-      showModal(modalDialog(title = "Código R de la preparación de datos", size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Este script reproduce todos los cambios que has hecho sobre los datos."),
+      showModal(modalDialog(title = t_("Código R de la preparación de datos"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Este script reproduce todos los cambios que has hecho sobre los datos.")),
         tags$pre(class = "c-code", code),
-        footer = tagList(downloadButton(ns("download_code"), "Descargar script", class = "btn-primary", icon = NULL),
-                         modalButton("Cerrar"))))
+        footer = tagList(downloadButton(ns("download_code"), t_("Descargar script"), class = "btn-primary", icon = NULL),
+                         modalButton(t_("Cerrar")))))
     })
 
     output$download_code <- downloadHandler(
@@ -238,7 +238,7 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
 
     output$dl_project <- downloadHandler(
       filename = function() paste0(safe_filename(proj$info$nombre), ".caring"),
-      content = function(file) withProgress(message = "Preparando el proyecto…", value = 0.5, export_project(con, proj$id, file))
+      content = function(file) withProgress(message = t_("Preparando el proyecto…"), value = 0.5, export_project(con, proj$id, file))
     )
     outputOptions(output, "dl_project", suspendWhenHidden = FALSE)
 
@@ -293,6 +293,6 @@ write_any <- function(d, file, format = "sav") {
     dta = haven::write_dta(datos_a_haven(d), file),
     rds = saveRDS(d, file),
     csv = utils::write.csv(d, file, row.names = FALSE, fileEncoding = "UTF-8", na = ""),
-    stop("Formato no admitido"))
+    stop(t_("Formato no admitido")))
   invisible(file)
 }

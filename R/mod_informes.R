@@ -4,35 +4,35 @@ mod_informes_ui <- function(id) {
   ns <- NS(id)
   div(class = "c-main", style = "max-width:1600px",
     div(class = "c-page-title",
-      div(tags$h1("Informes"), div(class = "text-2", "Monta diapositivas o un informe con tus resultados. Todo se guarda automáticamente.")),
+      div(tags$h1(t_("Informes")), div(class = "text-2", t_("Monta diapositivas o un informe con tus resultados. Todo se guarda automáticamente."))),
       div(class = "d-flex flex-wrap gap-2 align-items-end",
-        div(style = "min-width:240px", selectInput(ns("doc"), "Documento", choices = NULL)),
+        div(style = "min-width:240px", selectInput(ns("doc"), t_("Documento"), choices = NULL)),
         div(class = "dropdown mb-3",
-          tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", "Nuevo"),
+          tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", t_("Nuevo")),
           tags$ul(class = "dropdown-menu",
-            tags$li(actionLink(ns("new_slides"), "Diapositivas (16:9)", class = "dropdown-item")),
-            tags$li(actionLink(ns("new_report"), "Informe (A4)", class = "dropdown-item")))),
+            tags$li(actionLink(ns("new_slides"), t_("Diapositivas (16:9)"), class = "dropdown-item")),
+            tags$li(actionLink(ns("new_report"), t_("Informe (A4)"), class = "dropdown-item")))),
         div(class = "dropdown mb-3",
-          tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", "Documento"),
+          tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", t_("Documento")),
           tags$ul(class = "dropdown-menu",
-            tags$li(actionLink(ns("rename_doc"), "Renombrar", class = "dropdown-item")),
-            tags$li(actionLink(ns("public_link"), "Enlace público (solo lectura)", class = "dropdown-item")),
+            tags$li(actionLink(ns("rename_doc"), t_("Renombrar"), class = "dropdown-item")),
+            tags$li(actionLink(ns("public_link"), t_("Enlace público (solo lectura)"), class = "dropdown-item")),
             tags$li(tags$hr(class = "dropdown-divider")),
-            tags$li(actionLink(ns("delete_doc"), "Mover a la papelera", class = "dropdown-item text-danger")),
-            tags$li(actionLink(ns("doc_trash"), "Papelera de documentos", class = "dropdown-item")))),
-        actionButton(ns("style"), "Estilo", class = "btn-light-c mb-3"),
-        actionButton(ns("present"), "Presentar", class = "btn-light-c mb-3"),
+            tags$li(actionLink(ns("delete_doc"), t_("Mover a la papelera"), class = "dropdown-item text-danger")),
+            tags$li(actionLink(ns("doc_trash"), t_("Papelera de documentos"), class = "dropdown-item")))),
+        actionButton(ns("style"), t_("Estilo"), class = "btn-light-c mb-3"),
+        actionButton(ns("present"), t_("Presentar"), class = "btn-light-c mb-3"),
         div(class = "dropdown mb-3",
-          tags$button(class = "btn btn-primary dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", "Exportar"),
+          tags$button(class = "btn btn-primary dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown", t_("Exportar")),
           tags$ul(class = "dropdown-menu dropdown-menu-end",
-            tags$li(downloadLink(ns("dl_pptx"), "PowerPoint (.pptx)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_docx"), "Word (.docx)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_pdf"), "PDF", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_html"), "HTML con redes interactivas", class = "dropdown-item")),
+            tags$li(downloadLink(ns("dl_pptx"), t_("PowerPoint (.pptx)"), class = "dropdown-item")),
+            tags$li(downloadLink(ns("dl_docx"), t_("Word (.docx)"), class = "dropdown-item")),
+            tags$li(downloadLink(ns("dl_pdf"), t_("PDF"), class = "dropdown-item")),
+            tags$li(downloadLink(ns("dl_html"), t_("HTML con redes interactivas"), class = "dropdown-item")),
             tags$li(tags$hr(class = "dropdown-divider")),
-            tags$li(tags$h6(class = "dropdown-header", "Solo las tablas")),
-            tags$li(downloadLink(ns("dl_tab_xlsx"), "Tablas a Excel (.xlsx)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_tab_docx"), "Tablas a Word (.docx)", class = "dropdown-item"))))
+            tags$li(tags$h6(class = "dropdown-header", t_("Solo las tablas"))),
+            tags$li(downloadLink(ns("dl_tab_xlsx"), t_("Tablas a Excel (.xlsx)"), class = "dropdown-item")),
+            tags$li(downloadLink(ns("dl_tab_docx"), t_("Tablas a Word (.docx)"), class = "dropdown-item"))))
       )
     ),
     div(style = "position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden",
@@ -63,7 +63,7 @@ mod_informes_server <- function(id, ctx) {
       sel <- isolate(want_doc()) %||% isolate(input$doc)
       want_doc(NULL)
       if (!isTRUE(sel %in% d$id)) sel <- if (nrow(d)) d$id[1] else NULL
-      ch <- if (nrow(d)) stats::setNames(d$id, paste0(d$title, ifelse(d$type == "report", " · informe", " · diapositivas"))) else character()
+      ch <- if (nrow(d)) stats::setNames(d$id, paste0(d$title, ifelse(d$type == "report", t_(" · informe"), t_(" · diapositivas")))) else character()
       updateSelectInput(session, "doc", choices = ch, selected = sel)
     })
 
@@ -74,7 +74,7 @@ mod_informes_server <- function(id, ctx) {
       grupo <- function(tipo, titulo) {
         x <- d[d$type == tipo, ]
         if (!nrow(x)) return(NULL)
-        nombres <- ifelse(nzchar(x$title), x$title, "Sin título")
+        nombres <- ifelse(nzchar(x$title), x$title, t_("Sin título"))
         tagList(tags$li(tags$h6(class = "dropdown-header", titulo)),
           lapply(seq_len(nrow(x)), function(i) tags$li(tags$button(
             type = "button", class = "dropdown-item c-doc-item", title = nombres[i], `data-doc` = x$id[i],
@@ -82,7 +82,7 @@ mod_informes_server <- function(id, ctx) {
             nombres[i]))))
       }
       tags$ul(class = "list-unstyled mb-0", tags$li(tags$hr(class = "dropdown-divider")),
-              grupo("slides", "Diapositivas"), grupo("report", "Informes"))
+              grupo("slides", t_("Diapositivas")), grupo("report", t_("Informes")))
     })
     outputOptions(output, "menu_docs", suspendWhenHidden = FALSE)   # el menú está cerrado hasta que se pulsa
 
@@ -95,11 +95,11 @@ mod_informes_server <- function(id, ctx) {
     output$empty <- renderUI({
       if (nrow(docs())) return(NULL)
       div(class = "c-card c-empty",
-        tags$h2("Todavía no hay documentos"),
-        p("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Tablas y Análisis."),
+        tags$h2(t_("Todavía no hay documentos")),
+        p(t_("Crea unas diapositivas o un informe. Después añade los gráficos, tablas y redes que hayas guardado en Tablas y Análisis.")),
         div(class = "d-flex justify-content-center gap-2",
-          actionButton(ns("new_slides2"), "Nuevas diapositivas", class = "btn-primary"),
-          actionButton(ns("new_report2"), "Nuevo informe", class = "btn-light-c")))
+          actionButton(ns("new_slides2"), t_("Nuevas diapositivas"), class = "btn-primary"),
+          actionButton(ns("new_report2"), t_("Nuevo informe"), class = "btn-light-c")))
     })
 
     templates_for <- function(type, theme) {
@@ -120,7 +120,7 @@ mod_informes_server <- function(id, ctx) {
       pend <- Filter(function(r) !identical(r$data_hash, h), list_results(proj$dir))
       if (!length(pend)) return(invisible(FALSE))
       d <- isolate(ctx$data())
-      withProgress(message = "Actualizando los resultados con los cambios de los datos…", value = 0, {
+      withProgress(message = t_("Actualizando los resultados con los cambios de los datos…"), value = 0, {
         k <- 0
         refresh_results(proj$dir, d, h, progress = function(t) { k <<- k + 1; incProgress(1 / length(pend), detail = t) })
       })
@@ -151,7 +151,7 @@ mod_informes_server <- function(id, ctx) {
         templates = templates_for(doc$type, th), theme = theme_for_editor(th, doc$type),
         palettes = lapply(names(chart_palettes), function(k) {
           p <- chart_palettes[[k]]; tc <- table_colors(k)
-          list(nombre = p$nombre, colors = p$colors, head = tc$head, head_text = tc$head_text)
+          list(nombre = t_(p$nombre), colors = p$colors, head = tc$head, head_text = tc$head_text)
         }) |> stats::setNames(names(chart_palettes))))
     }
 
@@ -178,7 +178,7 @@ mod_informes_server <- function(id, ctx) {
         save_document(proj$dir, doc)
         current(doc)
         mount()
-        showNotification(paste0("Estilo «", caring_themes[[th]]$nombre, "» aplicado. Puedes deshacerlo eligiendo otro estilo."),
+        showNotification(t_("Estilo «%s» aplicado. Puedes deshacerlo eligiendo otro estilo.", t_(caring_themes[[th]]$nombre)),
                          type = "message")
       } else {
         save_document(proj$dir, doc)
@@ -201,14 +201,14 @@ mod_informes_server <- function(id, ctx) {
         tags$button(type = "button", class = paste("c-theme-card", if (k == actual) "on"),
           onclick = sprintf("caringAction('%s', '%s', 'theme', event)", ns("pick_theme"), k),
           div(class = "c-theme-prev", HTML(theme_preview_html(k, type))),
-          div(class = "c-theme-name", th$nombre, if (k == actual) span(class = "c-tag", "actual")),
-          div(class = "c-theme-desc", th$desc))
+          div(class = "c-theme-name", t_(th$nombre), if (k == actual) span(class = "c-tag", t_("actual"))),
+          div(class = "c-theme-desc", t_(th$desc)))
       })
-      showModal(modalDialog(title = "Elige un estilo", size = "xl", easyClose = TRUE,
-        p(class = "c-hint", if (is.null(doc)) "Se usará en los documentos que crees a partir de ahora."
-          else "Se aplica a todo el documento abierto: cambian colores y adornos, el contenido se mantiene. También se usará en los documentos nuevos."),
+      showModal(modalDialog(title = t_("Elige un estilo"), size = "xl", easyClose = TRUE,
+        p(class = "c-hint", if (is.null(doc)) t_("Se usará en los documentos que crees a partir de ahora.")
+          else t_("Se aplica a todo el documento abierto: cambian colores y adornos, el contenido se mantiene. También se usará en los documentos nuevos.")),
         div(class = "c-theme-grid", cards),
-        footer = modalButton("Cerrar")))
+        footer = modalButton(t_("Cerrar"))))
     })
 
     observeEvent(input$pick_theme, {
@@ -216,16 +216,16 @@ mod_informes_server <- function(id, ctx) {
       req(th %in% names(caring_themes))
       last_theme(th)
       removeModal()
-      if (is.null(current())) return(showNotification(paste0("Los documentos nuevos usarán el estilo «", caring_themes[[th]]$nombre, "»."), type = "message"))
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      if (is.null(current())) return(showNotification(t_("Los documentos nuevos usarán el estilo «%s».", t_(caring_themes[[th]]$nombre)), type = "message"))
+      if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
       pending_theme(th)
       session$sendCustomMessage("caring-editor-flush", list())
     })
 
     create_doc <- function(type) {
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
       n <- nrow(docs()) + 1
-      title <- if (type == "report") paste("Informe", n) else paste("Presentación", n)
+      title <- if (type == "report") t_("Informe %s", n) else t_("Presentación %s", n)
       if (n == 1) title <- proj$info$nombre
       doc <- new_document(title, type, theme = last_theme())
       save_document(proj$dir, doc)
@@ -245,10 +245,10 @@ mod_informes_server <- function(id, ctx) {
 
     observeEvent(input$rename_doc, {
       req(current())
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
-      showModal(modalDialog(title = "Renombrar documento", easyClose = TRUE,
-        textInput(ns("doc_title"), "Título", value = current()$title),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("rename_ok"), "Guardar", class = "btn-primary"))))
+      if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
+      showModal(modalDialog(title = t_("Renombrar documento"), easyClose = TRUE,
+        textInput(ns("doc_title"), t_("Título"), value = current()$title),
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rename_ok"), t_("Guardar"), class = "btn-primary"))))
     })
     observeEvent(input$rename_ok, {
       if (!ctx$can_edit()) return(removeModal())
@@ -263,9 +263,9 @@ mod_informes_server <- function(id, ctx) {
 
     observeEvent(input$delete_doc, {
       req(current())
-      showModal(modalDialog(title = "Mover a la papelera", easyClose = TRUE,
-        p("«", current()$title, "» irá a la papelera de documentos, donde podrás recuperarlo durante ", papelera_dias,
-          " días. Sus enlaces públicos dejarán de funcionar. Los resultados del proyecto no se borran."),
+      showModal(modalDialog(title = t_("Mover a la papelera"), easyClose = TRUE,
+        p(t_("«%s» irá a la papelera de documentos, donde podrás recuperarlo durante %s días. Sus enlaces públicos dejarán de funcionar. Los resultados del proyecto no se borran.",
+          current()$title, papelera_dias)),
         footer = tagList(modalButton("Cancelar"), actionButton(ns("delete_ok"), "Mover a la papelera", class = "btn-danger-c"))))
     })
     observeEvent(input$delete_ok, {
@@ -282,17 +282,17 @@ mod_informes_server <- function(id, ctx) {
     observeEvent(input$doc_trash, {
       t <- list_trash_documents(proj$dir)
       act <- function(id, a) sprintf("caringAction('%s', '%s', '%s', event)", ns("dtrash"), id, a)
-      showModal(modalDialog(title = "Papelera de documentos", easyClose = TRUE, size = "l",
-        if (!nrow(t)) p(class = "c-hint", "No hay documentos en la papelera.")
+      showModal(modalDialog(title = t_("Papelera de documentos"), easyClose = TRUE, size = "l",
+        if (!nrow(t)) p(class = "c-hint", t_("No hay documentos en la papelera."))
         else tagList(
-          p(class = "c-hint", "Los documentos borrados se guardan ", papelera_dias, " días."),
+          p(class = "c-hint", t_("Los documentos borrados se guardan %s días.", papelera_dias)),
           div(class = "c-trash-list", lapply(seq_len(nrow(t)), function(i) div(class = "c-trash-item",
-            div(tags$strong(t$title[i]), div(class = "small-2", paste0(if (t$type[i] == "report") "Informe" else "Diapositivas",
-                " · borrado ", time_ago(t$borrado[i]), " · quedan ", t$quedan[i], " días"))),
+            div(tags$strong(t$title[i]), div(class = "small-2", paste0(if (t$type[i] == "report") t_("Informe") else t_("Diapositivas"),
+                t_(" · borrado %s · quedan %s días", time_ago(t$borrado[i]), t$quedan[i])))),
             if (ctx$can_edit()) div(class = "d-flex gap-2",
-              tags$button(class = "btn btn-outline-primary btn-sm", onclick = act(t$id[i], "restore"), "Recuperar"),
-              tags$button(class = "btn btn-danger-c btn-sm", onclick = act(t$id[i], "purge"), "Borrar del todo")))))),
-        footer = modalButton("Cerrar")))
+              tags$button(class = "btn btn-outline-primary btn-sm", onclick = act(t$id[i], "restore"), t_("Recuperar")),
+              tags$button(class = "btn btn-danger-c btn-sm", onclick = act(t$id[i], "purge"), t_("Borrar del todo"))))))),
+        footer = modalButton(t_("Cerrar"))))
     })
     observeEvent(input$dtrash, {
       a <- input$dtrash
@@ -300,7 +300,7 @@ mod_informes_server <- function(id, ctx) {
       if (a$action == "restore") {
         restore_document(proj$dir, a$id)
         want_doc(a$id)
-        showNotification("Documento recuperado.", type = "message")
+        showNotification(t_("Documento recuperado."), type = "message")
       } else {
         purge_document(proj$dir, a$id)
       }
@@ -314,29 +314,29 @@ mod_informes_server <- function(id, ctx) {
       doc <- current()
       req(doc)
       links <- list_public_links(ctx$con, proj$id, doc$id)
-      showModal(modalDialog(title = paste("Enlace público ·", doc$title), easyClose = TRUE, size = "l",
-        p(class = "c-hint", "Cualquiera que tenga el enlace podrá ver este documento tal como está ahora (y con los cambios que hagas después), ",
-          "sin cuenta y sin poder modificar nada. Los datos del proyecto no se muestran. Puedes anular el enlace cuando quieras."),
+      showModal(modalDialog(title = paste(t_("Enlace público ·"), doc$title), easyClose = TRUE, size = "l",
+        p(class = "c-hint", t_("Cualquiera que tenga el enlace podrá ver este documento tal como está ahora (y con los cambios que hagas después), "),
+          t_("sin cuenta y sin poder modificar nada. Los datos del proyecto no se muestran. Puedes anular el enlace cuando quieras.")),
         if (!is.null(nuevo)) div(class = "c-link-box",
-          tags$label(`for` = ns("link_url"), "Enlace (cópialo ahora: por seguridad no se vuelve a mostrar)"),
+          tags$label(`for` = ns("link_url"), t_("Enlace (cópialo ahora: por seguridad no se vuelve a mostrar)")),
           tags$input(id = ns("link_url"), class = "form-control", readonly = NA, value = nuevo, onclick = "this.select()"),
           tags$button(class = "btn btn-primary btn-sm mt-2", type = "button",
-                      onclick = sprintf("var i=document.getElementById('%s'); i.select(); try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}; this.textContent='Copiado';", ns("link_url")),
-                      "Copiar enlace")),
-        tags$h3(class = "mt-3", style = "font-size:16px", "Enlaces activos"),
-        if (!nrow(links)) p(class = "c-hint", "Ninguno.")
+                      onclick = sprintf("var i=document.getElementById('%s'); i.select(); try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}; this.textContent='%s';", ns("link_url"), t_("Copiado")),
+                      t_("Copiar enlace"))),
+        tags$h3(class = "mt-3", style = "font-size:16px", t_("Enlaces activos")),
+        if (!nrow(links)) p(class = "c-hint", t_("Ninguno."))
         else div(class = "c-trash-list", lapply(seq_len(nrow(links)), function(i) div(class = "c-trash-item",
-          span(paste("Creado", time_ago(links$creado[i]))),
+          span(t_("Creado %s", time_ago(links$creado[i]))),
           tags$button(class = "btn btn-danger-c btn-sm",
                       onclick = sprintf("caringAction('%s', '%s', 'revoke', event)", ns("link_act"), substr(links$token_hash[i], 1, 16)),
-                      "Anular")))),
-        footer = tagList(modalButton("Cerrar"),
-                         if (ctx$can_edit()) actionButton(ns("link_new"), "Crear un enlace nuevo", class = "btn-primary"))))
+                      t_("Anular"))))),
+        footer = tagList(modalButton(t_("Cerrar")),
+                         if (ctx$can_edit()) actionButton(ns("link_new"), t_("Crear un enlace nuevo"), class = "btn-primary"))))
     }
     observeEvent(input$public_link, {
       req(current())
       if (identical(ctx$state$user$rol, "invitado")) {
-        return(showNotification("Crea una cuenta para compartir enlaces públicos (los proyectos de invitado se borran a las 24 horas).", type = "error"))
+        return(showNotification(t_("Crea una cuenta para compartir enlaces públicos (los proyectos de invitado se borran a las 24 horas)."), type = "error"))
       }
       link_modal()
     })
@@ -366,11 +366,11 @@ mod_informes_server <- function(id, ctx) {
     })
 
     observeEvent(input$del_result, {
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
       session$userData$del_result <- input$del_result$id
-      showModal(modalDialog(title = "Borrar resultado", easyClose = TRUE,
-        p("El resultado desaparecerá de la lista y de los documentos donde lo hayas usado."),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("del_result_ok"), "Borrar", class = "btn-danger-c"))))
+      showModal(modalDialog(title = t_("Borrar resultado"), easyClose = TRUE,
+        p(t_("El resultado desaparecerá de la lista y de los documentos donde lo hayas usado.")),
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("del_result_ok"), t_("Borrar"), class = "btn-danger-c"))))
     })
     observeEvent(input$del_result_ok, {
       if (!ctx$can_edit()) return(removeModal())
@@ -381,19 +381,19 @@ mod_informes_server <- function(id, ctx) {
 
     latest <- function() {
       doc <- current()
-      validate(need(!is.null(doc), "No hay ningún documento abierto."))
+      validate(need(!is.null(doc), t_("No hay ningún documento abierto.")))
       tryCatch(load_document(proj$dir, doc$id), error = function(e) doc)
     }
     fname <- function(ext) function() paste0(safe_filename(current()$title %||% "documento"), ".", ext)
 
     output$dl_pptx <- downloadHandler(fname("pptx"), function(file) {
-      withProgress(message = "Generando PowerPoint…", export_pptx(proj$dir, latest(), file))
+      withProgress(message = t_("Generando PowerPoint…"), export_pptx(proj$dir, latest(), file))
     })
     output$dl_docx <- downloadHandler(fname("docx"), function(file) {
-      withProgress(message = "Generando Word…", export_docx(proj$dir, latest(), file))
+      withProgress(message = t_("Generando Word…"), export_docx(proj$dir, latest(), file))
     })
     output$dl_pdf <- downloadHandler(fname("pdf"), function(file) {
-      withProgress(message = "Generando PDF…", export_pdf(proj$dir, latest(), file))
+      withProgress(message = t_("Generando PDF…"), export_pdf(proj$dir, latest(), file))
     })
     output$dl_html <- downloadHandler(fname("html"), function(file) {
       doc <- latest()
@@ -412,7 +412,7 @@ mod_informes_server <- function(id, ctx) {
       on.exit(unlink(f))
       doc <- latest()
       export_html(proj$dir, doc, f, present = TRUE)
-      save_html_copy(f, paste(doc$title, "(presentación)"))
+      save_html_copy(f, paste(doc$title, t_("(presentación)")))
       session$sendCustomMessage("caring-open-html", list(html = paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
                                                           title = doc$title))
     })
