@@ -5,24 +5,24 @@
 datos_tools_menu <- function(ns) {
   div(class = "dropdown", id = ns("tools"),
     tags$button(class = "btn btn-outline-primary dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
-                "Herramientas"),
+                t_("Herramientas")),
     tags$ul(class = "dropdown-menu dropdown-menu-end",
-      tags$li(tags$h6(class = "dropdown-header", "Organizar")),
-      tags$li(actionLink(ns("t_regex"), "Renombrar con una expresión regular", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_order"), "Ordenar las variables", class = "dropdown-item")),
+      tags$li(tags$h6(class = "dropdown-header", t_("Organizar"))),
+      tags$li(actionLink(ns("t_regex"), t_("Renombrar con una expresión regular"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_order"), t_("Ordenar las variables"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
-      tags$li(tags$h6(class = "dropdown-header", "Transformar")),
-      tags$li(actionLink(ns("t_type_many"), "Cambiar el tipo de variables", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_recode_many"), "Recodificar varias variables", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_missing_many"), "Asignar perdidos en variables", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_nalabel_many"), "Dar nombre a los perdidos (NS/NC)", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_reverse"), "Invertir escalas", class = "dropdown-item")),
-      tags$li(actionLink(ns("t_index"), "Crear un índice (alfa de Cronbach)", class = "dropdown-item")),
+      tags$li(tags$h6(class = "dropdown-header", t_("Transformar"))),
+      tags$li(actionLink(ns("t_type_many"), t_("Cambiar el tipo de variables"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_recode_many"), t_("Recodificar varias variables"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_missing_many"), t_("Asignar perdidos en variables"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_nalabel_many"), t_("Dar nombre a los perdidos (NS/NC)"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_reverse"), t_("Invertir escalas"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_index"), t_("Crear un índice (alfa de Cronbach)"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
-      tags$li(tags$h6(class = "dropdown-header", "Fusionar")),
-      tags$li(actionLink(ns("t_merge"), "Unir otro archivo (casos o variables)", class = "dropdown-item")),
+      tags$li(tags$h6(class = "dropdown-header", t_("Fusionar"))),
+      tags$li(actionLink(ns("t_merge"), t_("Unir otro archivo (casos o variables)"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
-      tags$li(tags$h6(class = "dropdown-header", "Libro de códigos")),
+      tags$li(tags$h6(class = "dropdown-header", t_("Libro de códigos"))),
       tags$li(downloadLink(ns("dl_codebook_docx"), "Word (.docx)", class = "dropdown-item")),
       tags$li(downloadLink(ns("dl_codebook_xlsx"), "Excel (.xlsx)", class = "dropdown-item"))))
 }
@@ -30,8 +30,8 @@ datos_tools_menu <- function(ns) {
 datos_review_ui <- function(ns) {
   div(class = "c-card c-card-pad",
     div(class = "d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
-      tags$h2("Revisar los datos"),
-      span(class = "c-hint", "Posibles problemas detectados automáticamente. Ninguno se corrige sin tu permiso.")),
+      tags$h2(t_("Revisar los datos")),
+      span(class = "c-hint", t_("Posibles problemas detectados automáticamente. Ninguno se corrige sin tu permiso."))),
     uiOutput(ns("problems")))
 }
 
@@ -39,7 +39,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   ns <- session$ns
   data <- ctx$data
   proj <- ctx$proj
-  ro_msg <- function() showNotification("Este proyecto es de solo lectura.", type = "error")
+  ro_msg <- function() showNotification(t_("Este proyecto es de solo lectura."), type = "error")
   vars_of <- function(d, kind, extra = NULL) {
     keep <- switch(kind,
       factor = vapply(d, is.factor, logical(1)),
@@ -61,8 +61,8 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     tagList(
       selectizeInput(ns(id), etiqueta, choices, selected = intersect(s, choices), multiple = TRUE, width = "100%",
                      options = opciones_ordenadas(placeholder)),
-      if (length(fuera)) p(class = "c-hint c-fuera", paste0("De las seleccionadas no entran, por no ser ",
-        if (kind == "factor") "categóricas" else "categóricas ni numéricas", ": ", paste(fuera, collapse = ", "), ".")))
+      if (length(fuera)) p(class = "c-hint c-fuera", paste0(t_("De las seleccionadas no entran, por no ser "),
+        if (kind == "factor") t_("categóricas") else t_("categóricas ni numéricas"), ": ", paste(fuera, collapse = ", "), ".")))
   }
 
   # «Añadir las variables de un grupo» en los selectores de varias variables
@@ -78,10 +78,10 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   output$problems <- renderUI({
     pr <- problems()
     if (!length(pr)) return(div(class = "c-empty", style = "padding:30px 10px",
-      tags$h2("Todo en orden"), p("No se han encontrado casos repetidos, variables vacías ni valores sospechosos.")))
+      tags$h2(t_("Todo en orden")), p(t_("No se han encontrado casos repetidos, variables vacías ni valores sospechosos."))))
     boton <- function(i, a) {
-      lab <- switch(a, dedupe = "Quitar repetidos", dedupe_id = "Quedarse con el primero", drop = "Eliminar variable",
-                    missing = "Marcar como perdidos", type = "Convertir en categórica", edit = "Revisar variable")
+      lab <- switch(a, dedupe = t_("Quitar repetidos"), dedupe_id = t_("Quedarse con el primero"), drop = t_("Eliminar variable"),
+                    missing = t_("Marcar como perdidos"), type = t_("Convertir en categórica"), edit = t_("Revisar variable"))
       if (!ctx$can_edit() && a != "edit") return(NULL)
       tags$button(class = if (a == "edit") "btn btn-light-c btn-sm" else "btn btn-outline-primary btn-sm",
                   onclick = sprintf("caringAction('%s', '%d', '%s', event)", ns("prob_action"), i, a), lab)
@@ -89,7 +89,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     icono <- function(t) switch(t, duplicados = , id_repetido = "⧉", vacia = , casi_vacia = "∅", constante = "=",
                                 codigos = "?", extremos = "↕", raras = "·", texto_cat = "Aa", "!")
     tagList(
-      p(class = "small-2", length(pr), if (length(pr) == 1) " aviso" else " avisos"),
+      p(class = "small-2", length(pr), if (length(pr) == 1) t_(" aviso") else t_(" avisos")),
       div(class = "c-problems", lapply(seq_along(pr), function(i) {
         x <- pr[[i]]
         div(class = "c-problem",
@@ -107,7 +107,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     x <- pr[[i]]
     if (a$action == "edit") {
       sel(x$var)
-      updateRadioButtons(session, "view", selected = "variables")
+      updateRadioButtons(session, "view", selected = t_("variables"))
       return()
     }
     if (!ctx$can_edit()) return(ro_msg())
@@ -122,13 +122,13 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   # Cambiar el tipo de varias -------------------------------------------------------------------
   observeEvent(input$t_type_many, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = "Cambiar el tipo de variables", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Cambia a la vez el tipo de las variables que elijas. Queda en el historial y se deshace quitando el paso."),
-      selector_vars("ct_vars", "Variables", "all", "Elige una o más variables"),
+    showModal(modalDialog(title = t_("Cambiar el tipo de variables"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Cambia a la vez el tipo de las variables que elijas. Queda en el historial y se deshace quitando el paso.")),
+      selector_vars("ct_vars", t_("Variables"), "all", t_("Elige una o más variables")),
       group_adder_ui(ns("ct_vars_grp"), data()),
-      radioButtons(ns("ct_type"), "Pasarlas a", tipos_var, selected = character(0), inline = TRUE),
+      radioButtons(ns("ct_type"), t_("Pasarlas a"), t_n(tipos_var), selected = character(0), inline = TRUE),
       uiOutput(ns("ct_preview")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("ct_ok"), "Cambiar el tipo", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ct_ok"), t_("Cambiar el tipo"), class = "btn-primary"))))
   })
   # las elegidas, las que cambiarían con el tipo pedido y las que perderían valores
   ct_cambio <- reactive({
@@ -141,38 +141,38 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   output$ct_preview <- renderUI({
     x <- ct_cambio(); d <- data()
     req(length(x$vs))
-    if (is.null(x$tipo)) return(p(class = "c-hint", paste0("Ahora son: ",
-      lista_corta(vapply(x$vs, function(v) paste0(v, " (", var_type(d[[v]]), ")"), "")), ".")))
-    if (!length(x$cambia)) return(div(class = "c-msg-warn", paste0("Todas las elegidas ya son de tipo ", x$tipo, ".")))
+    if (is.null(x$tipo)) return(p(class = "c-hint", paste0(t_("Ahora son: "),
+      lista_corta(vapply(x$vs, function(v) paste0(v, " (", t_(var_type(d[[v]])), ")"), "")), ".")))
+    if (!length(x$cambia)) return(div(class = "c-msg-warn", paste0(t_("Todas las elegidas ya son de tipo "), t_(x$tipo), ".")))
     ya <- length(x$vs) - length(x$cambia)
     tagList(
-      div(class = "c-stats", paste0(length(x$cambia), if (length(x$cambia) == 1) " variable pasa" else " variables pasan",
-                                    " a ", x$tipo, if (ya) paste0(" (", ya, " ya lo ", if (ya == 1) "era)" else "eran)"), ".")),
-      if (length(x$pierden)) div(class = "c-msg-warn mt-2", paste0("En ", lista_corta(x$pierden),
-                                 " hay valores que no son números y quedarán como perdidos.")))
+      div(class = "c-stats", paste0(length(x$cambia), if (length(x$cambia) == 1) t_(" variable pasa") else t_(" variables pasan"),
+                                    t_(" a "), t_(x$tipo), if (ya) paste0(" (", ya, t_(" ya lo "), if (ya == 1) t_("era)") else t_("eran)")), ".")),
+      if (length(x$pierden)) div(class = "c-msg-warn mt-2", paste0(t_("En "), lista_corta(x$pierden),
+                                 t_(" hay valores que no son números y quedarán como perdidos."))))
   })
   observeEvent(input$ct_ok, {
     x <- ct_cambio()
-    if (!length(x$vs)) return(showNotification("Elige al menos una variable.", type = "error"))
-    if (is.null(x$tipo)) return(showNotification("Elige a qué tipo pasan.", type = "error"))
-    if (!length(x$cambia)) return(showNotification(paste0("Todas las elegidas ya son de tipo ", x$tipo, "."), type = "message"))
+    if (!length(x$vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
+    if (is.null(x$tipo)) return(showNotification(t_("Elige a qué tipo pasan."), type = "error"))
+    if (!length(x$cambia)) return(showNotification(paste0(t_("Todas las elegidas ya son de tipo "), t_(x$tipo), "."), type = "message"))
     if (ctx$add_step(list(op = "type_many", vars = x$cambia, type = x$tipo))) {
       removeModal()
-      showNotification(paste0(length(x$cambia), if (length(x$cambia) == 1) " variable pasa" else " variables pasan",
-                              " a ", x$tipo, "."), type = "message")
+      showNotification(paste0(length(x$cambia), if (length(x$cambia) == 1) t_(" variable pasa") else t_(" variables pasan"),
+                              t_(" a "), t_(x$tipo), "."), type = "message")
     }
   })
 
   # Recodificar varias -------------------------------------------------------------------------
   observeEvent(input$t_recode_many, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = "Recodificar varias variables a la vez", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Aplica la misma agrupación de categorías a varias variables (por ejemplo, una batería de preguntas ",
-        "con las mismas respuestas). Se crea una variable nueva por cada una; las originales no se tocan."),
-      selector_vars("rm_vars", "Variables categóricas", "factor", "Elige dos o más variables"),
+    showModal(modalDialog(title = t_("Recodificar varias variables a la vez"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Aplica la misma agrupación de categorías a varias variables (por ejemplo, una batería de preguntas "),
+        t_("con las mismas respuestas). Se crea una variable nueva por cada una; las originales no se tocan.")),
+      selector_vars("rm_vars", t_("Variables categóricas"), "factor", t_("Elige dos o más variables")),
       group_adder_ui(ns("rm_vars_grp"), data()),
       uiOutput(ns("rm_body")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("rm_ok"), "Crear variables", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rm_ok"), t_("Crear variables"), class = "btn-primary"))))
   })
   output$rm_body <- renderUI({
     d <- data(); vs <- intersect(input$rm_vars, names(d))
@@ -184,56 +184,56 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     k <- max(2, min(10, n))
     session$userData$n_grupos_rm <- k
     tagList(
-      if (!iguales) div(class = "c-msg-warn mb-2", "Las variables no tienen exactamente las mismas categorías: se muestran todas juntas."),
-      numericInput(ns("rm_ngroups"), "Número de grupos", value = k, min = 2, max = 10, width = "160px"),
+      if (!iguales) div(class = "c-msg-warn mb-2", t_("Las variables no tienen exactamente las mismas categorías: se muestran todas juntas.")),
+      numericInput(ns("rm_ngroups"), t_("Número de grupos"), value = k, min = 2, max = 10, width = "160px"),
       div(class = "c-bucket",
         do.call(sortable::bucket_list, c(
           list(header = NULL, group_name = ns("rm_bucket"), orientation = "vertical",
-               sortable::add_rank_list("Sin agrupar", labels = lv, input_id = ns("rm_grp_0"))),
-          lapply(seq_len(k), function(i) sortable::add_rank_list(paste("Grupo", i), labels = NULL, input_id = ns(paste0("rm_grp_", i))))))),
+               sortable::add_rank_list(t_("Sin agrupar"), labels = lv, input_id = ns("rm_grp_0"))),
+          lapply(seq_len(k), function(i) sortable::add_rank_list(paste(t_("Grupo"), i), labels = NULL, input_id = ns(paste0("rm_grp_", i))))))),
       div(class = "row g-2",
         lapply(seq_len(k), function(i) div(class = "col-6 col-md-4",
-          textInput(ns(paste0("rm_gname_", i)), paste("Nombre del grupo", i), value = isolate(input[[paste0("rm_gname_", i)]]) %||% paste("Grupo", i))))),
+          textInput(ns(paste0("rm_gname_", i)), paste(t_("Nombre del grupo"), i), value = isolate(input[[paste0("rm_gname_", i)]]) %||% paste(t_("Grupo"), i))))),
       div(class = "row g-2",
-        div(class = "col-md-7", radioButtons(ns("rm_others"), "Las categorías sin agrupar…",
-                                             c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep"), inline = TRUE)),
-        div(class = "col-md-5", textInput(ns("rm_suffix"), "Terminación del nombre nuevo", value = "_r"))))
+        div(class = "col-md-7", radioButtons(ns("rm_others"), t_("Las categorías sin agrupar…"),
+                                             t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")), inline = TRUE)),
+        div(class = "col-md-5", textInput(ns("rm_suffix"), t_("Terminación del nombre nuevo"), value = "_r"))))
   })
   observeEvent(input$rm_ok, {
     vs <- input$rm_vars
-    if (length(vs) < 1) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (length(vs) < 1) return(showNotification(t_("Elige al menos una variable."), type = "error"))
     n <- input$rm_ngroups %||% 2                   # con la casilla vacía, los grupos que hay en pantalla
     k <- if (is.na(n)) session$userData$n_grupos_rm %||% 2 else max(2, min(10, n))
     groups <- list()
     for (i in seq_len(k)) {
       items <- unlist(input[[paste0("rm_grp_", i)]])
-      if (length(items)) groups <- c(groups, list(list(name = trimws(input[[paste0("rm_gname_", i)]] %||% paste("Grupo", i)), from = items)))
+      if (length(items)) groups <- c(groups, list(list(name = trimws(input[[paste0("rm_gname_", i)]] %||% paste(t_("Grupo"), i)), from = items)))
     }
-    if (!length(groups)) return(showNotification("Arrastra al menos una categoría a un grupo.", type = "error"))
-    if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification("Los grupos deben tener nombres distintos.", type = "error"))
+    if (!length(groups)) return(showNotification(t_("Arrastra al menos una categoría a un grupo."), type = "error"))
+    if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification(t_("Los grupos deben tener nombres distintos."), type = "error"))
     suf <- trimws(input$rm_suffix %||% "_r"); if (!nzchar(suf)) suf <- "_r"
     if (ctx$add_step(list(op = "recode_many", vars = vs, groups = groups, others = input$rm_others %||% "na", suffix = suf))) {
       removeModal()
-      showNotification(paste("Creadas", length(vs), "variables nuevas."), type = "message")
+      showNotification(t_("Creadas %s variables nuevas.", length(vs)), type = "message")
     }
   })
 
   # Asignar perdidos en variables ------------------------------------------------------------------
   observeEvent(input$t_missing_many, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = "Asignar perdidos en variables", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Marca los mismos valores como perdidos (No sabe, No contesta, 98, 99…) en todas las variables que elijas. ",
-        "Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña ",
-        tags$strong("Perdidos"), " de cada variable."),
-      selector_vars("pv_vars", "Variables (categóricas o numéricas)", "scale", "Elige una o más variables"),
+    showModal(modalDialog(title = t_("Asignar perdidos en variables"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Marca los mismos valores como perdidos (No sabe, No contesta, 98, 99…) en todas las variables que elijas. "),
+        t_("Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña "),
+        tags$strong(t_("Perdidos")), t_(" de cada variable.")),
+      selector_vars("pv_vars", t_("Variables (categóricas o numéricas)"), "scale", t_("Elige una o más variables")),
       group_adder_ui(ns("pv_vars_grp"), data()),
-      textInput(ns("pv_values"), "Valores perdidos", value = "", width = "100%",
-                placeholder = "por ejemplo: 98, 99, NS/NC (separados por comas o punto y coma)"),
-      p(class = "c-hint", "Los números se buscan en las variables numéricas; el texto, en las categorías de las categóricas ",
-        "(que también puedes marcar abajo cuando eliges variables)."),
+      textInput(ns("pv_values"), t_("Valores perdidos"), value = "", width = "100%",
+                placeholder = t_("por ejemplo: 98, 99, NS/NC (separados por comas o punto y coma)")),
+      p(class = "c-hint", t_("Los números se buscan en las variables numéricas; el texto, en las categorías de las categóricas "),
+        t_("(que también puedes marcar abajo cuando eliges variables).")),
       uiOutput(ns("pv_body")),
       uiOutput(ns("pv_preview")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("pv_ok"), "Marcar como perdidos", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("pv_ok"), t_("Marcar como perdidos"), class = "btn-primary"))))
   })
   output$pv_body <- renderUI({
     d <- data(); vs <- intersect(input$pv_vars, names(d))
@@ -245,12 +245,12 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
         lv <- unique(unlist(lapply(fs, function(v) levels(d[[v]]))))
         cnt <- table(unlist(lapply(fs, function(v) as.character(d[[v]]))))
         n <- as.integer(cnt[lv]); n[is.na(n)] <- 0L
-        checkboxGroupInput(ns("pv_levels"), "Categorías que son no-respuesta (en las variables categóricas)",
+        checkboxGroupInput(ns("pv_levels"), t_("Categorías que son no-respuesta (en las variables categóricas)"),
                            choiceNames = paste0(lv, " (", n, ")"), choiceValues = lv, selected = isolate(input$pv_levels))
       },
       if (length(nu)) {
         sosp <- sort(unique(unlist(lapply(nu, function(v) suspicious_codes(d[[v]])))))
-        if (length(sosp)) div(class = "c-stats mb-2", "Posibles códigos de no-respuesta en las numéricas: ",
+        if (length(sosp)) div(class = "c-stats mb-2", t_("Posibles códigos de no-respuesta en las numéricas: "),
                               tags$strong(paste(sosp, collapse = ", ")), " · ",
                               tags$a(href = "#", onclick = sprintf(
                                 "event.preventDefault(); var i=document.getElementById('%s'); i.value='%s'; $(i).trigger('change');",
@@ -274,25 +274,25 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   output$pv_preview <- renderUI({
     n <- pv_counts()
     req(length(n), length(pv_spec()$levels) || length(pv_spec()$codes))
-    if (!any(n > 0)) return(div(class = "c-msg-warn", "Ninguno de esos valores aparece en las variables elegidas."))
+    if (!any(n > 0)) return(div(class = "c-msg-warn", t_("Ninguno de esos valores aparece en las variables elegidas.")))
     sin <- names(n)[n == 0]
-    div(class = "c-stats", paste0(fmt_int(sum(n)), " valores pasarán a perdidos en ", sum(n > 0), " de ", length(n),
-                                  if (length(n) == 1) " variable." else " variables.",
-                                  if (length(sin)) paste0(" Sin cambios en: ", paste(utils::head(sin, 6), collapse = ", "),
+    div(class = "c-stats", paste0(fmt_int(sum(n)), t_(" valores pasarán a perdidos en "), sum(n > 0), t_(" de "), length(n),
+                                  if (length(n) == 1) t_(" variable.") else t_(" variables."),
+                                  if (length(sin)) paste0(t_(" Sin cambios en: "), paste(utils::head(sin, 6), collapse = ", "),
                                                           if (length(sin) > 6) ", …", ".")))
   })
   observeEvent(input$pv_ok, {
     vs <- input$pv_vars
-    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (!length(vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
     lev <- pv_spec()$levels; cod <- pv_spec()$codes
-    if (!length(lev) && !length(cod)) return(showNotification("Elige al menos un valor.", type = "error"))
+    if (!length(lev) && !length(cod)) return(showNotification(t_("Elige al menos un valor."), type = "error"))
     n <- pv_counts()
-    if (!any(n > 0)) return(showNotification("Ninguno de esos valores aparece en las variables elegidas: no hay nada que marcar.",
+    if (!any(n > 0)) return(showNotification(t_("Ninguno de esos valores aparece en las variables elegidas: no hay nada que marcar."),
                                              type = "error", duration = 8))
     if (ctx$add_step(list(op = "missing_many", vars = vs, levels = lev, codes = cod))) {
       removeModal()
-      showNotification(paste0(fmt_int(sum(n)), " valores marcados como perdidos en ", sum(n > 0),
-                              if (sum(n > 0) == 1) " variable." else " variables."), type = "message", duration = 8)
+      showNotification(paste0(fmt_int(sum(n)), t_(" valores marcados como perdidos en "), sum(n > 0),
+                              if (sum(n > 0) == 1) t_(" variable.") else t_(" variables.")), type = "message", duration = 8)
     }
   })
 
@@ -305,18 +305,18 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   observeEvent(input$t_nalabel_many, {
     if (!ctx$can_edit()) return(ro_msg())
     d <- data(); con <- nl_con_perdidos(d)
-    showModal(modalDialog(title = "Dar nombre a los perdidos", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Los casos perdidos de las variables que elijas pasan a ser una categoría más (NS/NC, por ejemplo) ",
-        "y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en ",
-        "el historial y se deshace quitando el paso."),
-      selector_vars("nl_vars", "Variables categóricas", "factor", "Elige una o más variables", d),
+    showModal(modalDialog(title = t_("Dar nombre a los perdidos"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Los casos perdidos de las variables que elijas pasan a ser una categoría más (NS/NC, por ejemplo) "),
+        t_("y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en "),
+        t_("el historial y se deshace quitando el paso.")),
+      selector_vars("nl_vars", t_("Variables categóricas"), "factor", t_("Elige una o más variables"), d),
       div(class = "mb-2",
-        if (length(con)) actionLink(ns("nl_all"), paste0("Elegir las ", length(con), " variables que tienen perdidos"))
-        else span(class = "c-hint", "Ninguna variable categórica tiene casos perdidos.")),
+        if (length(con)) actionLink(ns("nl_all"), t_("Elegir las %s variables que tienen perdidos", length(con)))
+        else span(class = "c-hint", t_("Ninguna variable categórica tiene casos perdidos."))),
       group_adder_ui(ns("nl_vars_grp"), d),
-      textInput(ns("nl_name"), "Nombre de la categoría", value = "NS/NC", width = "260px"),
+      textInput(ns("nl_name"), t_("Nombre de la categoría"), value = t_("NS/NC"), width = "260px"),
       uiOutput(ns("nl_preview")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("nl_ok"), "Convertir los perdidos en categoría", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("nl_ok"), t_("Convertir los perdidos en categoría"), class = "btn-primary"))))
   })
   observeEvent(input$nl_all, updateSelectizeInput(session, "nl_vars", selected = nl_con_perdidos(data())))
   # Casos perdidos de cada variable elegida (las que no tienen ninguno no cambian)
@@ -327,43 +327,43 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   output$nl_preview <- renderUI({
     n <- nl_counts(); d <- data()
     req(length(n))
-    if (!any(n > 0)) return(div(class = "c-msg-warn", "Las variables elegidas no tienen casos perdidos."))
+    if (!any(n > 0)) return(div(class = "c-msg-warn", t_("Las variables elegidas no tienen casos perdidos.")))
     sin <- names(n)[n == 0]
     ord <- names(n)[n > 0 & vapply(names(n), function(v) is.ordered(d[[v]]), logical(1))]
     tagList(
-      div(class = "c-stats", paste0(fmt_int(sum(n)), " casos perdidos pasarán a la categoría en ", sum(n > 0), " de ", length(n),
-                                    if (length(n) == 1) " variable." else " variables.",
-                                    if (length(sin)) paste0(" Sin cambios en: ", paste(utils::head(sin, 6), collapse = ", "),
+      div(class = "c-stats", paste0(fmt_int(sum(n)), t_(" casos perdidos pasarán a la categoría en "), sum(n > 0), t_(" de "), length(n),
+                                    if (length(n) == 1) t_(" variable.") else t_(" variables."),
+                                    if (length(sin)) paste0(t_(" Sin cambios en: "), paste(utils::head(sin, 6), collapse = ", "),
                                                             if (length(sin) > 6) ", …", "."))),
-      if (length(ord)) div(class = "c-msg-warn mt-2", paste0("Dejarán de ser ordinales (la categoría no tiene lugar en la escala): ",
+      if (length(ord)) div(class = "c-msg-warn mt-2", paste0(t_("Dejarán de ser ordinales (la categoría no tiene lugar en la escala): "),
                                                               paste(utils::head(ord, 6), collapse = ", "), if (length(ord) > 6) ", …", ".")))
   })
   observeEvent(input$nl_ok, {
     vs <- input$nl_vars
-    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (!length(vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
     nombre <- trimws(input$nl_name %||% "")
-    if (!nzchar(nombre)) return(showNotification("Escribe el nombre de la categoría.", type = "error"))
+    if (!nzchar(nombre)) return(showNotification(t_("Escribe el nombre de la categoría."), type = "error"))
     n <- nl_counts()
-    if (!any(n > 0)) return(showNotification("Las variables elegidas no tienen casos perdidos: no hay nada que cambiar.",
+    if (!any(n > 0)) return(showNotification(t_("Las variables elegidas no tienen casos perdidos: no hay nada que cambiar."),
                                              type = "error", duration = 8))
     if (ctx$add_step(list(op = "na_label_many", vars = vs, label = nombre))) {
       removeModal()
-      showNotification(paste0(fmt_int(sum(n)), " casos perdidos pasan a «", nombre, "» en ", sum(n > 0),
-                              if (sum(n > 0) == 1) " variable." else " variables."), type = "message", duration = 8)
+      showNotification(paste0(fmt_int(sum(n)), t_(" casos perdidos pasan a «"), nombre, t_("» en "), sum(n > 0),
+                              if (sum(n > 0) == 1) t_(" variable.") else t_(" variables.")), type = "message", duration = 8)
     }
   })
 
   # Invertir escalas ---------------------------------------------------------------------------
   observeEvent(input$t_reverse, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = "Invertir escalas", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Da la vuelta a una escala: en una de 1 a 5, el 1 pasa a ser 5 y el 5 pasa a ser 1. ",
-        "Sirve para que todos los ítems de un índice vayan en el mismo sentido."),
-      selector_vars("rev_vars", "Variables (numéricas u ordinales)", "scale"),
+    showModal(modalDialog(title = t_("Invertir escalas"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Da la vuelta a una escala: en una de 1 a 5, el 1 pasa a ser 5 y el 5 pasa a ser 1. "),
+        t_("Sirve para que todos los ítems de un índice vayan en el mismo sentido.")),
+      selector_vars("rev_vars", t_("Variables (numéricas u ordinales)"), "scale"),
       group_adder_ui(ns("rev_vars_grp"), data()),
       uiOutput(ns("rev_body")),
-      checkboxInput(ns("rev_replace"), "Sustituir las variables originales (si no, se crean nuevas terminadas en _inv)", FALSE),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("rev_ok"), "Invertir", class = "btn-primary"))))
+      checkboxInput(ns("rev_replace"), t_("Sustituir las variables originales (si no, se crean nuevas terminadas en _inv)"), FALSE),
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rev_ok"), t_("Invertir"), class = "btn-primary"))))
   })
   output$rev_body <- renderUI({
     d <- data(); vs <- intersect(input$rev_vars, names(d))
@@ -372,18 +372,18 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     filas <- lapply(vs, function(v) {
       x <- d[[v]]
       desc <- if (is.factor(x)) paste(levels(x)[1], "…", utils::tail(levels(x), 1), "→", utils::tail(levels(x), 1), "…", levels(x)[1])
-              else paste0("valores de ", fmt_num(min(x, na.rm = TRUE), 0), " a ", fmt_num(max(x, na.rm = TRUE), 0))
+              else paste0(t_("valores de "), fmt_num(min(x, na.rm = TRUE), 0), t_(" a "), fmt_num(max(x, na.rm = TRUE), 0))
       tags$li(tags$code(v), " · ", desc)
     })
     tagList(tags$ul(class = "small-2", filas),
       if (length(num)) div(class = "row g-2",
-        div(class = "col-12 c-hint", "Escala teórica de las numéricas (déjalo vacío para usar el mínimo y el máximo observados de cada una):"),
-        div(class = "col-6 col-md-3", numericInput(ns("rev_min"), "Mínimo", value = NA)),
-        div(class = "col-6 col-md-3", numericInput(ns("rev_max"), "Máximo", value = NA))))
+        div(class = "col-12 c-hint", t_("Escala teórica de las numéricas (déjalo vacío para usar el mínimo y el máximo observados de cada una):")),
+        div(class = "col-6 col-md-3", numericInput(ns("rev_min"), t_("Mínimo"), value = NA)),
+        div(class = "col-6 col-md-3", numericInput(ns("rev_max"), t_("Máximo"), value = NA))))
   })
   observeEvent(input$rev_ok, {
     d <- data(); vs <- intersect(input$rev_vars, names(d))
-    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (!length(vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
     lim <- list()
     for (v in vs) if (is.numeric(d[[v]])) {
       mn <- if (is.na(input$rev_min %||% NA)) min(d[[v]], na.rm = TRUE) else input$rev_min
@@ -396,23 +396,23 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   # Índices ------------------------------------------------------------------------------------
   observeEvent(input$t_index, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = "Crear un índice", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Resume varias preguntas sobre lo mismo en una sola puntuación (media o suma). ",
-        "El alfa de Cronbach indica si los ítems miden de forma coherente lo mismo (a partir de 0,70 se considera aceptable)."),
-      selector_vars("ix_vars", "Ítems del índice", "scale", "Elige dos o más variables"),
+    showModal(modalDialog(title = t_("Crear un índice"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Resume varias preguntas sobre lo mismo en una sola puntuación (media o suma). "),
+        t_("El alfa de Cronbach indica si los ítems miden de forma coherente lo mismo (a partir de 0,70 se considera aceptable).")),
+      selector_vars("ix_vars", t_("Ítems del índice"), "scale", t_("Elige dos o más variables")),
       group_adder_ui(ns("ix_vars_grp"), data()),
       uiOutput(ns("ix_alpha")),
       div(class = "row g-2",
-        div(class = "col-md-4", textInput(ns("ix_name"), "Nombre", placeholder = "indice_confianza")),
-        div(class = "col-md-8", textInput(ns("ix_label"), "Etiqueta (opcional)", placeholder = "Índice de confianza institucional"))),
+        div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), placeholder = "indice_confianza")),
+        div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), placeholder = t_("Índice de confianza institucional")))),
       div(class = "row g-2",
-        div(class = "col-md-6", radioButtons(ns("ix_method"), "Cálculo", c("Media de los ítems" = "mean", "Suma de los ítems" = "sum"), inline = TRUE)),
-        div(class = "col-md-6", numericInput(ns("ix_min"), "Ítems respondidos como mínimo", value = NA, min = 1))),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("ix_ok"), "Crear índice", class = "btn-primary"))))
+        div(class = "col-md-6", radioButtons(ns("ix_method"), t_("Cálculo"), t_n(c("Media de los ítems" = "mean", "Suma de los ítems" = "sum")), inline = TRUE)),
+        div(class = "col-md-6", numericInput(ns("ix_min"), t_("Ítems respondidos como mínimo"), value = NA, min = 1))),
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ix_ok"), t_("Crear índice"), class = "btn-primary"))))
   })
   output$ix_alpha <- renderUI({
     d <- data(); vs <- intersect(input$ix_vars, names(d))
-    if (length(vs) < 2) return(p(class = "c-hint", "Elige al menos dos ítems para ver el alfa de Cronbach."))
+    if (length(vs) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems para ver el alfa de Cronbach.")))
     a <- tryCatch(cronbach_alpha(items_matrix(d, vs)), error = function(e) e)
     if (inherits(a, "error")) return(div(class = "c-msg-error", error_es(a)))
     neg <- a$items$item[!is.na(a$items$r_item_total) & a$items$r_item_total < 0]
@@ -420,9 +420,9 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
                       `Correlación con el resto` = fmt_num(a$items$r_item_total, 2),
                       `Alfa si se quita` = fmt_num(a$items$alpha_sin, 2), check.names = FALSE)
     tagList(
-      div(class = "c-stats mb-2", tags$strong("Alfa de Cronbach: ", alpha_text(a$alpha)), " · ", fmt_int(a$n), " casos con todos los ítems."),
-      if (length(neg)) div(class = "c-msg-warn mb-2", paste0("Estos ítems van en sentido contrario al resto: ", paste(neg, collapse = ", "),
-                           ". Inviértelos antes (Herramientas → Invertir escalas).")),
+      div(class = "c-stats mb-2", tags$strong(t_("Alfa de Cronbach: "), alpha_text(a$alpha)), " · ", fmt_int(a$n), t_(" casos con todos los ítems.")),
+      if (length(neg)) div(class = "c-msg-warn mb-2", paste0(t_("Estos ítems van en sentido contrario al resto: "), paste(neg, collapse = ", "),
+                           t_(". Inviértelos antes (Herramientas → Invertir escalas)."))),
       div(style = "overflow-x:auto", html_table(tab)))
   })
   observeEvent(input$ix_ok, {
@@ -447,15 +447,15 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     if (!ctx$can_edit()) return(ro_msg())
     drop_pending()
     max_mb <- as.numeric(get_setting(ctx$con, "max_mb"))
-    showModal(modalDialog(title = "Unir otro archivo", size = "l", easyClose = FALSE,
-      p(class = "c-hint", "Añade a este proyecto los ", tags$strong("casos"), " de otro archivo con las mismas preguntas (por ejemplo, otra oleada), ",
-        "o nuevas ", tags$strong("variables"), " de los mismos casos emparejándolos por un identificador."),
+    showModal(modalDialog(title = t_("Unir otro archivo"), size = "l", easyClose = FALSE,
+      p(class = "c-hint", t_("Añade a este proyecto los "), tags$strong(t_("casos")), t_(" de otro archivo con las mismas preguntas (por ejemplo, otra oleada), "),
+        t_("o nuevas "), tags$strong(t_("variables")), t_(" de los mismos casos emparejándolos por un identificador.")),
       div(`data-max-mb` = max_mb,
-        fileInput(ns("mg_file"), "Archivo", accept = paste0(".", names(formatos_app())), width = "100%",
-                  buttonLabel = "Elegir…", placeholder = if (formatos_r_permitidos()) "SPSS, Stata, R, CSV, Excel…" else "SPSS, Stata, CSV, Excel…")),
+        fileInput(ns("mg_file"), t_("Archivo"), accept = paste0(".", names(formatos_app())), width = "100%",
+                  buttonLabel = t_("Elegir…"), placeholder = if (formatos_r_permitidos()) "SPSS, Stata, R, CSV, Excel…" else "SPSS, Stata, CSV, Excel…")),
       uiOutput(ns("mg_body")),
-      footer = tagList(actionButton(ns("mg_cancel"), "Cancelar", class = "btn-light-c"),
-                       actionButton(ns("mg_ok"), "Unir", class = "btn-primary"))))
+      footer = tagList(actionButton(ns("mg_cancel"), t_("Cancelar"), class = "btn-light-c"),
+                       actionButton(ns("mg_ok"), t_("Unir"), class = "btn-primary"))))
   })
   observeEvent(input$mg_cancel, { drop_pending(); removeModal() })
   observeEvent(input$mg_file, {
@@ -473,28 +473,28 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     comunes <- intersect(names(d), names(b))
     claves <- comunes[vapply(comunes, function(v) !anyDuplicated(stats::na.omit(as.character(b[[v]]))), logical(1))]
     tagList(
-      div(class = "c-stats mb-2", tags$strong(merge_state$source), ": ", fmt_int(nrow(b)), " casos · ", ncol(b), " variables · ",
-          length(comunes), " con el mismo nombre que en este proyecto."),
-      radioButtons(ns("mg_mode"), "¿Qué quieres añadir?",
-        c("Casos: el otro archivo tiene las mismas preguntas y otros casos" = "append",
-          "Variables: el otro archivo tiene los mismos casos y otras preguntas" = "join"),
+      div(class = "c-stats mb-2", tags$strong(merge_state$source), ": ", fmt_int(nrow(b)), t_(" casos · "), ncol(b), t_(" variables · "),
+          length(comunes), t_(" con el mismo nombre que en este proyecto.")),
+      radioButtons(ns("mg_mode"), t_("¿Qué quieres añadir?"),
+        t_n(c("Casos: el otro archivo tiene las mismas preguntas y otros casos" = "append",
+          "Variables: el otro archivo tiene los mismos casos y otras preguntas" = "join")),
         selected = isolate(input$mg_mode) %||% (if (length(comunes) >= 0.7 * ncol(b)) "append" else "join")),
       conditionalPanel("input.mg_mode == 'append'", ns = ns,
         div(class = "c-hint mb-2",
-          if (length(setdiff(names(b), names(d)))) paste0("Variables solo en el archivo nuevo (quedarán vacías en los casos actuales): ",
+          if (length(setdiff(names(b), names(d)))) paste0(t_("Variables solo en el archivo nuevo (quedarán vacías en los casos actuales): "),
                                                          paste(utils::head(setdiff(names(b), names(d)), 8), collapse = ", "),
                                                          if (length(setdiff(names(b), names(d))) > 8) ", … " else ". "),
-          if (length(setdiff(names(d), names(b)))) paste0("Variables que faltan en el archivo nuevo (quedarán vacías en los casos añadidos): ",
+          if (length(setdiff(names(d), names(b)))) paste0(t_("Variables que faltan en el archivo nuevo (quedarán vacías en los casos añadidos): "),
                                                          paste(utils::head(setdiff(names(d), names(b)), 8), collapse = ", "),
                                                          if (length(setdiff(names(d), names(b))) > 8) ", …" else ".")),
-        textInput(ns("mg_origin"), "Variable que indica el archivo de origen (opcional)", value = "origen")),
+        textInput(ns("mg_origin"), t_("Variable que indica el archivo de origen (opcional)"), value = "origen")),
       conditionalPanel("input.mg_mode == 'join'", ns = ns,
         div(class = "row g-2",
-          div(class = "col-md-6", selectInput(ns("mg_by"), "Identificador en este proyecto", names(d),
+          div(class = "col-md-6", selectInput(ns("mg_by"), t_("Identificador en este proyecto"), names(d),
                                               selected = intersect(c(claves, id_like_vars(d)), names(d))[1])),
-          div(class = "col-md-6", selectInput(ns("mg_by_other"), "Identificador en el otro archivo", names(b),
+          div(class = "col-md-6", selectInput(ns("mg_by_other"), t_("Identificador en el otro archivo"), names(b),
                                               selected = intersect(c(claves, id_like_vars(b)), names(b))[1]))),
-        selectizeInput(ns("mg_vars"), "Variables que se añaden", names(b), selected = setdiff(names(b), comunes),
+        selectizeInput(ns("mg_vars"), t_("Variables que se añaden"), names(b), selected = setdiff(names(b), comunes),
                        multiple = TRUE, width = "100%", options = opciones_ordenadas()),
         uiOutput(ns("mg_match"))))
   })
@@ -503,11 +503,11 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     req(b, input$mg_by %in% names(d), input$mg_by_other %in% names(b))
     hit <- sum(as.character(d[[input$mg_by]]) %in% as.character(b[[input$mg_by_other]]))
     cls <- if (hit == 0) "c-msg-error" else if (hit < nrow(d)) "c-msg-warn" else "c-stats"
-    div(class = cls, paste0(fmt_int(hit), " de ", fmt_int(nrow(d)), " casos encuentran pareja en el otro archivo",
-        if (hit < nrow(d) && hit > 0) " (los demás quedarán vacíos en las variables nuevas)", "."))
+    div(class = cls, paste0(fmt_int(hit), t_(" de "), fmt_int(nrow(d)), t_(" casos encuentran pareja en el otro archivo"),
+        if (hit < nrow(d) && hit > 0) t_(" (los demás quedarán vacíos en las variables nuevas)"), "."))
   })
   observeEvent(input$mg_ok, {
-    if (is.null(merge_state$file)) return(showNotification("Elige primero el archivo.", type = "error"))
+    if (is.null(merge_state$file)) return(showNotification(t_("Elige primero el archivo."), type = "error"))
     step <- if (identical(input$mg_mode, "join")) {
       list(op = "join", file = merge_state$file, source = merge_state$source, by = input$mg_by,
            by_other = input$mg_by_other, vars = input$mg_vars)
@@ -523,7 +523,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     if (ctx$add_step(step)) {
       merge_state$file <- NULL; merge_state$data <- NULL
       removeModal()
-      showNotification("Archivo unido. El cambio aparece en el historial y se puede quitar.", type = "message")
+      showNotification(t_("Archivo unido. El cambio aparece en el historial y se puede quitar."), type = "message")
     }
   })
 
@@ -532,7 +532,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     f <- fmt
     output[[paste0("dl_codebook_", f)]] <- downloadHandler(
       filename = function() paste0(safe_filename(proj$info$nombre), "_libro_de_codigos.", f),
-      content = function(file) write_codebook(data(), file, f, title = paste("Libro de códigos ·", proj$info$nombre),
+      content = function(file) write_codebook(data(), file, f, title = paste(t_("Libro de códigos ·"), proj$info$nombre),
                                               recipe = proj$recipe))
     outputOptions(output, paste0("dl_codebook_", f), suspendWhenHidden = FALSE)
   })

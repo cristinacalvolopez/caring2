@@ -4,8 +4,8 @@ mod_datos_ui <- function(id) {
   ns <- NS(id)
   div(class = "c-main",
     div(class = "c-page-title",
-      div(tags$h1("Datos"), div(class = "text-2", textOutput(ns("summary"), inline = TRUE))),
-      seg_radio(ns("view"), label = "Vista de los datos", datos_vistas)
+      div(tags$h1(t_("Datos")), div(class = "text-2", textOutput(ns("summary"), inline = TRUE))),
+      seg_radio(ns("view"), label = t_("Vista de los datos"), t_n(datos_vistas))
     ),
     conditionalPanel("input.view == 'variables'", ns = ns,
       div(class = "row g-4",
@@ -13,12 +13,12 @@ mod_datos_ui <- function(id) {
           div(class = "c-card",
             div(class = "d-flex flex-wrap gap-2 justify-content-between align-items-center",
                 style = "padding:12px 16px; border-bottom:1px solid #E3E3E3",
-              span(class = "c-hint", "Pulsa una variable para editarla; marca la casilla para elegir varias. ",
-                   "Las filas «m.» son conjuntos de respuesta múltiple."),
+              span(class = "c-hint", t_("Pulsa una variable para editarla; marca la casilla para elegir varias. "),
+                   t_("Las filas «m.» son conjuntos de respuesta múltiple.")),
               div(class = "d-flex flex-wrap gap-2",
-                actionButton(ns("new_mr"), "+ Conjunto de respuesta múltiple", class = "btn-outline-primary"),
+                actionButton(ns("new_mr"), t_("+ Conjunto de respuesta múltiple"), class = "btn-outline-primary"),
                 datos_tools_menu(ns),
-                actionButton(ns("new_var"), "+ Nueva variable", class = "btn-primary"))),
+                actionButton(ns("new_var"), t_("+ Nueva variable"), class = "btn-primary"))),
             uiOutput(ns("label_notice")),
             datos_vars_ui(ns),
             div(class = "c-rows-kbd", style = "padding:4px 8px 8px", reactable::reactableOutput(ns("vars")))
@@ -32,8 +32,8 @@ mod_datos_ui <- function(id) {
             div(class = "c-card c-card-pad mb-4", uiOutput(ns("mrsets_ui"))),
             div(class = "c-card c-card-pad c-history",
               div(class = "d-flex justify-content-between align-items-center mb-2",
-                tags$h2("Historial"),
-                downloadLink(ns("dl_script"), "Descargar script R")),
+                tags$h2(t_("Historial")),
+                downloadLink(ns("dl_script"), t_("Descargar script R"))),
               uiOutput(ns("history"))))
         )
       )
@@ -48,16 +48,16 @@ mod_datos_ui <- function(id) {
       div(class = "row g-4",
         div(class = "col-lg-7",
           div(class = "c-card c-card-pad",
-            tags$h2("Quedarse solo con algunos casos"),
-            p(class = "c-hint", "Escribe una condición. Los casos que no la cumplan no se usarán en los análisis (el archivo original no se modifica)."),
-            textInput(ns("filter_expr"), "Condición", placeholder = "edad >= 18 & genero == \"Mujer\""),
+            tags$h2(t_("Quedarse solo con algunos casos")),
+            p(class = "c-hint", t_("Escribe una condición. Los casos que no la cumplan no se usarán en los análisis (el archivo original no se modifica).")),
+            textInput(ns("filter_expr"), t_("Condición"), placeholder = "edad >= 18 & genero == \"Mujer\""),
             uiOutput(ns("filter_preview")),
-            actionButton(ns("filter_apply"), "Aplicar filtro", class = "btn-primary"),
+            actionButton(ns("filter_apply"), t_("Aplicar filtro"), class = "btn-primary"),
             tags$hr(),
             formula_help())),
         div(class = "col-lg-5",
           div(class = "c-card c-card-pad",
-            tags$h2("Filtros activos"),
+            tags$h2(t_("Filtros activos")),
             uiOutput(ns("filters"))))
       )
     )
@@ -71,45 +71,45 @@ mod_datos_ui <- function(id) {
 var_nav_ui <- function(ns, v) {
   boton <- function(dir, texto, etiqueta) tags$button(type = "button", class = "btn btn-sm c-bulk-btn c-vnav-btn",
                                                       `data-dir` = dir, `aria-label` = etiqueta, title = etiqueta, texto)
-  div(class = "c-vnav", role = "group", `aria-label` = "Pasar a otra variable",
+  div(class = "c-vnav", role = "group", `aria-label` = t_("Pasar a otra variable"),
       `data-table` = ns("vars"), `data-pick` = ns("pick"), `data-var` = v,
-      boton("-1", "‹", "Variable anterior"),
+      boton("-1", "‹", t_("Variable anterior")),
       span(class = "c-vnav-pos small-2", `aria-live` = "polite"),
-      boton("1", "›", "Variable siguiente"))
+      boton("1", "›", t_("Variable siguiente")))
 }
 
 catlabels_ui <- function(ns, x) {
   lv <- levels(x)
-  if (length(lv) > 60) return(p(class = "c-hint", "Esta variable tiene demasiadas categorías (", length(lv), ") para editarlas una a una. Recodifícala antes."))
+  if (length(lv) > 60) return(p(class = "c-hint", t_("Esta variable tiene demasiadas categorías (%s) para editarlas una a una. Recodifícala antes.", length(lv))))
   n <- tabulate(as.integer(x), nbins = length(lv))      # por posición: admite categorías vacías o NA
   tagList(
-    p(class = "c-hint", "Cambia el texto de cada categoría. Si dos categorías quedan con la misma etiqueta, se unen en una."),
+    p(class = "c-hint", t_("Cambia el texto de cada categoría. Si dos categorías quedan con la misma etiqueta, se unen en una.")),
     div(class = "c-label-grid",
       lapply(seq_along(lv), function(i) div(class = "c-label-row",
-        span(class = "small-2", fmt_int(n[i]), " casos"),
+        span(class = "small-2", fmt_int(n[i]), t_(" casos")),
         textInput(ns(paste0("cat_", i)), NULL, value = if (is.na(lv[i])) "" else lv[i], width = "100%")))),
-    actionButton(ns("save_cats"), "Guardar etiquetas", class = "btn-primary"))
+    actionButton(ns("save_cats"), t_("Guardar etiquetas"), class = "btn-primary"))
 }
 
 formula_help <- function() {
   tags$details(
-    tags$summary(class = "text-primary", style = "cursor:pointer", "Ayuda para escribir fórmulas y condiciones"),
+    tags$summary(class = "text-primary", style = "cursor:pointer", t_("Ayuda para escribir fórmulas y condiciones")),
     div(class = "c-hint", style = "margin-top:8px",
       tags$ul(
-        tags$li(tags$code("edad >= 18"), " · comparaciones: ", tags$code("== != < > <= >=")),
-        tags$li(tags$code("genero == \"Mujer\" & internet == \"Sí\""), " · y (", tags$code("&"), "), o (", tags$code("|"), "), no (", tags$code("!"), ")"),
-        tags$li(tags$code("region %in% c(\"Norte\", \"Sur\")"), " · pertenece a una lista"),
-        tags$li(tags$code("!is.na(ingresos)"), " · sin valor perdido"),
+        tags$li(tags$code("edad >= 18"), t_(" · comparaciones: "), tags$code("== != < > <= >=")),
+        tags$li(tags$code("genero == \"Mujer\" & internet == \"Sí\""), t_(" · y ("), tags$code("&"), t_("), o ("), tags$code("|"), t_("), no ("), tags$code("!"), ")"),
+        tags$li(tags$code("region %in% c(\"Norte\", \"Sur\")"), t_(" · pertenece a una lista")),
+        tags$li(tags$code("!is.na(ingresos)"), t_(" · sin valor perdido")),
         tags$li(tags$code("log(ingresos)"), ", ", tags$code("sqrt()"), ", ", tags$code("round(x, 1)"), ", ", tags$code("abs()")),
-        tags$li(tags$code("ifelse(edad < 30, \"Joven\", \"Adulto\")"), " · condicional"),
-        tags$li(tags$code("rowMeans(cbind(p1, p2, p3))"), " · media de varias variables"),
-        tags$li(tags$code("(x - mean(x)) / sd(x)"), " · tipificar (las medias ignoran los perdidos)"),
-        tags$li(tags$code("ntiles(ingresos, 4)"), " · cuartiles: grupos con el mismo número de casos (3 terciles, 5 quintiles, ",
-                "10 deciles). Por percentiles: ", tags$code("ntiles(ingresos, c(0.2, 0.8))"),
-                " (tres grupos: 20%, 60% y 20%). Con pesos: ", tags$code("ntiles(ingresos, 4, peso)"), ". Para quedarse con un grupo: ",
+        tags$li(tags$code("ifelse(edad < 30, \"Joven\", \"Adulto\")"), t_(" · condicional")),
+        tags$li(tags$code("rowMeans(cbind(p1, p2, p3))"), t_(" · media de varias variables")),
+        tags$li(tags$code("(x - mean(x)) / sd(x)"), t_(" · tipificar (las medias ignoran los perdidos)")),
+        tags$li(tags$code("ntiles(ingresos, 4)"), t_(" · cuartiles: grupos con el mismo número de casos (3 terciles, 5 quintiles, "),
+                t_("10 deciles). Por percentiles: "), tags$code("ntiles(ingresos, c(0.2, 0.8))"),
+                t_(" (tres grupos: 20%, 60% y 20%). Con pesos: "), tags$code("ntiles(ingresos, 4, peso)"), t_(". Para quedarse con un grupo: "),
                 tags$code("as.numeric(ntiles(ingresos, 4)) == 4"))
       ),
-      p("Los textos van entre comillas. Las categorías se escriben tal como aparecen en la lista.")
+      p(t_("Los textos van entre comillas. Las categorías se escriben tal como aparecen en la lista."))
     )
   )
 }
@@ -123,8 +123,8 @@ mod_datos_server <- function(id, ctx) {
 
     output$summary <- renderText({
       d <- data()
-      paste0(proj$info$archivo, " · ", fmt_int(nrow(d)), " casos · ", ncol(d), " variables",
-             if (length(proj$recipe)) paste0(" · ", length(proj$recipe), " cambios") else "")
+      paste0(proj$info$archivo, " · ", fmt_int(nrow(d)), t_(" casos · "), ncol(d), t_(" variables"),
+             if (length(proj$recipe)) paste0(" · ", length(proj$recipe), t_(" cambios")) else "")
     })
 
     # Lista de variables, selección de varias, grupos, ocultas, renombrar y ordenar (R/mod_datos_vars.R)
@@ -137,8 +137,8 @@ mod_datos_server <- function(id, ctx) {
       d <- data()
       if (is.null(v) || !v %in% names(d)) {
         return(div(class = "c-empty", style = "padding:40px 10px",
-          tags$h2("Editar variable"),
-          p("Elige una variable de la lista para renombrarla, recodificarla, marcar perdidos o cambiar su tipo.")))
+          tags$h2(t_("Editar variable")),
+          p(t_("Elige una variable de la lista para renombrarla, recodificarla, marcar perdidos o cambiar su tipo."))))
       }
       x <- d[[v]]
       ro <- !ctx$can_edit()
@@ -149,25 +149,25 @@ mod_datos_server <- function(id, ctx) {
       pestana <- if (isTRUE(pestana %in% pestanas)) pestana
       tagList(
         div(class = "d-flex justify-content-between align-items-center gap-2",
-          span(class = "small-2", "Editar variable"), var_nav_ui(ns, v)),
+          span(class = "small-2", t_("Editar variable")), var_nav_ui(ns, v)),
         tags$h2(var_label(d, v), span(class = "small-2", style = "font-weight:400", paste0(" (", v, ")"))),
-        if (ro) div(class = "alert alert-info", "Proyecto de solo lectura: no puedes hacer cambios."),
+        if (ro) div(class = "alert alert-info", t_("Proyecto de solo lectura: no puedes hacer cambios.")),
         div(class = "c-edit-tabs",
           bslib::navset_underline(id = ns("etab"), selected = pestana,
-            bslib::nav_panel("Renombrar", value = "nombre", div(style = "padding-top:14px",
-              textInput(ns("new_name"), "Nombre (sin espacios)", value = v),
-              textInput(ns("new_label"), "Etiqueta", value = attr(x, "label", exact = TRUE) %||% "",
-                        placeholder = paste("Sin etiqueta · propuesta:", humanize_name(v))),
+            bslib::nav_panel(t_("Renombrar"), value = "nombre", div(style = "padding-top:14px",
+              textInput(ns("new_name"), t_("Nombre (sin espacios)"), value = v),
+              textInput(ns("new_label"), t_("Etiqueta"), value = attr(x, "label", exact = TRUE) %||% "",
+                        placeholder = paste(t_("Sin etiqueta · propuesta:"), humanize_name(v))),
               div(class = "d-flex justify-content-between",
-                actionButton(ns("save_name"), "Guardar", class = "btn-primary"),
-                actionButton(ns("drop_var"), "Eliminar variable", class = "btn-danger-c")))),
-            if (is.factor(x)) bslib::nav_panel("Categorías", value = "cats",
+                actionButton(ns("save_name"), t_("Guardar"), class = "btn-primary"),
+                actionButton(ns("drop_var"), t_("Eliminar variable"), class = "btn-danger-c")))),
+            if (is.factor(x)) bslib::nav_panel(t_("Categorías"), value = "cats",
               div(style = "padding-top:14px", catlabels_ui(ns, x))),
-            bslib::nav_panel(if (is.numeric(x)) "Tramos" else "Recodificar", value = "recode",
+            bslib::nav_panel(if (is.numeric(x)) t_("Tramos") else t_("Recodificar"), value = "recode",
               div(style = "padding-top:14px", recode_ui(ns, d, v))),
-            bslib::nav_panel("Perdidos", value = "missing",
+            bslib::nav_panel(t_("Perdidos"), value = "missing",
               div(style = "padding-top:14px", missing_ui(ns, x, missing_marked(proj$recipe, v, is.factor(x))))),
-            bslib::nav_panel("Tipo", value = "type",
+            bslib::nav_panel(t_("Tipo"), value = "type",
               div(style = "padding-top:14px", type_ui(ns, x)))
           )
         )
@@ -185,12 +185,12 @@ mod_datos_server <- function(id, ctx) {
       div(class = "c-bucket",
         do.call(sortable::bucket_list, c(
           list(header = NULL, group_name = ns("bucket"), orientation = "vertical",
-               sortable::add_rank_list("Sin agrupar", labels = lv, input_id = ns("grp_0"))),
+               sortable::add_rank_list(t_("Sin agrupar"), labels = lv, input_id = ns("grp_0"))),
           lapply(seq_len(k), function(i) sortable::add_rank_list(
-            paste("Grupo", i), labels = NULL, input_id = ns(paste0("grp_", i)))))),
+            paste(t_("Grupo"), i), labels = NULL, input_id = ns(paste0("grp_", i)))))),
         div(class = "row g-2",
           lapply(seq_len(k), function(i) div(class = "col-6",
-            textInput(ns(paste0("gname_", i)), paste("Nombre del grupo", i), value = paste("Grupo", i)))))
+            textInput(ns(paste0("gname_", i)), paste(t_("Nombre del grupo"), i), value = paste(t_("Grupo"), i)))))
       )
     })
 
@@ -198,7 +198,7 @@ mod_datos_server <- function(id, ctx) {
       v <- sel(); d <- data()
       req(v, is.numeric(d[[v]]))
       br <- parse_numbers(input$cuts)
-      if (!length(br)) return(p(class = "c-hint", "Escribe al menos un punto de corte."))
+      if (!length(br)) return(p(class = "c-hint", t_("Escribe al menos un punto de corte.")))
       st <- tryCatch(apply_step(d, list(op = "cut", var = v, to = ".tmp", breaks = br)), error = function(e) NULL)
       if (is.null(st)) return(NULL)
       tb <- table(st$.tmp, useNA = "no")
@@ -224,10 +224,10 @@ mod_datos_server <- function(id, ctx) {
       req(v, v %in% names(d), is.factor(d[[v]]))
       lv <- levels(d[[v]])
       nuevos <- vapply(seq_along(lv), function(i) trimws(input[[paste0("cat_", i)]] %||% lv[i] %||% ""), "")
-      if (any(!nzchar(nuevos))) return(showNotification("Ninguna categoría puede quedar sin etiqueta.", type = "error"))
-      if (anyNA(lv)) return(showNotification("Esta variable tiene una categoría «NA»: márcala antes como perdido en la pestaña Perdidos.", type = "error"))
+      if (any(!nzchar(nuevos))) return(showNotification(t_("Ninguna categoría puede quedar sin etiqueta."), type = "error"))
+      if (anyNA(lv)) return(showNotification(t_("Esta variable tiene una categoría «NA»: márcala antes como perdido en la pestaña Perdidos."), type = "error"))
       cambia <- nuevos != lv
-      if (!any(cambia)) return(showNotification("No has cambiado ninguna etiqueta.", type = "message"))
+      if (!any(cambia)) return(showNotification(t_("No has cambiado ninguna etiqueta."), type = "message"))
       ctx$add_step(list(op = "catlabels", var = v, map = as.list(stats::setNames(nuevos[cambia], lv[cambia]))))
     })
 
@@ -237,25 +237,25 @@ mod_datos_server <- function(id, ctx) {
       if (!length(faltan)) return(NULL)
       div(class = "c-label-notice",
         span(HTML(paste0("<strong>", length(faltan), "</strong>",
-             if (length(faltan) == 1) " variable no tiene etiqueta" else " variables no tienen etiqueta",
-             ": se muestran con un nombre legible propuesto (<em>", htmltools::htmlEscape(humanize_name(faltan[1])), "</em>",
+             if (length(faltan) == 1) t_(" variable no tiene etiqueta") else t_(" variables no tienen etiqueta"),
+             t_(": se muestran con un nombre legible propuesto (<em>"), htmltools::htmlEscape(humanize_name(faltan[1])), "</em>",
              if (length(faltan) > 1) ", …", ")."))),
-        if (ctx$can_edit()) actionLink(ns("labels_open"), "Revisar y poner etiquetas"))
+        if (ctx$can_edit()) actionLink(ns("labels_open"), t_("Revisar y poner etiquetas")))
     })
 
     observeEvent(input$labels_open, {
       faltan <- unlabelled_vars(data())
       req(length(faltan))
       lista <- utils::head(faltan, 150)
-      showModal(modalDialog(title = "Poner etiquetas a las variables", size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Te proponemos una etiqueta a partir del nombre de cada variable. Corrígela si hace falta; ",
-          "deja vacía la casilla de las que no quieras etiquetar. Las etiquetas aparecen en tablas, gráficos y redes."),
-        if (length(faltan) > length(lista)) p(class = "c-hint", "Se muestran las ", length(lista), " primeras de ", length(faltan), "."),
+      showModal(modalDialog(title = t_("Poner etiquetas a las variables"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Te proponemos una etiqueta a partir del nombre de cada variable. Corrígela si hace falta; "),
+          t_("deja vacía la casilla de las que no quieras etiquetar. Las etiquetas aparecen en tablas, gráficos y redes.")),
+        if (length(faltan) > length(lista)) p(class = "c-hint", t_("Se muestran las %s primeras de %s.", length(lista), length(faltan))),
         div(class = "c-label-grid",
           lapply(seq_along(lista), function(i) div(class = "c-label-row",
             tags$code(lista[i]),
             textInput(ns(paste0("lab_", i)), NULL, value = humanize_name(lista[i]), width = "100%")))),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("labels_ok"), "Guardar etiquetas", class = "btn-primary"))))
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("labels_ok"), t_("Guardar etiquetas"), class = "btn-primary"))))
     })
     observeEvent(input$labels_ok, {
       lista <- utils::head(unlabelled_vars(data()), 150)
@@ -267,9 +267,9 @@ mod_datos_server <- function(id, ctx) {
     })
 
     observeEvent(input$drop_var, {
-      showModal(modalDialog(title = "Eliminar variable", easyClose = TRUE,
-        p("La variable «", sel(), "» dejará de estar disponible en los análisis. Puedes recuperarla quitando este paso del historial."),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("drop_ok"), "Eliminar", class = "btn-danger-c"))))
+      showModal(modalDialog(title = t_("Eliminar variable"), easyClose = TRUE,
+        p(t_("La variable «%s» dejará de estar disponible en los análisis. Puedes recuperarla quitando este paso del historial.", sel())),
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("drop_ok"), t_("Eliminar"), class = "btn-danger-c"))))
     })
     observeEvent(input$drop_ok, {
       removeModal()
@@ -281,9 +281,9 @@ mod_datos_server <- function(id, ctx) {
       to <- trimws(input$recode_name %||% "")
       if (is.numeric(d[[v]])) {
         br <- parse_numbers(input$cuts)
-        if (!length(br)) return(showNotification("Escribe los puntos de corte separados por comas.", type = "error"))
+        if (!length(br)) return(showNotification(t_("Escribe los puntos de corte separados por comas."), type = "error"))
         if (ctx$add_step(list(op = "cut", var = v, to = to, breaks = br,
-                              label = paste(var_label(d, v), "(tramos)")))) sel(to)
+                              label = paste(var_label(d, v), t_("(tramos)"))))) sel(to)
       } else {
         n <- input$ngroups %||% 2                  # con la casilla vacía, los grupos que hay en pantalla
         k <- if (is.na(n)) session$userData$n_grupos_recode %||% 2 else max(2, min(10, n))
@@ -291,12 +291,12 @@ mod_datos_server <- function(id, ctx) {
         for (i in seq_len(k)) {
           items <- input[[paste0("grp_", i)]]
           if (length(items)) {
-            nm <- trimws(input[[paste0("gname_", i)]] %||% paste("Grupo", i))
+            nm <- trimws(input[[paste0("gname_", i)]] %||% paste(t_("Grupo"), i))
             groups <- c(groups, list(list(name = nm, from = unlist(items))))
           }
         }
-        if (!length(groups)) return(showNotification("Arrastra al menos una categoría a un grupo.", type = "error"))
-        if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification("Los grupos deben tener nombres distintos.", type = "error"))
+        if (!length(groups)) return(showNotification(t_("Arrastra al menos una categoría a un grupo."), type = "error"))
+        if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification(t_("Los grupos deben tener nombres distintos."), type = "error"))
         if (ctx$add_step(list(op = "recode", var = v, to = to, groups = groups,
                               others = input$others %||% "na", label = var_label(d, v)))) sel(to)
       }
@@ -305,18 +305,18 @@ mod_datos_server <- function(id, ctx) {
     observeEvent(input$do_missing, {
       v <- sel(); x <- data()[[v]]
       vals <- if (is.factor(x)) input$missing_levels else parse_numbers(input$missing_values)
-      if (!length(vals)) return(showNotification("Elige al menos un valor.", type = "error"))
+      if (!length(vals)) return(showNotification(t_("Elige al menos un valor."), type = "error"))
       if (is.numeric(x)) {
         # solo los que aparecen: un paso con valores que no están no cambia nada
         hay <- vals[vals %in% x]
         faltan <- setdiff(vals, hay)
-        if (!length(hay)) return(showNotification(paste0("Ninguno de esos valores (", paste(vals, collapse = ", "),
-                                                         ") aparece en ", v, ": no hay nada que marcar."), type = "error", duration = 8))
+        if (!length(hay)) return(showNotification(paste0(t_("Ninguno de esos valores ("), paste(vals, collapse = ", "),
+                                                         t_(") aparece en "), v, t_(": no hay nada que marcar.")), type = "error", duration = 8))
         if (ctx$add_step(list(op = "missing", var = v, values = hay))) {
           n <- sum(x %in% hay)
-          showNotification(paste0(fmt_int(n), if (n == 1) " caso marcado" else " casos marcados", " como perdido (",
+          showNotification(paste0(fmt_int(n), if (n == 1) t_(" caso marcado") else t_(" casos marcados"), t_(" como perdido ("),
                                   paste(hay, collapse = ", "), ").",
-                                  if (length(faltan)) paste0(" No aparecen en la variable: ", paste(faltan, collapse = ", "), ".")),
+                                  if (length(faltan)) paste0(t_(" No aparecen en la variable: "), paste(faltan, collapse = ", "), ".")),
                            type = "message", duration = 8)
         }
         return()
@@ -328,28 +328,28 @@ mod_datos_server <- function(id, ctx) {
     observeEvent(input$do_na_label, {
       v <- sel(); x <- data()[[v]]
       nombre <- trimws(input$na_name %||% "")
-      if (!is.factor(x)) return(showNotification("Cambia primero el tipo de la variable a categórica.", type = "error"))
-      if (!nzchar(nombre)) return(showNotification("Escribe el nombre de la categoría.", type = "error"))
+      if (!is.factor(x)) return(showNotification(t_("Cambia primero el tipo de la variable a categórica."), type = "error"))
+      if (!nzchar(nombre)) return(showNotification(t_("Escribe el nombre de la categoría."), type = "error"))
       n <- sum(is.na(x))
-      if (!n) return(showNotification("Esta variable no tiene casos perdidos.", type = "error"))
+      if (!n) return(showNotification(t_("Esta variable no tiene casos perdidos."), type = "error"))
       if (ctx$add_step(list(op = "na_label", var = v, label = nombre)))
-        showNotification(paste0(fmt_int(n), if (n == 1) " caso perdido pasa" else " casos perdidos pasan", " a la categoría «", nombre, "»."),
+        showNotification(paste0(fmt_int(n), if (n == 1) t_(" caso perdido pasa") else t_(" casos perdidos pasan"), t_(" a la categoría «"), nombre, "»."),
                          type = "message", duration = 8)
     })
 
     # Recuperar como válidos valores marcados antes como perdidos: se quitan del paso del historial
     observeEvent(input$do_restore, {
-      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
       v <- sel(); x <- data()[[v]]
       vals <- input$restore_values
-      if (!length(vals)) return(showNotification("Marca al menos un valor para recuperar.", type = "error"))
+      if (!length(vals)) return(showNotification(t_("Marca al menos un valor para recuperar."), type = "error"))
       nr <- missing_restore(proj$recipe, v, vals, is.factor(x))
       test <- tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e)
       if (inherits(test, "error")) {
-        return(showNotification(paste("No se pueden recuperar esos valores porque otros cambios del historial dependen de que sigan como perdidos:",
+        return(showNotification(paste(t_("No se pueden recuperar esos valores porque otros cambios del historial dependen de que sigan como perdidos:"),
                                       error_es(test)), type = "error", duration = 10))
       }
-      if (ctx$set_recipe(nr)) showNotification(paste0("Recuperados como valores válidos: ", paste(vals, collapse = ", "), "."),
+      if (ctx$set_recipe(nr)) showNotification(paste0(t_("Recuperados como valores válidos: "), paste(vals, collapse = ", "), "."),
                                                type = "message", duration = 8)
     })
 
@@ -368,18 +368,18 @@ mod_datos_server <- function(id, ctx) {
 
     # Nueva variable ---------------------------------------------------------------------
     observeEvent(input$new_var, {
-      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
-      showModal(modalDialog(title = "Nueva variable", size = "l", easyClose = TRUE,
+      if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
+      showModal(modalDialog(title = t_("Nueva variable"), size = "l", easyClose = TRUE,
         div(class = "row",
-          div(class = "col-md-6", textInput(ns("nv_name"), "Nombre", placeholder = "edad_decadas")),
-          div(class = "col-md-6", textInput(ns("nv_label"), "Etiqueta (opcional)"))),
-        textAreaInput(ns("nv_expr"), "Fórmula", rows = 2, placeholder = "round(edad / 10)"),
+          div(class = "col-md-6", textInput(ns("nv_name"), t_("Nombre"), placeholder = "edad_decadas")),
+          div(class = "col-md-6", textInput(ns("nv_label"), t_("Etiqueta (opcional)")))),
+        textAreaInput(ns("nv_expr"), t_("Fórmula"), rows = 2, placeholder = "round(edad / 10)"),
         div(class = "d-flex gap-2 align-items-center mb-2",
-          selectizeInput(ns("nv_insert"), NULL, choices = c("Insertar variable…" = "", names(data())), width = "260px"),
+          selectizeInput(ns("nv_insert"), NULL, choices = stats::setNames(c("", names(data())), c(t_("Insertar variable…"), names(data()))), width = "260px"),
           span(class = "c-hint", "o escribe su nombre directamente")),
         uiOutput(ns("nv_preview")),
         formula_help(),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("nv_create"), "Crear variable", class = "btn-primary"))))
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("nv_create"), t_("Crear variable"), class = "btn-primary"))))
     })
 
     observeEvent(input$nv_insert, {
@@ -393,15 +393,15 @@ mod_datos_server <- function(id, ctx) {
       if (!nzchar(e)) return(NULL)
       r <- tryCatch(eval_safe(e, data()), error = function(err) err)
       if (inherits(r, "error")) return(div(class = "c-msg-error", error_es(r)))
-      if (length(r) != nrow(data()) && length(r) != 1) return(div(class = "c-msg-error", "La fórmula no da un valor por caso."))
+      if (length(r) != nrow(data()) && length(r) != 1) return(div(class = "c-msg-error", t_("La fórmula no da un valor por caso.")))
       # en una categórica (p. ej., ntiles) interesa cuántos casos caen en cada categoría
       if (is.factor(r) && nlevels(r) <= 20) {
         tb <- table(r)
-        return(div(class = "c-stats mb-2", "Casos: ", paste0(names(tb), ": ", fmt_int(as.integer(tb)), collapse = " · ")))
+        return(div(class = "c-stats mb-2", t_("Casos: "), paste0(names(tb), ": ", fmt_int(as.integer(tb)), collapse = " · ")))
       }
       ej <- utils::head(r, 6)
-      div(class = "c-stats mb-2", "Primeros valores: ", paste(format(ej, digits = 3), collapse = " · "),
-          if (is.numeric(r)) paste0(" · media ", fmt_num(mean(r, na.rm = TRUE))))
+      div(class = "c-stats mb-2", t_("Primeros valores: "), paste(format(ej, digits = 3), collapse = " · "),
+          if (is.numeric(r)) paste0(t_(" · media "), fmt_num(mean(r, na.rm = TRUE))))
     })
 
     observeEvent(input$nv_create, {
@@ -416,72 +416,72 @@ mod_datos_server <- function(id, ctx) {
       d <- data()
       sets <- mrsets(d)
       sug <- mr_suggest(d)
-      tipo <- function(t) switch(t, dicotomias = "dicotomías", categorias = "categorías", "texto")
+      tipo <- function(t) t_(switch(t, dicotomias = "dicotomías", categorias = "categorías", "texto"))
       tagList(
-        tags$h2("Respuesta múltiple"),
-        if (!length(sets)) p(class = "c-hint", "Agrupa en un conjunto las variables de una pregunta de respuesta múltiple ",
-                             "para analizarlas juntas en Tablas y en Análisis."),
+        tags$h2(t_("Respuesta múltiple")),
+        if (!length(sets)) p(class = "c-hint", t_("Agrupa en un conjunto las variables de una pregunta de respuesta múltiple "),
+                             t_("para analizarlas juntas en Tablas y en Análisis.")),
         if (length(sets)) tags$ul(class = "list-unstyled mb-2", lapply(sets, function(s) tags$li(
           class = "d-flex justify-content-between align-items-start mb-2",
-          div(tags$strong(mr_label(s)), if (mr_is_hidden(s)) tagList(" ", span(class = "c-chip warn", "oculto")),
+          div(tags$strong(mr_label(s)), if (mr_is_hidden(s)) tagList(" ", span(class = "c-chip warn", t_("oculto"))),
               span(class = "small-2", paste0(" · ", tipo(s$type), " · ", length(s$vars),
-                                             if (length(s$vars) == 1) " variable" else " variables",
+                                             if (length(s$vars) == 1) t_(" variable") else t_(" variables"),
                                              if (s$type == "dicotomias") paste0(" · ", mr_cuenta_txt(s$value)))),
               div(class = "small-2", paste(s$vars, collapse = ", ")),
-              if (length(s$merge)) div(class = "small-2 c-mr-merged", "Opciones juntadas: ",
+              if (length(s$merge)) div(class = "small-2 c-mr-merged", t_("Opciones juntadas: "),
                 paste(vapply(s$merge, function(g) paste0("«", g$name, "» = ", paste(g$from, collapse = " + ")), ""), collapse = "; ")),
-              if (length(s$relabel) || length(s$order)) div(class = "small-2 c-mr-merged", "Editado: ",
-                paste(c(if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
-                        if (length(s$order)) "orden propio"), collapse = " · ")),
+              if (length(s$relabel) || length(s$order)) div(class = "small-2 c-mr-merged", t_("Editado: "),
+                paste(c(if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) t_(" opción renombrada") else t_(" opciones renombradas")),
+                        if (length(s$order)) t_("orden propio")), collapse = " · ")),
               if (length(mr_opciones_txt(s))) div(class = "small-2 c-mr-merged", paste(mr_opciones_txt(s), collapse = " · "))),
           if (ctx$can_edit()) div(class = "c-vg-acts small-2",
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'edit', event)", ns("mr_action"), js_str(s$name)),
-                   `aria-label` = paste("Editar las etiquetas y el orden de", mr_label(s)), "editar"),
+                   `aria-label` = paste(t_("Editar las etiquetas y el orden de"), mr_label(s)), t_("editar")),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'merge', event)", ns("mr_action"), js_str(s$name)),
-                   `aria-label` = paste("Juntar opciones de", mr_label(s)), "juntar opciones"),
+                   `aria-label` = paste(t_("Juntar opciones de"), mr_label(s)), t_("juntar opciones")),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'hide', event)", ns("mr_action"), js_str(s$name)),
-                   `aria-label` = paste(if (mr_is_hidden(s)) "Mostrar" else "Ocultar", "el conjunto", mr_label(s), "en los análisis"),
+                   `aria-label` = paste(if (mr_is_hidden(s)) t_("Mostrar") else t_("Ocultar"), t_("el conjunto"), mr_label(s), t_("en los análisis")),
                    if (mr_is_hidden(s)) "mostrar" else "ocultar"),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', %s, 'drop', event)", ns("mr_action"), js_str(s$name)),
-                   `aria-label` = paste("Quitar el conjunto", mr_label(s)), "quitar"))))),
+                   `aria-label` = paste(t_("Quitar el conjunto"), mr_label(s)), t_("quitar")))))),
         # Desplegable cerrado por defecto: solo se abre si la persona lo pulsa.
         if (length(sug) && ctx$can_edit()) tags$details(class = "c-mr-sug mt-2",
-          tags$summary(tags$strong("Sugerencias"), paste0(" (", length(sug), ")"),
-                       span(class = "small-2", " · variables con el mismo prefijo y las mismas categorías")),
+          tags$summary(tags$strong(t_("Sugerencias")), paste0(" (", length(sug), ")"),
+                       span(class = "small-2", t_(" · variables con el mismo prefijo y las mismas categorías"))),
           tags$ul(class = "list-unstyled mb-0 mt-2", lapply(seq_along(sug), function(i) {
             g <- sug[[i]]
             tags$li(class = "d-flex justify-content-between align-items-center gap-2 mt-1",
-              span(tags$code(g$name), paste0(" · ", length(g$vars), " variables (", tipo(g$type),
+              span(tags$code(g$name), paste0(" · ", length(g$vars), t_(" variables ("), tipo(g$type),
                                              if (!is.null(g$value)) paste0(", ", mr_cuenta_txt(g$value)), ")")),
-              tags$a(href = "#", onclick = sprintf("caringAction('%s', '%d', 'suggest', event)", ns("mr_action"), i), "crear"))
+              tags$a(href = "#", onclick = sprintf("caringAction('%s', '%d', 'suggest', event)", ns("mr_action"), i), t_("crear")))
           })))
       )
     })
 
     mr_modal <- function(pre = list()) {
       d <- data()
-      showModal(modalDialog(title = "Conjunto de respuesta múltiple", size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Agrupa las variables de una pregunta en la que se puede marcar más de una opción. ",
-          "No se modifica ninguna variable: el conjunto queda en el historial y se puede quitar."),
+      showModal(modalDialog(title = t_("Conjunto de respuesta múltiple"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Agrupa las variables de una pregunta en la que se puede marcar más de una opción. "),
+          t_("No se modifica ninguna variable: el conjunto queda en el historial y se puede quitar.")),
         div(class = "row",
-          div(class = "col-md-6", textInput(ns("mr_name"), "Nombre (sin espacios)", value = pre$name %||% "", placeholder = "aficiones")),
-          div(class = "col-md-6", textInput(ns("mr_label"), "Etiqueta (opcional)", value = pre$label %||% "", placeholder = "Aficiones en el tiempo libre"))),
-        radioButtons(ns("mr_type"), "¿Cómo están codificadas las respuestas?", mr_types, selected = pre$type %||% "dicotomias"),
+          div(class = "col-md-6", textInput(ns("mr_name"), t_("Nombre (sin espacios)"), value = pre$name %||% "", placeholder = "aficiones")),
+          div(class = "col-md-6", textInput(ns("mr_label"), t_("Etiqueta (opcional)"), value = pre$label %||% "", placeholder = t_("Aficiones en el tiempo libre")))),
+        radioButtons(ns("mr_type"), t_("¿Cómo están codificadas las respuestas?"), t_n(mr_types), selected = pre$type %||% "dicotomias"),
         uiOutput(ns("mr_type_help")),
         # las que vienen puestas se ofrecen aunque estén ocultas
-        selectizeInput(ns("mr_vars"), "Variables", choices = elegidas_primero(union(shown_vars(d), pre$vars), pre$vars), selected = pre$vars,
-                       multiple = TRUE, options = opciones_ordenadas("Elige las variables…")),
+        selectizeInput(ns("mr_vars"), t_("Variables"), choices = elegidas_primero(union(shown_vars(d), pre$vars), pre$vars), selected = pre$vars,
+                       multiple = TRUE, options = opciones_ordenadas(t_("Elige las variables…"))),
         uiOutput(ns("mr_extra")),
         conditionalPanel("input.mr_type == 'dicotomias'", ns = ns, mr_casillas(ns, "mr"), uiOutput(ns("mr_opc_valores"))),
         uiOutput(ns("mr_preview")),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("mr_create"), "Crear conjunto", class = "btn-primary"))))
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("mr_create"), t_("Crear conjunto"), class = "btn-primary"))))
       session$userData$mr_pre_value <- pre$value
       session$userData$mr_valor <- NULL
     }
 
     # con variables marcadas en la lista, la ventana las trae ya puestas, en el orden de los datos
     observeEvent(input$new_mr, {
-      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
       marcadas <- intersect(names(data()), vars_ctx$selected())
       mr_modal(list(vars = if (length(marcadas)) marcadas))
     })
@@ -495,10 +495,10 @@ mod_datos_server <- function(id, ctx) {
         req(g)
         mr_modal(g)
       } else if (a$action == "merge") {
-        if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+        if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
         merge_modal(a$id)
       } else if (a$action == "edit") {
-        if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+        if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
         edit_modal(a$id)
       } else if (a$action == "hide") {
         toggle_mr_hidden(a$id)
@@ -508,14 +508,14 @@ mod_datos_server <- function(id, ctx) {
     # Ocultar o mostrar un conjunto en los análisis: sigue en los datos, pero no se ofrece en Explorar ni en Redes.
     # Si el último paso ya era ocultar este mismo conjunto, se actualiza en su sitio (ctx$upsert_step).
     toggle_mr_hidden <- function(name) {
-      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
       set <- mrsets(data())[[name]]
       req(set)
       oculto <- !mr_is_hidden(set)
       ok <- ctx$upsert_step(list(op = "mrset_hide", name = name, hidden = oculto),
                             same = function(prev) identical(prev$op, "mrset_hide") && identical(prev$name, name))
-      if (ok) showNotification(if (oculto) "Conjunto oculto: sigue en los datos, pero no se ofrece en los análisis."
-                               else "El conjunto vuelve a ofrecerse en los análisis.", type = "message")
+      if (ok) showNotification(if (oculto) t_("Conjunto oculto: sigue en los datos, pero no se ofrece en los análisis.")
+                               else t_("El conjunto vuelve a ofrecerse en los análisis."), type = "message")
       ok
     }
 
@@ -523,7 +523,7 @@ mod_datos_server <- function(id, ctx) {
     observeEvent(input$pick, {
       p <- input$pick
       if (!startsWith(p, "mr:")) return()
-      if (!ctx$can_edit()) return(showNotification("Este proyecto es de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
       if (!is.null(mrsets(data())[[sub("^mr:", "", p)]])) edit_modal(sub("^mr:", "", p))
     })
 
@@ -549,10 +549,10 @@ mod_datos_server <- function(id, ctx) {
       sin_editar <- mr_incidences(d, utils::modifyList(set, list(relabel = NULL, order = NULL)))
       ed$n <- colSums(sin_editar, na.rm = TRUE)
       ed$extras <- attr(sin_editar, "extras")
-      showModal(modalDialog(title = paste0("Editar el conjunto «", mr_label(set), "»"), size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Cambia la etiqueta del conjunto y el nombre de cada opción, y pon las opciones en el orden en que quieras ",
-          "verlas en las tablas y los gráficos. No se cambia ninguna variable: queda en el historial y se puede quitar."),
-        textInput(ns("ed_label"), "Etiqueta del conjunto (la pregunta)", value = set$label %||% "", width = "100%",
+      showModal(modalDialog(title = t_("Editar el conjunto «%s»", mr_label(set)), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Cambia la etiqueta del conjunto y el nombre de cada opción, y pon las opciones en el orden en que quieras "),
+          t_("verlas en las tablas y los gráficos. No se cambia ninguna variable: queda en el historial y se puede quitar.")),
+        textInput(ns("ed_label"), t_("Etiqueta del conjunto (la pregunta)"), value = set$label %||% "", width = "100%",
                   placeholder = set$name),
         if (set$type == "dicotomias") {
           vals <- mr_valores(d, set$vars)
@@ -560,21 +560,21 @@ mod_datos_server <- function(id, ctx) {
           if (!length(actual)) actual <- vals[vals %in% set$values]
           mr_valor_ui(ns(paste0(ed_pref(), "_valor")), vals, actual)
         },
-        tags$strong("Opciones"),
+        tags$strong(t_("Opciones")),
         div(class = "d-flex gap-2 flex-wrap mb-2 mt-1",
-          actionButton(ns("ed_freq"), "Ordenar por frecuencia", class = "btn-light-c btn-sm"),
-          actionButton(ns("ed_az"), "Ordenar de la A a la Z", class = "btn-light-c btn-sm"),
-          actionButton(ns("ed_orig"), "Orden de las variables", class = "btn-light-c btn-sm"),
-          actionButton(ns("ed_reset"), "Quitar los nombres nuevos", class = "btn-light-c btn-sm")),
+          actionButton(ns("ed_freq"), t_("Ordenar por frecuencia"), class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_az"), t_("Ordenar de la A a la Z"), class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_orig"), t_("Orden de las variables"), class = "btn-light-c btn-sm"),
+          actionButton(ns("ed_reset"), t_("Quitar los nombres nuevos"), class = "btn-light-c btn-sm")),
         uiOutput(ns("ed_body")),
         if (set$type == "dicotomias") div(class = "mt-3",
-          tags$strong("Casos que no marcan nada, y porcentajes"),
+          tags$strong(t_("Casos que no marcan nada, y porcentajes")),
           mr_casillas(ns, ed_pref(), set), uiOutput(ns("ed_opc_valores")), uiOutput(ns("ed_opc_info"))),
         footer = tagList(
           # a la izquierda: ocultar o mostrar el conjunto en los análisis (no guarda lo demás)
-          actionButton(ns("ed_hide"), if (mr_is_hidden(set)) "Mostrar el conjunto" else "Ocultar el conjunto",
+          actionButton(ns("ed_hide"), if (mr_is_hidden(set)) t_("Mostrar el conjunto") else t_("Ocultar el conjunto"),
                        class = "btn-light-c me-auto"),
-          modalButton("Cancelar"), actionButton(ns("ed_save"), "Guardar", class = "btn-primary"))))
+          modalButton(t_("Cancelar")), actionButton(ns("ed_save"), t_("Guardar"), class = "btn-primary"))))
     }
 
     ed_marcadas <- function() mr_lista_valores(input[[paste0(ed_pref(), "_valor")]])
@@ -639,12 +639,12 @@ mod_datos_server <- function(id, ctx) {
           div(class = "d-flex align-items-center gap-2 mb-1",
             span(class = "small-2", style = "width:1.8em; text-align:right", p),
             div(style = "flex:1",
-                textInput(ns(ed_id(i)), span(class = "visually-hidden", paste("Nombre de la opción", k)),
+                textInput(ns(ed_id(i)), span(class = "visually-hidden", paste(t_("Nombre de la opción"), k)),
                           value = nms[[k]] %||% k, width = "100%")),
             span(class = "small-2", style = "min-width:5.5em", paste0("n = ", fmt_int(n[[k]] %||% 0))),
-            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste("Subir", k),
+            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste(t_("Subir"), k),
                    onclick = sprintf("caringAction('%s', %d, 'up', event)", ns("ed_move"), p), "↑"),
-            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste("Bajar", k),
+            tags$a(href = "#", style = "text-decoration:none", `aria-label` = paste(t_("Bajar"), k),
                    onclick = sprintf("caringAction('%s', %d, 'down', event)", ns("ed_move"), p), "↓"))
         }))
     })
@@ -684,7 +684,7 @@ mod_datos_server <- function(id, ctx) {
                 order = as.list(nm[match(ed$order, keys)]))
       d <- data(); set <- mrsets(d)[[ed$name]]
       if (set$type == "dicotomias" && identical(ed$visto, ed$gen) && !length(ed_marcadas())) {
-        return(showNotification("Elige al menos una categoría que cuente como «marcado».", type = "error", duration = 8))
+        return(showNotification(t_("Elige al menos una categoría que cuente como «marcado»."), type = "error", duration = 8))
       }
       x <- tryCatch(mr_set_edit(d, s), error = function(e) e)
       if (inherits(x, "error")) return(showNotification(error_es(x), type = "error", duration = 8))
@@ -703,7 +703,7 @@ mod_datos_server <- function(id, ctx) {
       }
       hay_edicion <- !identical(mrsets(x)[[ed$name]], set)
       if (!hay_edicion && is.null(paso_opc)) {
-        removeModal(); return(showNotification("No has cambiado nada.", type = "message"))
+        removeModal(); return(showNotification(t_("No has cambiado nada."), type = "message"))
       }
       if (!is.null(paso_opc) &&
           !ctx$upsert_step(paso_opc, same = function(prev) identical(prev$op, "mrset_opciones") && identical(prev$name, paso_opc$name))) {
@@ -715,7 +715,7 @@ mod_datos_server <- function(id, ctx) {
         if (!ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_edit") && identical(prev$name, s$name))) return()
       }
       removeModal()
-      showNotification("Conjunto editado. Se usa así en Tablas y en Análisis.", type = "message")
+      showNotification(t_("Conjunto editado. Se usa así en Tablas y en Análisis."), type = "message")
     })
 
     # Juntar opciones de un conjunto ------------------------------------------------------
@@ -730,16 +730,16 @@ mod_datos_server <- function(id, ctx) {
       mm$gen <- mm$gen + 1
       mm$init <- set$merge %||% list()
       mm$k <- max(1, length(mm$init))
-      showModal(modalDialog(title = paste0("Juntar opciones de «", mr_label(set), "»"), size = "l", easyClose = TRUE,
-        p(class = "c-hint", "Arrastra a un mismo grupo las opciones que quieras contar como una sola y ponle nombre: ",
-          "puede ser el de una de ellas o uno nuevo. Un caso cuenta en la nueva opción si marcó cualquiera de las que juntas. ",
-          "Si dejas el nombre vacío, se llama como la primera. No se cambia ninguna variable."),
+      showModal(modalDialog(title = t_("Juntar opciones de «%s»", mr_label(set)), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Arrastra a un mismo grupo las opciones que quieras contar como una sola y ponle nombre: "),
+          t_("puede ser el de una de ellas o uno nuevo. Un caso cuenta en la nueva opción si marcó cualquiera de las que juntas. "),
+          t_("Si dejas el nombre vacío, se llama como la primera. No se cambia ninguna variable.")),
         uiOutput(ns("mm_body")),
         div(class = "d-flex gap-2 mb-3",
-          actionButton(ns("mm_more"), "+ Otro grupo", class = "btn-light-c btn-sm"),
-          if (length(mm$init)) actionButton(ns("mm_clear"), "Deshacer todas las uniones", class = "btn-light-c btn-sm")),
+          actionButton(ns("mm_more"), t_("+ Otro grupo"), class = "btn-light-c btn-sm"),
+          if (length(mm$init)) actionButton(ns("mm_clear"), t_("Deshacer todas las uniones"), class = "btn-light-c btn-sm")),
         uiOutput(ns("mm_preview")),
-        footer = tagList(modalButton("Cancelar"), actionButton(ns("mm_save"), "Guardar", class = "btn-primary"))))
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("mm_save"), t_("Guardar"), class = "btn-primary"))))
     }
 
     # Estado actual de los grupos (lo que hay en pantalla o, la primera vez, lo guardado)
@@ -765,13 +765,13 @@ mod_datos_server <- function(id, ctx) {
       div(class = "c-bucket",
         do.call(sortable::bucket_list, c(
           list(header = NULL, group_name = ns(paste0("mm_bucket_", mm$gen)), orientation = "vertical",
-               sortable::add_rank_list("Sin juntar", labels = lab(setdiff(opts, en_grupo)), input_id = ns(mm_id("grp", 0)))),
+               sortable::add_rank_list(t_("Sin juntar"), labels = lab(setdiff(opts, en_grupo)), input_id = ns(mm_id("grp", 0)))),
           lapply(seq_len(k), function(i) sortable::add_rank_list(
-            paste("Grupo", i), labels = lab(intersect(grupos[[i]]$from, opts)), input_id = ns(mm_id("grp", i)))))),
+            paste(t_("Grupo"), i), labels = lab(intersect(grupos[[i]]$from, opts)), input_id = ns(mm_id("grp", i)))))),
         div(class = "row g-2",
           lapply(seq_len(k), function(i) div(class = "col-6 col-md-4",
-            textInput(ns(mm_id("name", i)), paste("Nombre del grupo", i), value = grupos[[i]]$name,
-                      placeholder = "como la primera")))))
+            textInput(ns(mm_id("name", i)), paste(t_("Nombre del grupo"), i), value = grupos[[i]]$name,
+                      placeholder = t_("como la primera"))))))
     })
 
     observeEvent(input$mm_more, { mm$init <- mm_groups(); mm$k <- min(mm$k + 1, 12) })
@@ -779,7 +779,7 @@ mod_datos_server <- function(id, ctx) {
       req(mm$name)
       if (ctx$upsert_step(list(op = "mrset_merge", name = mm$name, merge = list()),
                           same = function(prev) identical(prev$op, "mrset_merge") && identical(prev$name, mm$name))) {
-        removeModal(); showNotification("Se han deshecho las uniones del conjunto.", type = "message")
+        removeModal(); showNotification(t_("Se han deshecho las uniones del conjunto."), type = "message")
       }
     })
 
@@ -791,14 +791,14 @@ mod_datos_server <- function(id, ctx) {
     output$mm_preview <- renderUI({
       req(mm$name)
       s <- mm_draft()
-      if (!length(s$merge)) return(p(class = "c-hint", "Arrastra al menos una opción a un grupo."))
+      if (!length(s$merge)) return(p(class = "c-hint", t_("Arrastra al menos una opción a un grupo.")))
       x <- tryCatch(mr_set_merge(data(), s), error = function(e) e)
       if (inherits(x, "error")) return(div(class = "c-msg-error", error_es(x)))
       f <- mr_freq(x, mrsets(x)[[mm$name]])
       nuevas <- vapply(mrsets(x)[[mm$name]]$merge, `[[`, "", "name")
       tab <- data.frame(Opción = ifelse(f$opcion %in% nuevas, paste0(f$opcion, " ●"), f$opcion),
                         n = fmt_int(round(f$n)), `% de casos` = fmt_pct(f$pct_casos), check.names = FALSE)
-      div(tags$strong("Vista previa"), span(class = "small-2", " · ● opción juntada"),
+      div(tags$strong(t_("Vista previa")), span(class = "small-2", t_(" · ● opción juntada")),
           div(style = "max-height:260px; overflow:auto", html_table(tab)))
     })
 
@@ -810,15 +810,15 @@ mod_datos_server <- function(id, ctx) {
       s$merge <- mrsets(x)[[mm$name]]$merge %||% list()          # con los nombres ya completados
       if (ctx$upsert_step(s, same = function(prev) identical(prev$op, "mrset_merge") && identical(prev$name, mm$name))) {
         removeModal()
-        showNotification("Opciones juntadas. Se usan así en Tablas y en Análisis.", type = "message")
+        showNotification(t_("Opciones juntadas. Se usan así en Tablas y en Análisis."), type = "message")
       }
     })
 
     output$mr_type_help <- renderUI({
       p(class = "c-hint", style = "margin-top:-8px", switch(input$mr_type %||% "dicotomias",
-        dicotomias = "Ejemplo: p5_deporte, p5_cine, p5_viajes… cada una con Sí/No o 1/0. Cada variable es una opción.",
-        categorias = "Ejemplo: p5_1 (primera mención), p5_2 (segunda)… cada una con el código de la opción elegida.",
-        texto = "Ejemplo: una variable con «deporte;cine;viajes». Elige una sola variable y el separador."))
+        dicotomias = t_("Ejemplo: p5_deporte, p5_cine, p5_viajes… cada una con Sí/No o 1/0. Cada variable es una opción."),
+        categorias = t_("Ejemplo: p5_1 (primera mención), p5_2 (segunda)… cada una con el código de la opción elegida."),
+        texto = t_("Ejemplo: una variable con «deporte;cine;viajes». Elige una sola variable y el separador.")))
     })
 
     observeEvent(input$mr_type, {
@@ -840,7 +840,7 @@ mod_datos_server <- function(id, ctx) {
         if (!length(elegido)) elegido <- intersect(session$userData$mr_pre_value, vals)
         mr_valor_ui(ns("mr_value"), vals, if (length(elegido)) elegido else mr_valor_marcado(vals))
       } else if (t == "texto") {
-        textInput(ns("mr_sep"), "Separador de las opciones", value = ";")
+        textInput(ns("mr_sep"), t_("Separador de las opciones"), value = ";")
       }
     })
 
@@ -866,7 +866,7 @@ mod_datos_server <- function(id, ctx) {
       s <- mr_draft()
       if (!length(s$vars)) return(NULL)
       if (s$type == "dicotomias" && length(s$vars) > 1 && !length(mr_lista_valores(s$value))) {
-        return(p(class = "c-hint", "Elige las categorías que cuentan como «marcado» para ver la vista previa."))
+        return(p(class = "c-hint", t_("Elige las categorías que cuentan como «marcado» para ver la vista previa.")))
       }
       if (!nzchar(s$name)) s$name <- "vista_previa"
       x <- tryCatch(mr_add(data(), s), error = function(e) e)
@@ -878,18 +878,18 @@ mod_datos_server <- function(id, ctx) {
       if (identical(set$base, "opcion")) tab$Base <- fmt_int(round(f$base))
       tagList(
         if (length(vacias$opciones)) div(class = "alert alert-warning py-2",
-          tags$strong(if (length(vacias$opciones) == 1) "Una opción no tiene ninguna respuesta marcada"
-                      else paste(length(vacias$opciones), "opciones no tienen ninguna respuesta marcada")),
+          tags$strong(if (length(vacias$opciones) == 1) t_("Una opción no tiene ninguna respuesta marcada")
+                      else t_("%s opciones no tienen ninguna respuesta marcada", length(vacias$opciones))),
           if (length(vacias$detalle)) tagList(": ", paste(vacias$detalle, collapse = "; "),
-            ". Comprueba que el valor elegido es el que significa «marcado» en todas las variables.")),
-        div(tags$strong("Vista previa"), span(class = "small-2", paste0(" · ", fmt_int(round(attr(f, "casos"))), " casos con respuesta",
+            t_(". Comprueba que el valor elegido es el que significa «marcado» en todas las variables."))),
+        div(tags$strong(t_("Vista previa")), span(class = "small-2", paste0(" · ", fmt_int(round(attr(f, "casos"))), t_(" casos con respuesta"),
                                                                        if (set$type == "dicotomias") paste0(" · ", mr_cuenta_txt(set$value)))),
             div(style = "max-height:260px; overflow:auto", html_table(tab))),
         mr_reparto_ui(x, set))
     })
 
     observeEvent(input$mr_create, {
-      if (ctx$add_step(mr_draft())) { removeModal(); showNotification("Conjunto creado. Ya puedes usarlo en Tablas y en Análisis.", type = "message") }
+      if (ctx$add_step(mr_draft())) { removeModal(); showNotification(t_("Conjunto creado. Ya puedes usarlo en Tablas y en Análisis."), type = "message") }
     })
 
     # Historial -------------------------------------------------------------------------
@@ -902,25 +902,25 @@ mod_datos_server <- function(id, ctx) {
     cis_offer <- function() {
       cis <- cis_info()
       if (is.null(cis) || !ctx$can_edit() || any(vapply(proj$recipe, function(s) identical(s$op, "cis"), logical(1)))) return(NULL)
-      div(class = "c-hint mb-2", "Este archivo es el estudio del CIS n.º ", cis$estudio, ". ",
-          actionLink(ns("cis_add"), "Armonizar sus variables sociodemográficas"))
+      div(class = "c-hint mb-2", t_("Este archivo es el estudio del CIS n.º "), cis$estudio, ". ",
+          actionLink(ns("cis_add"), t_("Armonizar sus variables sociodemográficas")))
     }
     observeEvent(input$cis_add, {
       cis <- cis_info()
       req(cis)
       # Si los cambios ya hechos usan variables que la armonización sustituye, se avisa antes
-      choque <- tryCatch(withProgress(message = "Comprobando el estudio del CIS…", value = 0.5,
+      choque <- tryCatch(withProgress(message = t_("Comprobando el estudio del CIS…"), value = 0.5,
         cis_choques(proj$original, proj$recipe, project_original(proj$dir), cis$estudio)), error = function(e) character())
       if (length(choque)) {
-        return(showModal(modalDialog(title = "Antes de armonizar", easyClose = TRUE,
-          p("Algunos cambios del historial usan ", if (length(choque) == 1) "la variable " else "las variables ",
-            tags$strong(paste(choque, collapse = ", ")), ". Al armonizar, ",
-            if (length(choque) == 1) "la del archivo pasa" else "las del archivo pasan", " a llamarse ",
-            tags$code(paste0(choque[1], "_ORIG")), if (length(choque) > 1) "…", " y esos cambios se harán sobre ",
-            if (length(choque) == 1) "la armonizada" else "las armonizadas", ", que se llaman igual."),
-          p(class = "c-hint", "Si no es lo que quieres, cancela, quita esos cambios del historial, armoniza y vuelve a hacerlos."),
-          footer = tagList(modalButton("Cancelar"),
-                           actionButton(ns("cis_add_ok"), "Armonizar igualmente", class = "btn-primary")))))
+        return(showModal(modalDialog(title = t_("Antes de armonizar"), easyClose = TRUE,
+          p(t_("Algunos cambios del historial usan "), if (length(choque) == 1) t_("la variable ") else t_("las variables "),
+            tags$strong(paste(choque, collapse = ", ")), t_(". Al armonizar, "),
+            if (length(choque) == 1) t_("la del archivo pasa") else t_("las del archivo pasan"), t_(" a llamarse "),
+            tags$code(paste0(choque[1], "_ORIG")), if (length(choque) > 1) "…", t_(" y esos cambios se harán sobre "),
+            if (length(choque) == 1) t_("la armonizada") else t_("las armonizadas"), t_(", que se llaman igual.")),
+          p(class = "c-hint", t_("Si no es lo que quieres, cancela, quita esos cambios del historial, armoniza y vuelve a hacerlos.")),
+          footer = tagList(modalButton(t_("Cancelar")),
+                           actionButton(ns("cis_add_ok"), t_("Armonizar igualmente"), class = "btn-primary")))))
       }
       cis_apply()
     })
@@ -929,24 +929,24 @@ mod_datos_server <- function(id, ctx) {
       cis <- cis_info()
       req(cis)
       nr <- c(list(cis_step(cis, proj$info$archivo)), proj$recipe)
-      test <- withProgress(message = "Armonizando las variables del CIS…", value = 0.5,
+      test <- withProgress(message = t_("Armonizando las variables del CIS…"), value = 0.5,
                            tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e))
       if (inherits(test, "error")) return(showNotification(error_es(test), type = "error", duration = 10))
       ctx$set_recipe(nr)
-      showNotification("Variables del CIS armonizadas. El paso aparece el primero en el historial.", type = "message")
+      showNotification(t_("Variables del CIS armonizadas. El paso aparece el primero en el historial."), type = "message")
     }
 
     output$history <- renderUI({
       r <- proj$recipe
       if (!length(r)) return(tagList(cis_offer(),
-        p(class = "c-hint", "Todavía no has hecho cambios. Los datos originales nunca se modifican: cada cambio queda aquí y se puede quitar.")))
+        p(class = "c-hint", t_("Todavía no has hecho cambios. Los datos originales nunca se modifican: cada cambio queda aquí y se puede quitar."))))
       tagList(
         cis_offer(),
         tags$ol(lapply(seq_along(r), function(i) tags$li(
           step_label(r[[i]]), " ",
           if (ctx$can_edit()) tags$a(href = "#", class = "undo small-2",
-            onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), "quitar")))),
-        if (ctx$can_edit()) actionButton(ns("undo"), "Deshacer el último cambio", class = "btn-light-c mt-2")
+            onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), t_("quitar"))))),
+        if (ctx$can_edit()) actionButton(ns("undo"), t_("Deshacer el último cambio"), class = "btn-light-c mt-2")
       )
     })
 
@@ -962,7 +962,7 @@ mod_datos_server <- function(id, ctx) {
       nr <- r[-i]
       test <- tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e)
       if (inherits(test, "error")) {
-        return(showNotification(paste("No se puede quitar este paso porque otros dependen de él:", error_es(test)),
+        return(showNotification(paste(t_("No se puede quitar este paso porque otros dependen de él:"), error_es(test)),
                                 type = "error", duration = 10))
       }
       ctx$set_recipe(nr)
@@ -976,7 +976,7 @@ mod_datos_server <- function(id, ctx) {
     # Tabla de casos -----------------------------------------------------------------------
     output$cases_note <- renderUI({
       n <- nrow(data())
-      if (n > 1000) p(class = "c-hint", "Se muestran los primeros 1.000 de ", fmt_int(n), " casos.")
+      if (n > 1000) p(class = "c-hint", t_("Se muestran los primeros %s de %s casos.", fmt_int(1000), fmt_int(n)))
     })
     output$cases <- reactable::renderReactable({
       d <- utils::head(data(), 1000)
@@ -993,9 +993,9 @@ mod_datos_server <- function(id, ctx) {
       if (!nzchar(e)) return(NULL)
       r <- tryCatch(eval_safe(e, data()), error = function(err) err)
       if (inherits(r, "error")) return(div(class = "c-msg-error mb-2", error_es(r)))
-      if (!is.logical(r)) return(div(class = "c-msg-error mb-2", "La condición debe dar verdadero o falso."))
-      div(class = "c-stats mb-3", "Se quedarían ", tags$strong(fmt_int(sum(r, na.rm = TRUE))), " de ",
-          fmt_int(nrow(data())), " casos.")
+      if (!is.logical(r)) return(div(class = "c-msg-error mb-2", t_("La condición debe dar verdadero o falso.")))
+      div(class = "c-stats mb-3", t_("Se quedarían "), tags$strong(fmt_int(sum(r, na.rm = TRUE))), t_(" de "),
+          fmt_int(nrow(data())), t_(" casos."))
     })
 
     observeEvent(input$filter_apply, {
@@ -1007,10 +1007,10 @@ mod_datos_server <- function(id, ctx) {
     output$filters <- renderUI({
       r <- proj$recipe
       idx <- which(vapply(r, function(s) s$op == "filter", logical(1)))
-      if (!length(idx)) return(p(class = "c-hint", "No hay filtros: se usan todos los casos."))
+      if (!length(idx)) return(p(class = "c-hint", t_("No hay filtros: se usan todos los casos.")))
       tags$ul(class = "list-unstyled", lapply(idx, function(i) tags$li(class = "d-flex justify-content-between mb-2",
         tags$code(r[[i]]$expr),
-        if (ctx$can_edit()) tags$a(href = "#", onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), "quitar"))))
+        if (ctx$can_edit()) tags$a(href = "#", onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), t_("quitar")))))
     })
   })
 }
@@ -1019,94 +1019,94 @@ recode_ui <- function(ns, d, v) {
   x <- d[[v]]
   if (is.numeric(x)) {
     tagList(
-      p(class = "c-hint", "Convierte la variable numérica en categorías (tramos). Escribe dónde empieza cada tramo."),
-      textInput(ns("cuts"), "Puntos de corte", placeholder = "Por ejemplo: 35, 55"),
+      p(class = "c-hint", t_("Convierte la variable numérica en categorías (tramos). Escribe dónde empieza cada tramo.")),
+      textInput(ns("cuts"), t_("Puntos de corte"), placeholder = t_("Por ejemplo: 35, 55")),
       uiOutput(ns("cut_preview")),
-      textInput(ns("recode_name"), "Nombre de la nueva variable", value = paste0(v, "_tramos")),
-      actionButton(ns("do_recode"), "Crear variable", class = "btn-primary w-100")
+      textInput(ns("recode_name"), t_("Nombre de la nueva variable"), value = paste0(v, "_tramos")),
+      actionButton(ns("do_recode"), t_("Crear variable"), class = "btn-primary w-100")
     )
   } else if (is.factor(x)) {
     tagList(
-      p(class = "c-hint", "Arrastra las categorías a los grupos. Se crea una variable nueva y la original no se toca."),
-      numericInput(ns("ngroups"), "Número de grupos", value = min(3, max(2, nlevels(x) - 1)), min = 2, max = 10, width = "160px"),
+      p(class = "c-hint", t_("Arrastra las categorías a los grupos. Se crea una variable nueva y la original no se toca.")),
+      numericInput(ns("ngroups"), t_("Número de grupos"), value = min(3, max(2, nlevels(x) - 1)), min = 2, max = 10, width = "160px"),
       uiOutput(ns("recode_groups")),
-      radioButtons(ns("others"), "Las categorías sin agrupar…",
-                   c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep"), inline = TRUE),
-      textInput(ns("recode_name"), "Nombre de la nueva variable", value = paste0(v, "_r")),
-      actionButton(ns("do_recode"), "Crear variable", class = "btn-primary w-100")
+      radioButtons(ns("others"), t_("Las categorías sin agrupar…"),
+                   t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")), inline = TRUE),
+      textInput(ns("recode_name"), t_("Nombre de la nueva variable"), value = paste0(v, "_r")),
+      actionButton(ns("do_recode"), t_("Crear variable"), class = "btn-primary w-100")
     )
   } else {
-    p(class = "c-hint", "Para recodificar una variable de texto, cámbiala antes a categórica en la pestaña Tipo.")
+    p(class = "c-hint", t_("Para recodificar una variable de texto, cámbiala antes a categórica en la pestaña Tipo."))
   }
 }
 
 missing_ui <- function(ns, x, marcados = character()) {
   poner <- if (is.factor(x) && !nlevels(x)) {
-    p(class = "c-hint", "Esta variable no tiene ninguna categoría con datos.")
+    p(class = "c-hint", t_("Esta variable no tiene ninguna categoría con datos."))
   } else if (is.factor(x)) {
     tb <- table(x)
     tagList(
-      p(class = "c-hint", "Marca las categorías que en realidad son no-respuesta (No sabe, No contesta…)."),
+      p(class = "c-hint", t_("Marca las categorías que en realidad son no-respuesta (No sabe, No contesta…).")),
       checkboxGroupInput(ns("missing_levels"), NULL,
                          choiceNames = paste0(names(tb), " (", as.integer(tb), ")"), choiceValues = names(tb)),
-      actionButton(ns("do_missing"), "Marcar como perdidos", class = "btn-primary w-100")
+      actionButton(ns("do_missing"), t_("Marcar como perdidos"), class = "btn-primary w-100")
     )
   } else if (is.numeric(x)) {
     # Solo se proponen los códigos separados del resto de valores (99 en una escala de
     # 1 a 10) o etiquetados como no-respuesta; un 99 en unos ingresos de 6 a 186 no.
     sospechosos <- suspicious_codes(x)
     tagList(
-      p(class = "c-hint", "Escribe los códigos que significan «sin respuesta», separados por comas."),
-      if (length(sospechosos)) div(class = "c-stats mb-2", "Posibles códigos de no-respuesta en los datos: ",
+      p(class = "c-hint", t_("Escribe los códigos que significan «sin respuesta», separados por comas.")),
+      if (length(sospechosos)) div(class = "c-stats mb-2", t_("Posibles códigos de no-respuesta en los datos: "),
                                    tags$strong(paste(sospechosos, collapse = ", ")), " · ",
                                    tags$a(href = "#", onclick = sprintf(
                                      "event.preventDefault(); var i=document.getElementById('%s'); i.value='%s'; $(i).trigger('change');",
                                      ns("missing_values"), paste(sospechosos, collapse = ", ")), "usar estos")),
-      textInput(ns("missing_values"), "Valores", value = "", placeholder = "por ejemplo, 98, 99"),
-      actionButton(ns("do_missing"), "Marcar como perdidos", class = "btn-primary w-100")
+      textInput(ns("missing_values"), t_("Valores"), value = "", placeholder = t_("por ejemplo, 98, 99")),
+      actionButton(ns("do_missing"), t_("Marcar como perdidos"), class = "btn-primary w-100")
     )
   } else {
-    p(class = "c-hint", "Cambia primero el tipo de la variable.")
+    p(class = "c-hint", t_("Cambia primero el tipo de la variable."))
   }
   # Pasar los perdidos (los del archivo y los marcados aquí) a una categoría con nombre, para
   # que salgan en las tablas; solo en variables categóricas
   n_na <- sum(is.na(x))
   nombrar <- if (!n_na) NULL else if (is.factor(x)) {
     tagList(tags$hr(),
-      tags$strong("Dar nombre a los perdidos"),
-      p(class = "c-hint", fmt_int(n_na), if (n_na == 1) " caso perdido pasa" else " casos perdidos pasan",
-        " a ser una categoría más, y saldrá en las tablas. ",
-        if (is.ordered(x)) "La variable dejará de ser ordinal, porque esta categoría no tiene lugar en la escala. ",
-        "Para volver atrás, quita el paso del historial."),
-      textInput(ns("na_name"), "Nombre de la categoría", value = "NS/NC"),
-      actionButton(ns("do_na_label"), "Convertir los perdidos en categoría", class = "btn-outline-primary w-100"))
+      tags$strong(t_("Dar nombre a los perdidos")),
+      p(class = "c-hint", fmt_int(n_na), if (n_na == 1) t_(" caso perdido pasa") else t_(" casos perdidos pasan"),
+        t_(" a ser una categoría más, y saldrá en las tablas. "),
+        if (is.ordered(x)) t_("La variable dejará de ser ordinal, porque esta categoría no tiene lugar en la escala. "),
+        t_("Para volver atrás, quita el paso del historial.")),
+      textInput(ns("na_name"), t_("Nombre de la categoría"), value = t_("NS/NC")),
+      actionButton(ns("do_na_label"), t_("Convertir los perdidos en categoría"), class = "btn-outline-primary w-100"))
   } else if (is.numeric(x)) {
     tagList(tags$hr(),
-      p(class = "c-hint", "Para que los perdidos salgan como una categoría en las tablas, cambia antes el tipo de la ",
-        "variable a categórica en la pestaña Tipo."))
+      p(class = "c-hint", t_("Para que los perdidos salgan como una categoría en las tablas, cambia antes el tipo de la "),
+        t_("variable a categórica en la pestaña Tipo.")))
   }
   recuperar <- if (length(marcados)) tagList(tags$hr(),
-    tags$strong("Marcados como perdidos"),
-    p(class = "c-hint", "Valores que has declarado perdidos en esta variable. Marca los que quieras ",
-      "recuperar para que vuelvan a analizarse."),
+    tags$strong(t_("Marcados como perdidos")),
+    p(class = "c-hint", t_("Valores que has declarado perdidos en esta variable. Marca los que quieras "),
+      t_("recuperar para que vuelvan a analizarse.")),
     checkboxGroupInput(ns("restore_values"), NULL, choices = marcados),
-    actionButton(ns("do_restore"), "Recuperar como valores válidos", class = "btn-outline-primary w-100"))
+    actionButton(ns("do_restore"), t_("Recuperar como valores válidos"), class = "btn-outline-primary w-100"))
   tagList(poner, nombrar, recuperar)
 }
 
 type_ui <- function(ns, x) {
   tipo <- var_type(x)
   tagList(
-    radioButtons(ns("new_type"), "Tipo de variable",
-      c("Categórica (sin orden)" = "categórica", "Ordinal (categorías con orden)" = "ordinal",
-        "Numérica" = "numérica", "Texto" = "texto"), selected = if (tipo == "fecha") "texto" else tipo),
-    actionButton(ns("do_type"), "Cambiar tipo", class = "btn-primary w-100 mb-3"),
+    radioButtons(ns("new_type"), t_("Tipo de variable"),
+      t_n(c("Categórica (sin orden)" = "categórica", "Ordinal (categorías con orden)" = "ordinal",
+        "Numérica" = "numérica", "Texto" = "texto")), selected = if (tipo == "fecha") "texto" else tipo),
+    actionButton(ns("do_type"), t_("Cambiar tipo"), class = "btn-primary w-100 mb-3"),
     if (is.factor(x)) tagList(
       tags$hr(),
-      tags$strong("Orden de las categorías"),
-      p(class = "c-hint", "Arrastra para ordenarlas. Este orden se usa en tablas y gráficos."),
+      tags$strong(t_("Orden de las categorías")),
+      p(class = "c-hint", t_("Arrastra para ordenarlas. Este orden se usa en tablas y gráficos.")),
       div(class = "c-bucket", sortable::rank_list(text = NULL, labels = levels(x), input_id = ns("level_order"))),
-      actionButton(ns("do_levels"), "Guardar orden", class = "btn-light-c w-100")
+      actionButton(ns("do_levels"), t_("Guardar orden"), class = "btn-light-c w-100")
     )
   )
 }
@@ -1121,8 +1121,8 @@ parse_numbers <- function(x) {
 
 reactable_es <- function() {
   reactable::reactableLang(
-    searchPlaceholder = "Buscar…", noData = "Sin resultados", pageInfo = "{rowStart}–{rowEnd} de {rows}",
-    pagePrevious = "‹ Anterior", pageNext = "Siguiente ›", pageSizeOptions = "Mostrar {rows}")
+    searchPlaceholder = t_("Buscar…"), noData = t_("Sin resultados"), pageInfo = t_("{rowStart}–{rowEnd} de {rows}"),
+    pagePrevious = t_("‹ Anterior"), pageNext = t_("Siguiente ›"), pageSizeOptions = t_("Mostrar {rows}"))
 }
 
 # Ordenación con memoria: al pulsar una columna, los empates se resuelven por las columnas

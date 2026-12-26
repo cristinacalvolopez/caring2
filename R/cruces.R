@@ -59,7 +59,7 @@ cruces_variable <- function(d, v, w, orden = "original", finales = TRUE, ordinal
     return(list(var = v, tipo = "cat", label = var_label(d, v), niveles = levels(f), f = f, Z = Z, valida = !is.na(f)))
   }
   if (is.numeric(x)) return(list(var = v, tipo = "num", label = var_label(d, v), x = x, valida = !is.na(x)))
-  stop("«", var_label(d, v), "» es de texto: no se puede usar en una tabla. Cambia su tipo en el paso Datos.")
+  stop(t_("«%s» es de texto: no se puede usar en una tabla. Cambia su tipo en el paso Datos.", var_label(d, v)))
 }
 
 # Resumen de la prueba χ² de un cruce de dos categóricas (chisq_w), con la V de Cramér y las marcas de aviso:
@@ -101,13 +101,13 @@ cruces_anova <- function(x, g, w = NULL) {
 
 # La variable de control: categórica, distinta de las de filas y columnas y sin demasiadas categorías.
 cruces_control <- function(d, control, otras, w, orden = "original", finales = TRUE, ordinales = FALSE) {
-  if (startsWith(control, "mr:")) stop("Un conjunto de respuesta múltiple no puede ser la variable de control.")
+  if (startsWith(control, "mr:")) stop(t_("Un conjunto de respuesta múltiple no puede ser la variable de control."))
   k <- cruces_variable(d, control, w, orden, finales, ordinales)
-  if (k$tipo != "cat") stop("La variable de control tiene que ser categórica. Si es numérica, agrúpala en tramos en el paso Datos.")
-  if (control %in% otras) stop("«", k$label, "» es la variable de control: quítala de las filas y de las columnas.")
+  if (k$tipo != "cat") stop(t_("La variable de control tiene que ser categórica. Si es numérica, agrúpala en tramos en el paso Datos."))
+  if (control %in% otras) stop(t_("«%s» es la variable de control: quítala de las filas y de las columnas.", k$label))
   n <- nlevels(droplevels(k$f))
-  if (!n) stop("Ningún caso tiene dato en la variable de control.")
-  if (n > cruces_max_control) stop("La variable de control tiene demasiadas categorías (", n, "). Agrúpalas antes en el paso Datos.")
+  if (!n) stop(t_("Ningún caso tiene dato en la variable de control."))
+  if (n > cruces_max_control) stop(t_("La variable de control tiene demasiadas categorías (%s). Agrúpalas antes en el paso Datos.", n))
   k
 }
 
@@ -129,14 +129,13 @@ cruces_calcular <- function(d, filas, columnas, weight = NULL, orden = "original
                             control = NULL, medio = FALSE) {
   filas <- unique(filas[!is.na(filas) & nzchar(filas)])
   columnas <- unique(columnas[!is.na(columnas) & nzchar(columnas)])
-  if (!length(filas) || !length(columnas)) stop("Elige al menos una variable en filas y una en columnas.")
+  if (!length(filas) || !length(columnas)) stop(t_("Elige al menos una variable en filas y una en columnas."))
   pond <- !is.null(weight) && nzchar(weight)
   w <- weights_of(d, weight)
   vs <- unique(c(filas, columnas))
   V <- stats::setNames(lapply(vs, cruces_variable, d = d, w = w, orden = orden, finales = finales, ordinales = ordinales), vs)
   for (cv in columnas) if (V[[cv]]$tipo == "num") {
-    stop("«", V[[cv]]$label, "» es numérica: en columnas solo caben variables categóricas o de respuesta múltiple. ",
-         "Agrúpala en categorías en el paso Datos.")
+    stop(t_("«%s» es numérica: en columnas solo caben variables categóricas o de respuesta múltiple. Agrúpala en categorías en el paso Datos.", V[[cv]]$label))
   }
   if (is.null(control) || !nzchar(control)) return(cruces_cubo(V, filas, columnas, w, pond, weight))
 
@@ -523,7 +522,7 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
   # character(0), ninguna marcada en la pantalla: la tabla se queda con el Total (hasta que se marque otra)
   pedidas <- length(cols)
   cols <- if (is.null(cols)) names(cubo$columnas) else intersect(names(cubo$columnas), cols)
-  if (!length(cols) && pedidas) stop("Elige al menos una variable de columna para mostrar.")
+  if (!length(cols) && pedidas) stop(t_("Elige al menos una variable de columna para mostrar."))
   pruebas <- pruebas %||% (estadistico == "pct_col")
   if (is.null(mostrar)) mostrar <- c("chi", "sig", "v")        # qué filas de la prueba: estadístico (χ² o F), significación, tamaño del efecto (character(0): ninguna)
   sfx <- function(p) if (p) "_w" else "_sp"
@@ -555,7 +554,7 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
   base_filas <- function(etq, v_tot, v_cols_fun, v_elig_fun) {
     for (p in if (pond) c(TRUE, FALSE) else FALSE) {
       vt <- v_tot(p); vc <- unlist(lapply(cols, function(cv) v_cols_fun(cv, p)), use.names = FALSE)
-      etiq <- paste0(etq, if (pond && !p) " (sin ponderar)")
+      etiq <- paste0(etq, if (pond && !p) t_(" (sin ponderar)"))
       if (horiz) {
         den <- unlist(lapply(cols, function(cv) v_elig_fun(cv, p) %||% rep(vt, length(cubo$columnas[[cv]]$niveles))), use.names = FALSE)
         nueva(etiq, c(vt, vc / den), "base", "pct", fmt_tot = "int")
@@ -573,14 +572,14 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
   interaccion <- function(rv, cv) cubo$inter$pruebas[[rv]][[cv]][[if (pond) "w" else "sp"]]
   filas_inter <- function(rv, nombre) {
     pr <- if (de_inter) lapply(cols, function(cv) interaccion(rv, cv)$global) else vector("list", length(cols))
-    if ("chi" %in% mostrar) fila_prueba(paste(nombre, "de interacción"), "chi", pr, statistic, "stat")
-    if ("sig" %in% mostrar) fila_prueba("Sig. de la interacción", "sig", pr, sig, "txt")
+    if ("chi" %in% mostrar) fila_prueba(t_("%s de interacción", nombre), "chi", pr, statistic, "stat")
+    if ("sig" %in% mostrar) fila_prueba(t_("Sig. de la interacción"), "sig", pr, sig, "txt")
   }
   statistic <- function(z) as.numeric(z$statistic)
   sig <- function(z) cruces_sig_txt(z$p, z$marca)
   efecto <- function(z) as.numeric(z$v)
 
-  base_filas(if (horiz) "Todos los casos" else "Casos", function(p) if (p) cubo$bases$total_w else cubo$bases$total_sp,
+  base_filas(if (horiz) t_("Todos los casos") else t_("Casos"), function(p) if (p) cubo$bases$total_w else cubo$bases$total_sp,
              function(cv, p) cubo$columnas[[cv]][[paste0("n", sfx(p))]],
              function(cv, p) cubo$columnas[[cv]][[paste0("elig", sfx(p))]])
 
@@ -593,7 +592,7 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
       nueva(b$label, rep("", nc), "cab", "txt")
       # base propia de la variable de fila, solo si no son todos los casos (pregunta con filtro)
       if (b$var %in% con_base) {
-        base_filas("Base de esta variable", function(p) b[[paste0("base", sfx(p))]],
+        base_filas(t_("Base de esta variable"), function(p) b[[paste0("base", sfx(p))]],
                    function(cv, p) b$cruces[[cv]][[paste0("base_col", sfx(p))]],
                    function(cv, p) b$cruces[[cv]][[paste0("elig_col", sfx(p))]])
       }
@@ -607,21 +606,21 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
     if (b$tipo == "num") {
       tot <- b$total
       if (estadistico == "n") {
-        if (!compacta) nueva("Casos con dato", c(g(tot, "n"), de_cols(crs, "n")), "total", "int")
+        if (!compacta) nueva(t_("Casos con dato"), c(g(tot, "n"), de_cols(crs, "n")), "total", "int")
         next
       }
-      nueva("Media", c(g(tot, "media"), de_cols(crs, "media")), "media", "dec",
+      nueva(t_("Media"), c(g(tot, "media"), de_cols(crs, "media")), "media", "dec",
             estrellas = if (dos && !identical(asteriscos, "no")) {
               c(0, unlist(lapply(crs, function(cr) con_signo(cruces_t_medias(cr, tot, pond, asteriscos))), use.names = FALSE))
             },
             dagas = if (de_inter && !identical(asteriscos, "no")) {
               c(0L, unlist(lapply(cols, function(cv) interaccion(b$var, cv)$cel), use.names = FALSE))
             })
-      nueva("Desv. típica", c(g(tot, "sd"), de_cols(crs, "sd")), "desv", "dec")
+      nueva(t_("Desv. típica"), c(g(tot, "sd"), de_cols(crs, "sd")), "desv", "dec")
       if (hay_dos) {
-        if ("chi" %in% mostrar) fila_prueba("F (ANOVA)", "chi", pr, statistic, "stat")
-        if ("sig" %in% mostrar) fila_prueba("Sig.", "sig", pr, sig, "txt")
-        if ("v" %in% mostrar) fila_prueba("Eta", "v", pr, efecto, "stat3")
+        if ("chi" %in% mostrar) fila_prueba(t_("F (ANOVA)"), "chi", pr, statistic, "stat")
+        if ("sig" %in% mostrar) fila_prueba(t_("Sig."), "sig", pr, sig, "txt")
+        if ("v" %in% mostrar) fila_prueba(t_("Eta"), "v", pr, efecto, "stat3")
       }
       if (hay_inter) filas_inter(b$var, "F")
       next
@@ -659,13 +658,13 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
       bc <- unlist(lapply(crs, function(cr) {
         g(cr, "base_col") / if (estadistico == "n") 1 else g(cr, "elig_col") %||% g(cr, "base_tot")
       }), use.names = FALSE)
-      nueva(if (b$tipo == "cat") "Total" else "Casos (n)", c(if (estadistico %in% c("n", "pct_row")) btot else 1, bc), "total", fmt_cel,
+      nueva(if (b$tipo == "cat") "Total" else t_("Casos (n)"), c(if (estadistico %in% c("n", "pct_row")) btot else 1, bc), "total", fmt_cel,
             fmt_tot = if (horiz) "int")
     }
     if (hay_dos && b$tipo == "cat") {
       if ("chi" %in% mostrar) fila_prueba("χ²", "chi", pr, statistic, "stat")
-      if ("sig" %in% mostrar) fila_prueba("Sig.", "sig", pr, sig, "txt")
-      if ("v" %in% mostrar) fila_prueba("V de Cramér", "v", pr, efecto, "stat3")
+      if ("sig" %in% mostrar) fila_prueba(t_("Sig."), "sig", pr, sig, "txt")
+      if ("v" %in% mostrar) fila_prueba(t_("V de Cramér"), "v", pr, efecto, "stat3")
     }
     if (hay_inter && b$tipo == "cat") filas_inter(b$var, "χ²")
   }
@@ -793,8 +792,8 @@ cruces_tabla <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
   sig <- marcas("estrellas")
   if (any(sig != 0)) {
     attr(tab, "sig_celdas") <- sig
-    attr(tab, "sig_texto") <- if (identical(e$estadistico, "pct_tot")) "de lo esperado sin asociación"
-                              else if (identical(e$asteriscos, "total")) "del total" else "del resto de las columnas"
+    attr(tab, "sig_texto") <- if (identical(e$estadistico, "pct_tot")) t_("de lo esperado sin asociación")
+                              else if (identical(e$asteriscos, "total")) t_("del total") else t_("del resto de las columnas")
     attr(tab, "sig_ast") <- e$con_ast
   }
   # casillas del bloque «Todos» en las que la relación no es igual en todas las categorías de control (1 a 3)
@@ -825,47 +824,47 @@ cruces_notas <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
   total <- identical(asteriscos, "total")
   marcas <- !identical(asteriscos, "no") && !(total && estadistico == "n")
   con_ast <- estadistico %in% simbolos
-  colores <- if (con_ast) " Los asteriscos van en naranja si la casilla está por encima y en azul si está por debajo."
+  colores <- if (con_ast) t_(" Los asteriscos van en naranja si la casilla está por encima y en azul si está por debajo.")
   pond <- isTRUE(ponderado) && cubo$ponderado
   tipos <- vapply(cubo$filas, function(b) b$tipo, "")
   hay_mr <- any(tipos == "mr") || any(vapply(cubo$columnas, function(cc) cc$tipo, "") == "mr")
   trimws(paste0(
-    if (!is.null(cubo$control)) paste0("Los porcentajes, las pruebas y las marcas se calculan dentro de cada categoría de «",
-                                       cubo$control$label, "». Solo cuentan los casos con dato en esa variable. "),
+    if (!is.null(cubo$control)) paste0(t_("Los porcentajes, las pruebas y las marcas se calculan dentro de cada categoría de «"),
+                                       cubo$control$label, t_("». Solo cuentan los casos con dato en esa variable. ")),
     if (!solo && estadistico == "pct_col" && length(mostrar)) paste0(
-      "Prueba de cada variable de las filas con cada variable de las columnas: χ² de Pearson",
-      if (pond) " (con ponderación, la p sale de la corrección de Rao-Scott)",
-      if (any(tipos == "num")) " y, en las numéricas, ANOVA (F)", ". ",
-      if ("sig" %in% mostrar) paste0("En Sig., * indica p < 0,05; .a: no se puede calcular; c: la frecuencia esperada mínima es menor que 1; ",
-                                     "d: más del 20% de las casillas tienen una frecuencia esperada menor que 5. "),
-      if ("v" %in% mostrar) "V de Cramér (Eta en las numéricas): intensidad de la asociación, de 0 a 1. ",
-      if (hay_mr) "Los conjuntos de respuesta múltiple no llevan χ². "),
+      t_("Prueba de cada variable de las filas con cada variable de las columnas: χ² de Pearson"),
+      if (pond) t_(" (con ponderación, la p sale de la corrección de Rao-Scott)"),
+      if (any(tipos == "num")) t_(" y, en las numéricas, ANOVA (F)"), ". ",
+      if ("sig" %in% mostrar) paste0(t_("En Sig., * indica p < 0,05; .a: no se puede calcular; c: la frecuencia esperada mínima es menor que 1; "),
+                                     t_("d: más del 20% de las casillas tienen una frecuencia esperada menor que 5. ")),
+      if ("v" %in% mostrar) t_("V de Cramér (Eta en las numéricas): intensidad de la asociación, de 0 a 1. "),
+      if (hay_mr) t_("Los conjuntos de respuesta múltiple no llevan χ². ")),
     if (!solo && marcas && any(tipos != "num") && estadistico == "pct_tot") paste0(
-      if (con_ast) "*, ** y *** indican" else "La cursiva indica",
-      " que en la casilla hay más o menos casos de los esperados si las dos variables no estuvieran asociadas (residuos ",
-      "ajustados de Haberman; ", if (con_ast) "p < 0,05, 0,01 y 0,001" else "p < 0,05", " a dos colas",
-      if (pond) "; con ponderación, con el tamaño efectivo de la muestra", "). "),
+      if (con_ast) t_("*, ** y *** indican") else t_("La cursiva indica"),
+      t_(" que en la casilla hay más o menos casos de los esperados si las dos variables no estuvieran asociadas (residuos "),
+      t_("ajustados de Haberman; "), if (con_ast) t_("p < 0,05, 0,01 y 0,001") else t_("p < 0,05"), t_(" a dos colas"),
+      if (pond) t_("; con ponderación, con el tamaño efectivo de la muestra"), "). "),
     if (!solo && marcas && any(tipos != "num") && estadistico != "pct_tot") paste0(
-      if (con_ast) "*, ** y *** indican" else "La cursiva indica",
-      if (total && estadistico == "pct_row") paste0(" que el % horizontal de la fila en esa columna difiere del % de casos ",
-                                                    "que hay en la columna, tomado como valor de referencia")
-      else paste0(" que el % vertical de la columna en esa fila difiere del ",
-                  if (total) "de la columna Total, tomado como valor de referencia" else "de las demás columnas juntas"),
-      " (prueba t; ", if (con_ast) "p < 0,05, 0,01 y 0,001" else "p < 0,05",
-      if (pond) "; con ponderación, con tamaños efectivos de muestra", "). "),
+      if (con_ast) t_("*, ** y *** indican") else t_("La cursiva indica"),
+      if (total && estadistico == "pct_row") paste0(t_(" que el % horizontal de la fila en esa columna difiere del % de casos "),
+                                                    t_("que hay en la columna, tomado como valor de referencia"))
+      else paste0(t_(" que el % vertical de la columna en esa fila difiere del "),
+                  if (total) t_("de la columna Total, tomado como valor de referencia") else t_("de las demás columnas juntas")),
+      t_(" (prueba t; "), if (con_ast) t_("p < 0,05, 0,01 y 0,001") else t_("p < 0,05"),
+      if (pond) t_("; con ponderación, con tamaños efectivos de muestra"), "). "),
     if (!solo && marcas && any(tipos == "num") && estadistico == "pct_col") paste0(
-      "En las numéricas, la media ", if (con_ast) "con asteriscos" else "en cursiva", " difiere de la ",
-      if (total) "media total, tomada como valor de referencia" else "media de los demás casos",
-      " (prueba t). "),
+      t_("En las numéricas, la media "), if (con_ast) t_("con asteriscos") else t_("en cursiva"), t_(" difiere de la "),
+      if (total) t_("media total, tomada como valor de referencia") else t_("media de los demás casos"),
+      t_(" (prueba t). ")),
     if (!solo && marcas && con_ast) paste0(trimws(colores), " "),
     if (inter) cruces_nota_interaccion(cubo, estadistico, pond, mostrar, asteriscos, con_ast, solo),
     if (any(tipos == "num") && !estadistico %in% c("pct_col", "n"))
-      "Las variables numéricas no salen en esta vista (solo en los % verticales y en las frecuencias). ",
-    if (hay_mr && !isTRUE(cubo$por_opcion)) "En los conjuntos de respuesta múltiple los % son sobre los casos que responden al conjunto y suman más de 100%. ",
-    if (isTRUE(cubo$por_opcion)) paste0("En los conjuntos de respuesta múltiple los % suman más de 100%. En los que calculan cada opción ",
-                                        "sobre quienes contestan su pregunta, la base cambia de una opción a otra. "),
-    if (is.null(cubo$control)) "La columna Total cuenta todos los casos con dato en la variable de las filas."
-    else "Cada columna Total cuenta los casos de su bloque con dato en la variable de las filas."))
+      t_("Las variables numéricas no salen en esta vista (solo en los % verticales y en las frecuencias). "),
+    if (hay_mr && !isTRUE(cubo$por_opcion)) t_("En los conjuntos de respuesta múltiple los % son sobre los casos que responden al conjunto y suman más de 100%. "),
+    if (isTRUE(cubo$por_opcion)) paste0(t_("En los conjuntos de respuesta múltiple los % suman más de 100%. En los que calculan cada opción "),
+                                        t_("sobre quienes contestan su pregunta, la base cambia de una opción a otra. ")),
+    if (is.null(cubo$control)) t_("La columna Total cuenta todos los casos con dato en la variable de las filas.")
+    else t_("Cada columna Total cuenta los casos de su bloque con dato en la variable de las filas.")))
 }
 
 # Lo que la nota dice de las pruebas de interacción del bloque «Todos».
@@ -877,21 +876,21 @@ cruces_nota_interaccion <- function(cubo, estadistico, pond, mostrar, asteriscos
   marcas <- !identical(asteriscos, "no")
   if (!pruebas && !marcas) return(NULL)
   paste0(
-    if (solo) "Las pruebas son de interacción: " else "En el bloque «Todos», en cambio, las pruebas son de interacción: ",
-    "contrastan que la relación entre la variable de las filas y la de las columnas es igual en todas las categorías de «",
+    if (solo) t_("Las pruebas son de interacción: ") else t_("En el bloque «Todos», en cambio, las pruebas son de interacción: "),
+    t_("contrastan que la relación entre la variable de las filas y la de las columnas es igual en todas las categorías de «"),
     control, "». ",
-    if (pruebas) paste0("El χ² de interacción es el de toda la tabla de cada par de variables (modelo loglineal sin la ",
-                        "interacción de las tres)",
-                        if (any(tipos == "num")) " y, en las numéricas, la F es la de la interacción en el análisis de varianza",
-                        if (solo && "sig" %in% mostrar) "; en Sig., * indica p < 0,05", ". "),
-    if (marcas) paste0(if (con_ast) "†, †† y ††† señalan" else "La cursiva señala",
-                       " las casillas en las que el exceso o defecto no es igual en todas las categorías (cada casilla en su ",
-                       "tabla 2 × 2 × ", length(cubo$grupos) %||% "K", ": su fila y su columna frente a las demás; ",
-                       if (con_ast) "p < 0,05, 0,01 y 0,001" else "p < 0,05",
-                       "; no se marcan las que tienen alguna frecuencia esperada menor que 1). "),
-    if (isTRUE(cubo$inter$medio) && any(tipos != "num")) "Antes de estas pruebas se ha sumado 0,5 a las casillas vacías. ",
-    if (hay_mr) "Los conjuntos de respuesta múltiple solo llevan la prueba de cada casilla. ",
-    if (pond) "Con ponderación, cada categoría entra con su tamaño efectivo. ")
+    if (pruebas) paste0(t_("El χ² de interacción es el de toda la tabla de cada par de variables (modelo loglineal sin la "),
+                        t_("interacción de las tres)"),
+                        if (any(tipos == "num")) t_(" y, en las numéricas, la F es la de la interacción en el análisis de varianza"),
+                        if (solo && "sig" %in% mostrar) t_("; en Sig., * indica p < 0,05"), ". "),
+    if (marcas) paste0(if (con_ast) t_("†, †† y ††† señalan") else t_("La cursiva señala"),
+                       t_(" las casillas en las que el exceso o defecto no es igual en todas las categorías (cada casilla en su "),
+                       t_("tabla 2 × 2 × "), length(cubo$grupos) %||% "K", t_(": su fila y su columna frente a las demás; "),
+                       if (con_ast) t_("p < 0,05, 0,01 y 0,001") else t_("p < 0,05"),
+                       t_("; no se marcan las que tienen alguna frecuencia esperada menor que 1). ")),
+    if (isTRUE(cubo$inter$medio) && any(tipos != "num")) t_("Antes de estas pruebas se ha sumado 0,5 a las casillas vacías. "),
+    if (hay_mr) t_("Los conjuntos de respuesta múltiple solo llevan la prueba de cada casilla. "),
+    if (pond) t_("Con ponderación, cada categoría entra con su tamaño efectivo. "))
 }
 
 # Variable de control: bloques y pestañas -------------------------------------------------------------------------
@@ -912,7 +911,7 @@ cruces_bloque <- function(cubo, pestana) {
     return(cubo)
   }
   b <- cubo$grupos[[pestana]]
-  if (is.null(b)) stop("Ya no hay casos en esa categoría de la variable de control.")
+  if (is.null(b)) stop(t_("Ya no hay casos en esa categoría de la variable de control."))
   b
 }
 
@@ -959,23 +958,23 @@ explore_cruces <- function(d, filas, columnas, weight = NULL, estadistico = "pct
   k <- function(n, s, p) paste(n, if (n == 1) s else p)
   stats <- cruces_notas(cubo, estadistico, pond, mostrar, asteriscos, simbolos, todos)
   if (!is.null(bloque)) {
-    stats <- paste0(if (bloque == "Todos") "Todos los casos con dato en la variable de control. "
-                    else paste0("Solo los casos de «", bloque, "». "), stats)
+    stats <- paste0(if (bloque == "Todos") t_("Todos los casos con dato en la variable de control. ")
+                    else paste0(t_("Solo los casos de «"), bloque, "». "), stats)
   }
   # con variable de control y una sola variable a cada lado, el título las nombra
   titulo <- if (!is.null(nombre_control) && length(cubo$filas) == 1 && length(cubo$columnas) == 1) {
-    paste(cubo$filas[[1]]$label, "según", tolower(cubo$columnas[[1]]$label))
+    paste(cubo$filas[[1]]$label, t_("según"), tolower(cubo$columnas[[1]]$label))
   } else {
-    paste0("Cruce de ", k(length(cubo$filas), "variable", "variables"), " en filas por ",
-           k(length(cubo$columnas), "variable", "variables"), " en columnas")
+    paste0(t_("Cruce de "), k(length(cubo$filas), "variable", "variables"), t_(" en filas por "),
+           k(length(cubo$columnas), "variable", "variables"), t_(" en columnas"))
   }
   if (!is.null(nombre_control)) {
-    titulo <- paste0(titulo, if (is.null(bloque)) paste0(", por ", tolower(nombre_control)) else paste0(" · ", bloque))
+    titulo <- paste0(titulo, if (is.null(bloque)) paste0(t_(", por "), tolower(nombre_control)) else paste0(" · ", bloque))
   }
   list(title = titulo,
        subtitle = paste0(cruces_estadisticos[[estadistico]], " · ", fmt_int(round(if (pond) cubo$bases$total_w else cubo$bases$total_sp)),
-                         " casos", if (pond) " · ponderado" else if (cubo$ponderado) " · sin ponderar",
-                         if (!is.null(nombre_control) && is.null(bloque)) paste0(" · control: ", nombre_control, " (", grupos, " categorías)")),
+                         t_(" casos"), if (pond) t_(" · ponderado") else if (cubo$ponderado) t_(" · sin ponderar"),
+                         if (!is.null(nombre_control) && is.null(bloque)) paste0(t_(" · control: "), nombre_control, " (", grupos, t_(" categorías)"))),
        table = tab, stats = stats, plot = NULL, kind = "cruces", cubo = cubo, cabeceras = attr(tab, "cabeceras"))
 }
 
@@ -1039,7 +1038,7 @@ cruces_plana <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
   tab <- cruces_tabla(cubo, estadistico, ponderado, mostrar = mostrar, asteriscos = asteriscos, simbolos = simbolos,
                       todos = todos)
   roles <- attr(tab, "roles")
-  bloque <- character(length(roles)); actual <- "Todos los casos"
+  bloque <- character(length(roles)); actual <- t_("Todos los casos")
   for (i in seq_along(roles)) { if (roles[i] == "cab") actual <- tab[[1]][i]; bloque[i] <- actual }
   nom <- cruces_nombres_planos(tab)
   plana <- cbind(Variable = bloque, tab)[roles != "cab", , drop = FALSE]
@@ -1082,7 +1081,7 @@ cruces_titulos <- c(pct_col = "% VERTICAL", pct_row = "% HORIZONTAL", pct_tot = 
 # Las pestañas de un libro: lista de list(nombre, estadistico, ponderado). Con variable de peso, cada vista va
 # ponderada y sin ponderar («s.p.»); sin ella, solo una vez.
 cruces_hojas <- function(cubo) {
-  vistas <- c("%Vertical" = "pct_col", "%Horizontal" = "pct_row", "%Total" = "pct_tot", "Frecuencias" = "n")
+  vistas <- t_n(c("%Vertical" = "pct_col", "%Horizontal" = "pct_row", "%Total" = "pct_tot", "Frecuencias" = "n"))
   unlist(lapply(seq_along(vistas), function(k) {
     h <- list(list(nombre = names(vistas)[k], estadistico = vistas[[k]], ponderado = cubo$ponderado))
     if (cubo$ponderado) h[[2]] <- list(nombre = paste(names(vistas)[k], "s.p."), estadistico = vistas[[k]], ponderado = FALSE)
@@ -1117,8 +1116,8 @@ cruces_hoja_xlsx <- function(wb, nombre, e, tc, notas = character(), con_peso = 
   xcol <- cumsum(c(1L, ancho[-nc]))
   ncx <- sum(ancho)
   hasta_x <- function(j) xcol[j] + ancho[j] - 1L                # última columna de la hoja de la columna j de la tabla
-  titulo <- paste0(cruces_titulos[[e$estadistico]], if (hay_prueba) " con estadísticos",
-                   if (con_peso) if (e$ponderado) " · ponderado" else " · sin ponderar")
+  titulo <- paste0(t_(cruces_titulos[[e$estadistico]]), if (hay_prueba) t_(" con estadísticos"),
+                   if (con_peso) if (e$ponderado) t_(" · ponderado") else t_(" · sin ponderar"))
 
   # cabecera: la variable de columna sobre sus categorías y, con variable de control, sus categorías por encima
   openxlsx::writeData(wb, nombre, titulo, startRow = 1, startCol = 1)
@@ -1253,8 +1252,8 @@ export_cruces_xlsx <- function(cubo, file, mostrar = NULL, pal = NULL, hojas = N
     e <- cruces_estructura(cubo, h$estadistico, h$ponderado, cols = v, mostrar = mostrar, asteriscos = asteriscos,
                            simbolos = simbolos, compacta = TRUE, todos = todos)
     notas <- c(paste0(cruces_estadisticos[[h$estadistico]], " · ", fmt_int(round(if (e$ponderado) cubo$bases$total_w else cubo$bases$total_sp)),
-                      " casos", if (e$ponderado) " · ponderado" else if (cubo$ponderado) " · sin ponderar"),
-               if (h$estadistico == "n") "En la línea del nombre de cada variable de las filas van sus casos con dato.",
+                      t_(" casos"), if (e$ponderado) t_(" · ponderado") else if (cubo$ponderado) t_(" · sin ponderar")),
+               if (h$estadistico == "n") t_("En la línea del nombre de cada variable de las filas van sus casos con dato."),
                cruces_notas(cubo, h$estadistico, e$ponderado, mostrar, asteriscos, simbolos, todos))
     nombre <- cruces_nombre_hoja(paste(c(h$nombre, if (!is.null(v)) cubo$columnas[[v]]$label), collapse = " · "), usados)
     usados <- c(usados, nombre)

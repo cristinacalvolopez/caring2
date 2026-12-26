@@ -56,16 +56,16 @@ data_problems <- function(d) {
   if (length(otras)) {
     dup <- sum(duplicated(as.data.frame(lapply(d[otras], as.character))))
     if (dup > 0) add(tipo = "duplicados", var = NULL, n = dup,
-                     titulo = paste0(fmt_int(dup), if (dup == 1) " caso repetido" else " casos repetidos"),
-                     detalle = paste0("Casos con las mismas respuestas en todas las variables",
-                                      if (length(ids)) paste0(" (sin contar ", paste(ids, collapse = ", "), ")"), "."),
+                     titulo = t_(if (dup == 1) "%s caso repetido" else "%s casos repetidos", fmt_int(dup)),
+                     detalle = paste0(t_("Casos con las mismas respuestas en todas las variables"),
+                                      if (length(ids)) t_(" (sin contar %s)", paste(ids, collapse = ", ")), "."),
                      accion = "dedupe")
   }
   for (v in ids) {
     dup <- sum(duplicated(d[[v]]))
     if (dup > 0) add(tipo = "id_repetido", var = v, n = dup,
-                     titulo = paste0("Identificador repetido en ", v),
-                     detalle = paste0(fmt_int(dup), " casos repiten un valor de ", v, " que ya aparece antes."),
+                     titulo = t_("Identificador repetido en %s", v),
+                     detalle = t_("%s casos repiten un valor de %s que ya aparece antes.", fmt_int(dup), v),
                      accion = "dedupe_id")
   }
   for (v in names(d)) {
@@ -74,20 +74,19 @@ data_problems <- function(d) {
     perd <- mean(is.na(x))
     nval <- length(unique(stats::na.omit(x)))
     if (perd == 1) {
-      add(tipo = "vacia", var = v, n = n, titulo = paste0(v, " está vacía"),
-          detalle = "No tiene ningún valor válido.", accion = "drop")
+      add(tipo = "vacia", var = v, n = n, titulo = t_("%s está vacía", v),
+          detalle = t_("No tiene ningún valor válido."), accion = "drop")
       next
     }
-    if (perd >= 0.9) add(tipo = "casi_vacia", var = v, n = sum(is.na(x)), titulo = paste0(v, " casi vacía"),
-                         detalle = paste0("Le falta el ", fmt_pct(perd, 0), " de los valores."), accion = "drop")
-    if (nval == 1 && !v %in% ids) add(tipo = "constante", var = v, n = n, titulo = paste0(v, " no varía"),
-                                      detalle = "Todos los casos tienen el mismo valor: no sirve para comparar.", accion = "drop")
+    if (perd >= 0.9) add(tipo = "casi_vacia", var = v, n = sum(is.na(x)), titulo = t_("%s casi vacía", v),
+                         detalle = t_("Le falta el %s de los valores.", fmt_pct(perd, 0)), accion = "drop")
+    if (nval == 1 && !v %in% ids) add(tipo = "constante", var = v, n = n, titulo = t_("%s no varía", v),
+                                      detalle = t_("Todos los casos tienen el mismo valor: no sirve para comparar."), accion = "drop")
     if (is.numeric(x)) {
       cod <- suspicious_codes(x)
       if (length(cod)) add(tipo = "codigos", var = v, n = sum(x %in% cod), values = cod,
-                           titulo = paste0("Posibles códigos de no-respuesta en ", v),
-                           detalle = paste0("Los valores ", paste(cod, collapse = ", "), " (", fmt_int(sum(x %in% cod)),
-                                            " casos) están muy separados del resto: ¿son «No sabe / No contesta»?"),
+                           titulo = t_("Posibles códigos de no-respuesta en %s", v),
+                           detalle = t_("Los valores %s (%s casos) están muy separados del resto: ¿son «No sabe / No contesta»?", paste(cod, collapse = ", "), fmt_int(sum(x %in% cod))),
                            accion = "missing")
       if (!length(cod) && nval > 10) {
         q <- stats::quantile(x, c(0.25, 0.75), na.rm = TRUE)
@@ -95,9 +94,8 @@ data_problems <- function(d) {
         if (iqr > 0) {
           fuera <- sum(x < q[1] - 3 * iqr | x > q[2] + 3 * iqr, na.rm = TRUE)
           if (fuera > 0) add(tipo = "extremos", var = v, n = fuera,
-                             titulo = paste0("Valores extremos en ", v),
-                             detalle = paste0(fmt_int(fuera), if (fuera == 1) " caso tiene" else " casos tienen",
-                                              " valores muy alejados del resto (más de 3 rangos intercuartílicos). Revisa si son errores."),
+                             titulo = t_("Valores extremos en %s", v),
+                             detalle = t_(if (fuera == 1) "%s caso tiene valores muy alejados del resto (más de 3 rangos intercuartílicos). Revisa si son errores." else "%s casos tienen valores muy alejados del resto (más de 3 rangos intercuartílicos). Revisa si son errores.", fmt_int(fuera)),
                              accion = "edit")
         }
       }
@@ -106,14 +104,14 @@ data_problems <- function(d) {
       tb <- table(x)
       raras <- names(tb)[tb > 0 & tb < max(5, 0.01 * n)]
       if (length(raras)) add(tipo = "raras", var = v, n = length(raras),
-                             titulo = paste0("Categorías con muy pocos casos en ", v),
+                             titulo = t_("Categorías con muy pocos casos en %s", v),
                              detalle = paste0(paste(utils::head(raras, 4), collapse = ", "), if (length(raras) > 4) ", …",
-                                              ": conviene agruparlas o tratarlas como perdidos."),
+                                              t_(": conviene agruparlas o tratarlas como perdidos.")),
                              accion = "edit")
     }
     if (is.character(x) && nval <= 20 && n >= 30) {
-      add(tipo = "texto_cat", var = v, n = nval, titulo = paste0(v, " parece categórica"),
-          detalle = paste0("Es texto pero solo tiene ", nval, " valores distintos: como categórica se puede analizar."),
+      add(tipo = "texto_cat", var = v, n = nval, titulo = t_("%s parece categórica", v),
+          detalle = t_("Es texto pero solo tiene %s valores distintos: como categórica se puede analizar.", nval),
           accion = "type")
     }
   }
@@ -142,7 +140,7 @@ reverse_var <- function(x, min = NULL, max = NULL) {
     if (length(codes)) attr(out, "codes") <- codes
     return(out)
   }
-  if (!is.numeric(x)) stop("Solo se pueden invertir variables numéricas o categóricas.")
+  if (!is.numeric(x)) stop(t_("Solo se pueden invertir variables numéricas o categóricas."))
   min <- min %||% min(x, na.rm = TRUE); max <- max %||% max(x, na.rm = TRUE)
   (min + max) - x
 }
@@ -156,7 +154,7 @@ items_matrix <- function(d, vars) {
     x <- d[[v]]
     if (is.factor(x)) as.numeric(as.integer(x))
     else if (is.numeric(x)) as.numeric(x)
-    else stop("La variable ", v, " es de texto: no puede formar parte de un índice.")
+    else stop(t_("La variable %s es de texto: no puede formar parte de un índice.", v))
   }, numeric(nrow(d)))
   matrix(m, nrow = nrow(d), dimnames = list(NULL, vars))
 }
@@ -182,9 +180,9 @@ cronbach_alpha <- function(m) {
 }
 
 alpha_text <- function(a) {
-  if (is.na(a)) return("no se puede calcular")
-  paste0(fmt_num(a, 2), " (", if (a >= 0.9) "excelente" else if (a >= 0.8) "buena" else if (a >= 0.7) "aceptable"
-         else if (a >= 0.6) "dudosa" else "baja", ")")
+  if (is.na(a)) return(t_("no se puede calcular"))
+  paste0(fmt_num(a, 2), " (", t_(if (a >= 0.9) "excelente" else if (a >= 0.8) "buena" else if (a >= 0.7) "aceptable"
+         else if (a >= 0.6) "dudosa" else "baja"), ")")
 }
 
 build_index <- function(d, vars, method = "mean", min_valid = NULL) {
@@ -205,10 +203,10 @@ build_index <- function(d, vars, method = "mean", min_valid = NULL) {
 annex_dir <- function(dir) file.path(dir, "anexos")
 
 annex_file <- function(dir, file) {
-  if (is.null(dir)) stop("Este paso necesita la carpeta del proyecto.")
-  if (!grepl("^[a-f0-9]{8,40}\\.[a-z0-9]{1,6}$", file %||% "")) stop("Archivo anexo no válido.")
+  if (is.null(dir)) stop(t_("Este paso necesita la carpeta del proyecto."))
+  if (!grepl("^[a-f0-9]{8,40}\\.[a-z0-9]{1,6}$", file %||% "")) stop(t_("Archivo anexo no válido."))
   f <- file.path(annex_dir(dir), file)
-  if (!file.exists(f)) stop("No se encuentra el archivo que se unió (", file, ").")
+  if (!file.exists(f)) stop(t_("No se encuentra el archivo que se unió (%s).", file))
   f
 }
 
@@ -230,14 +228,14 @@ save_annex <- function(con, user, dir, file_path, file_name) {
   if (!is.null(err)) return(list(ok = FALSE, error = err))
   max_mb <- as.numeric(get_setting(con, "max_mb"))
   if (isTRUE(file.size(file_path) > max_mb * 1024^2)) {
-    return(list(ok = FALSE, error = paste0("El archivo pesa ", fmt_bytes(file.size(file_path)),
-                                           " y el máximo permitido es ", fmt_num(max_mb, 0), " MB.")))
+    return(list(ok = FALSE, error = paste0(t_("El archivo pesa "), fmt_bytes(file.size(file_path)),
+                                           t_(" y el máximo permitido es "), fmt_num(max_mb, 0), t_(" MB."))))
   }
   if (!is.null(user) && user_bytes(con, user$id) + file.size(file_path) > user_quota_mb(con, user) * 1024^2) {
-    return(list(ok = FALSE, error = "No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota."))
+    return(list(ok = FALSE, error = t_("No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota.")))
   }
   d <- tryCatch(read_any_app(file_path, ext), error = function(e) e)
-  if (inherits(d, "error")) return(list(ok = FALSE, error = paste("No se ha podido leer el archivo:", error_es(d))))
+  if (inherits(d, "error")) return(list(ok = FALSE, error = paste(t_("No se ha podido leer el archivo:"), error_es(d))))
   dir.create(annex_dir(dir), showWarnings = FALSE)
   name <- paste0(substr(gsub("-", "", new_id()), 1, 16), ".", ext)
   file.copy(file_path, file.path(annex_dir(dir), name))
@@ -272,7 +270,7 @@ bind_cases <- function(a, b, origin = NULL, origin_labels = c("Original", "Añad
   out <- as.data.frame(out, check.names = FALSE, stringsAsFactors = FALSE)
   if (!is.null(origin) && nzchar(origin)) {
     f <- factor(rep(origin_labels, c(nrow(a), nrow(b))), levels = origin_labels)
-    attr(f, "label") <- "Archivo de origen"
+    attr(f, "label") <- t_("Archivo de origen")
     out[[origin]] <- f
   }
   out
@@ -281,13 +279,13 @@ bind_cases <- function(a, b, origin = NULL, origin_labels = c("Original", "Añad
 # Añade a `a` variables de `b` emparejando casos por clave (se conservan todos los casos de a).
 join_vars <- function(a, b, by, by_other = by, vars = NULL) {
   need_var(a, by)
-  if (!by_other %in% names(b)) stop("La variable clave «", by_other, "» no está en el otro archivo.")
+  if (!by_other %in% names(b)) stop(t_("La variable clave «%s» no está en el otro archivo.", by_other))
   kb <- as.character(b[[by_other]])
-  if (anyDuplicated(kb[!is.na(kb)])) stop("La clave «", by_other, "» se repite en el otro archivo: cada caso debe aparecer una sola vez.")
+  if (anyDuplicated(kb[!is.na(kb)])) stop(t_("La clave «%s» se repite en el otro archivo: cada caso debe aparecer una sola vez.", by_other))
   vars <- setdiff(vars %||% names(b), by_other)
-  if (!length(vars)) stop("Elige al menos una variable para añadir.")
+  if (!length(vars)) stop(t_("Elige al menos una variable para añadir."))
   idx <- match(as.character(a[[by]]), kb)
-  if (all(is.na(idx))) stop("Ningún caso coincide: revisa que las claves sean las mismas en los dos archivos.")
+  if (all(is.na(idx))) stop(t_("Ningún caso coincide: revisa que las claves sean las mismas en los dos archivos."))
   for (v in vars) {
     nv <- v
     while (nv %in% names(a)) nv <- paste0(nv, "_2")
@@ -313,14 +311,13 @@ codebook_df <- function(d) {
         paste0(cod, l, " (", fmt_int(tb[[l]]), ")")
       }, ""), collapse = "\n")
     } else if (is.numeric(x)) {
-      if (all(is.na(x))) "—" else paste0("Mín. ", fmt_num(min(x, na.rm = TRUE)), " · Máx. ", fmt_num(max(x, na.rm = TRUE)),
-                                         " · Media ", fmt_num(mean(x, na.rm = TRUE)))
+      if (all(is.na(x))) "—" else t_("Mín. %s · Máx. %s · Media %s", fmt_num(min(x, na.rm = TRUE)), fmt_num(max(x, na.rm = TRUE)), fmt_num(mean(x, na.rm = TRUE)))
     } else if (inherits(x, c("Date", "POSIXct"))) {
       if (all(is.na(x))) "—" else paste(min(x, na.rm = TRUE), "–", max(x, na.rm = TRUE))
     } else {
-      paste(fmt_int(length(unique(stats::na.omit(x)))), "valores distintos")
+      t_("%s valores distintos", fmt_int(length(unique(stats::na.omit(x)))))
     }
-    data.frame(Variable = v, Etiqueta = attr(x, "label", exact = TRUE) %||% "", Tipo = tipo,
+    data.frame(Variable = v, Etiqueta = attr(x, "label", exact = TRUE) %||% "", Tipo = t_(tipo),
                Valores = valores, Válidos = fmt_int(sum(!is.na(x))), Perdidos = fmt_int(sum(is.na(x))),
                check.names = FALSE, stringsAsFactors = FALSE)
   }))
@@ -331,13 +328,15 @@ codebook_mr <- function(d) {
   if (!length(sets)) return(NULL)
   do.call(rbind, lapply(sets, function(s) data.frame(
     Conjunto = s$name, Etiqueta = s$label %||% "",
-    Tipo = switch(s$type, dicotomias = "Dicotomías", categorias = "Categorías", "Texto"),
+    Tipo = t_(switch(s$type, dicotomias = "Dicotomías", categorias = "Categorías", "Texto")),
     Variables = paste(s$vars, collapse = ", "), check.names = FALSE, stringsAsFactors = FALSE)))
 }
 
-write_codebook <- function(d, file, format = "docx", title = "Libro de códigos", recipe = list()) {
+write_codebook <- function(d, file, format = "docx", title = t_("Libro de códigos"), recipe = list()) {
   cb <- codebook_df(d)
   mr <- codebook_mr(d)
+  names(cb) <- t_(names(cb))
+  if (!is.null(mr)) names(mr) <- t_(names(mr))
   if (format == "xlsx") {
     wb <- openxlsx::createWorkbook()
     hs <- openxlsx::createStyle(textDecoration = "bold", fgFill = "#236CDB", fontColour = "#FFFFFF")
@@ -348,31 +347,31 @@ write_codebook <- function(d, file, format = "docx", title = "Libro de códigos"
     openxlsx::setColWidths(wb, "Variables", 1:6, c(18, 40, 12, 50, 10, 10))
     openxlsx::freezePane(wb, "Variables", firstRow = TRUE)
     if (!is.null(mr)) {
-      openxlsx::addWorksheet(wb, "Respuesta múltiple")
-      openxlsx::writeData(wb, "Respuesta múltiple", mr, headerStyle = hs)
+      openxlsx::addWorksheet(wb, t_("Respuesta múltiple"))
+      openxlsx::writeData(wb, t_("Respuesta múltiple"), mr, headerStyle = hs)
     }
     if (length(recipe)) {
-      openxlsx::addWorksheet(wb, "Cambios")
-      openxlsx::writeData(wb, "Cambios", data.frame(Paso = seq_along(recipe), Cambio = vapply(recipe, step_label, "")),
+      openxlsx::addWorksheet(wb, t_("Cambios"))
+      openxlsx::writeData(wb, t_("Cambios"), stats::setNames(data.frame(seq_along(recipe), vapply(recipe, step_label, "")), t_(c("Paso", "Cambio"))),
                           headerStyle = hs)
-      openxlsx::setColWidths(wb, "Cambios", 2, 90)
+      openxlsx::setColWidths(wb, t_("Cambios"), 2, 90)
     }
     openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
     return(invisible(file))
   }
   doc <- officer::read_docx()
   doc <- officer::body_add_par(doc, title, style = "heading 1")
-  doc <- officer::body_add_par(doc, paste0(fmt_int(nrow(d)), " casos · ", ncol(d), " variables · ",
+  doc <- officer::body_add_par(doc, paste0(t_("%s casos · %s variables · ", fmt_int(nrow(d)), ncol(d)),
                                            format(Sys.Date(), "%d/%m/%Y")), style = "Normal")
   ft <- flextable_caring(cb)
   ft <- quiet_ft(flextable::fit_to_width(ft, 6.5))
   doc <- quiet_ft(flextable::body_add_flextable(doc, ft))
   if (!is.null(mr)) {
-    doc <- officer::body_add_par(doc, "Conjuntos de respuesta múltiple", style = "heading 2")
+    doc <- officer::body_add_par(doc, t_("Conjuntos de respuesta múltiple"), style = "heading 2")
     doc <- quiet_ft(flextable::body_add_flextable(doc, quiet_ft(flextable::fit_to_width(flextable_caring(mr), 6.5))))
   }
   if (length(recipe)) {
-    doc <- officer::body_add_par(doc, "Cambios sobre los datos originales", style = "heading 2")
+    doc <- officer::body_add_par(doc, t_("Cambios sobre los datos originales"), style = "heading 2")
     for (i in seq_along(recipe)) doc <- officer::body_add_par(doc, paste0(i, ". ", step_label(recipe[[i]])), style = "Normal")
   }
   quiet_ft(print(doc, target = file))

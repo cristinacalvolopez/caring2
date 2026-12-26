@@ -85,7 +85,7 @@ tabla_elemento <- function(r, e) {
     bloques <- attr(tab, "bloques", exact = TRUE)
     tab <- tabla_parte(tab, filas = c(seq_len(cab), filas))
     attr(tab, "bloques") <- bloques
-    if (trozo[1] > 1) tab[cab, 1] <- paste(tab[cab, 1], "(cont.)")
+    if (trozo[1] > 1) tab[cab, 1] <- paste(tab[cab, 1], t_("(cont.)"))
   }
   tab
 }
@@ -97,13 +97,13 @@ titulo_elemento <- function(r, tab) {
   cv <- attr(tab, "col_vars", exact = TRUE)
   if (length(cv)) {                                           # cruce: el título cuenta las variables que lleva
     k <- function(n) paste(n, if (n == 1) "variable" else "variables")
-    nuevo <- paste("Cruce de", k(n), "en filas por", k(length(unique(cv[nzchar(cv)]))), "en columnas")
+    nuevo <- t_("Cruce de %s en filas por %s en columnas", k(n), k(length(unique(cv[nzchar(cv)]))))
     return(list(title = sub("^Cruce de \\d+ variables? en filas por \\d+ variables? en columnas", nuevo, r$title), subtitle = sub_))
   }
   if (!length(attr(tab, "bloques", exact = TRUE)) || n == length(attr(r$object$table, "cabeceras", exact = TRUE))) {
     return(list(title = r$title, subtitle = sub_))
   }
-  list(title = if (n == 1) as.character(tab[[1]][attr(tab, "cabeceras", exact = TRUE)]) else paste("Resumen de", n, "variables"),
+  list(title = if (n == 1) as.character(tab[[1]][attr(tab, "cabeceras", exact = TRUE)]) else t_("Resumen de %s variables", n),
        subtitle = sub("^[^·]*· ", "", sub_))                  # sin el recuento de tipos: queda el de casos
 }
 
@@ -115,12 +115,12 @@ leyenda_marcas <- function(tab) {
   ast <- isTRUE(attr(tab, "sig_ast", exact = TRUE))
   paste(c(
     if (!is.null(sig)) {
-      de <- attr(tab, "sig_texto", exact = TRUE) %||% "de la referencia"
-      if (ast) paste0("*, ** y ***: la casilla difiere ", de, " (p < 0,05, 0,01 y 0,001); en naranja, por encima; en azul, por debajo.")
-      else paste0("En cursiva: la casilla difiere ", de, " (p < 0,05).")
+      de <- attr(tab, "sig_texto", exact = TRUE) %||% t_("de la referencia")
+      if (ast) paste0(t_("*, ** y ***: la casilla difiere "), de, t_(" (p < 0,05, 0,01 y 0,001); en naranja, por encima; en azul, por debajo."))
+      else paste0(t_("En cursiva: la casilla difiere "), de, " (p < 0,05).")
     },
-    if (!is.null(inter)) paste0(if (ast) "†, †† y †††" else "En cursiva en «Todos»",
-                                ": el exceso o defecto no es igual en todas las categorías de «",
+    if (!is.null(inter)) paste0(if (ast) "†, †† y †††" else t_("En cursiva en «Todos»"),
+                                t_(": el exceso o defecto no es igual en todas las categorías de «"),
                                 attr(tab, "inter_texto", exact = TRUE), "».")), collapse = " ")
 }
 
@@ -290,7 +290,7 @@ plan_tabla <- function(tab, motor, caja, alto1, alto, ancho_max, pal = NULL, tex
 tabla_de_parte <- function(tab, parte) {
   if (is.null(parte$letra)) return(tab)
   out <- tabla_parte(tab, parte$filas, parte$columnas)
-  for (i in parte$sigue) out[i, 1] <- paste(out[i, 1], "(cont.)")
+  for (i in parte$sigue) out[i, 1] <- paste(out[i, 1], t_("(cont.)"))
   out
 }
 
@@ -366,8 +366,8 @@ paginar_documento <- function(dir, doc, motor) {
       for (parte in plan$partes[-1]) {
         t2 <- titulo
         if (!is.null(t2)) {
-          t2$text <- paste(t2$text %||% "", "(cont.)")
-          if (length(t2$runs)) t2$runs <- c(t2$runs, list(list(t = " (cont.)")))
+          t2$text <- paste(t2$text %||% "", t_("(cont.)"))
+          if (length(t2$runs)) t2$runs <- c(t2$runs, list(list(t = t_(" (cont.)"))))
         }
         extra[[length(extra) + 1]] <- list(id = p$id, kind = p$kind, bg = p$bg,
                                            elements = compact(c(decorado, list(t2), list(colocar(parte, arriba)))))

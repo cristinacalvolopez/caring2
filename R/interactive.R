@@ -41,7 +41,7 @@ to_plotly <- function(r) {
     h <- r$chart == "barras_h"
     hover <- paste0(pd$cat, "<br><b>", fmt_pct(pd$pct), "</b>", if (!is.null(pd$n)) paste0(" · n = ", fmt_int(round(pd$n))) else "")
     marcas <- pretty(c(0, max(pd$pct, na.rm = TRUE)))
-    eje_pct <- list(title = "% de respuestas válidas", tickvals = marcas, ticktext = fmt_pct(marcas, 0),
+    eje_pct <- list(title = t_("% de respuestas válidas"), tickvals = marcas, ticktext = fmt_pct(marcas, 0),
                     range = c(0, max(pd$pct, na.rm = TRUE) * 1.12), zeroline = FALSE, gridcolor = "#E3E3E3")
     eje_cat <- list(title = "", categoryorder = "array", categoryarray = if (h) rev(levels(pd$cat)) else levels(pd$cat), automargin = TRUE)
     w <- plotly::plot_ly(pd, type = "bar", orientation = if (h) "h" else "v",
@@ -95,8 +95,8 @@ plotly_num_dist <- function(r) {
   fuera <- sort(unique(x[!dentro]))
   cat_y <- " "
   nota <- if (identical(r$chart, "violin") && length(unique(r$pd$w)) > 1)
-    "El rombo es la media. La forma del violín no tiene en cuenta la ponderación."
-  else "El rombo es la media"
+    t_("El rombo es la media. La forma del violín no tiene en cuenta la ponderación.")
+  else t_("El rombo es la media")
   eje_x <- list(title = paste0(r$title %||% "", "<br><sup>", nota, "</sup>"), zeroline = FALSE, gridcolor = "#E3E3E3")
   eje_y <- list(title = "", showticklabels = FALSE, showgrid = FALSE, zeroline = FALSE, fixedrange = TRUE)
   fig <- plotly::plot_ly()
@@ -114,18 +114,18 @@ plotly_num_dist <- function(r) {
     if (length(fuera)) {
       fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = fuera, y = rep(cat_y, length(fuera)),
         marker = list(color = "#999999", size = 6), hoverinfo = "text", showlegend = FALSE,
-        text = paste0("Valor atípico: ", fmt_num(fuera)))
+        text = paste0(t_("Valor atípico: "), fmt_num(fuera)))
     }
   }
   # los valores se leen al pasar el ratón por los puntos clave; el rombo es la media
   claves <- c(lo, q, hi)
   fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = claves, y = rep(cat_y, length(claves)),
     marker = list(color = "rgba(0,0,0,0)", size = 14), hoverinfo = "text", showlegend = FALSE,
-    text = paste0(c("Mínimo sin atípicos", "Percentil 25", "Mediana", "Percentil 75", "Máximo sin atípicos"),
+    text = paste0(c(t_("Mínimo sin atípicos"), t_("Percentil 25"), t_("Mediana"), t_("Percentil 75"), t_("Máximo sin atípicos")),
                   ": ", fmt_num(claves)))
   fig <- plotly::add_trace(fig, type = "scatter", mode = "markers", x = m, y = cat_y,
     marker = list(symbol = "diamond", color = "#FFFFFF", size = 11, line = list(color = "#000000", width = 1.5)),
-    hoverinfo = "text", showlegend = FALSE, text = paste0("Media: ", fmt_num(m)))
+    hoverinfo = "text", showlegend = FALSE, text = paste0(t_("Media: "), fmt_num(m)))
   fig <- plotly::layout(fig, xaxis = eje_x, yaxis = eje_y, showlegend = FALSE)
   plotly::layout(plotly_caring(fig), margin = list(t = 30, r = 20, b = 90, l = 30))
 }
@@ -133,10 +133,10 @@ plotly_num_dist <- function(r) {
 # Textos de ayuda automáticos de ggplotly en español y sin variables internas.
 clean_hover <- function(w, xlab = NULL, ylab = NULL) {
   w <- suppressWarnings(plotly::plotly_build(w))
-  nombres <- c(count = "Casos", density = "Densidad", x = xlab %||% "x", y = ylab %||% "y", g = "Grupo",
-               fill = "Grupo", colour = "Grupo", level = "Nivel", m = "Media", lo = "IC inferior", hi = "IC superior",
-               ymin = "Mínimo", ymax = "Máximo", lower = "Percentil 25", upper = "Percentil 75", middle = "Mediana",
-               ncount = "Proporción", ndensity = "Densidad", value = "Valor")
+  nombres <- c(count = t_("Casos"), density = t_("Densidad"), x = xlab %||% "x", y = ylab %||% "y", g = t_("Grupo"),
+               fill = t_("Grupo"), colour = t_("Grupo"), level = t_("Nivel"), m = t_("Media"), lo = t_("IC inferior"), hi = t_("IC superior"),
+               ymin = t_("Mínimo"), ymax = t_("Máximo"), lower = t_("Percentil 25"), upper = t_("Percentil 75"), middle = t_("Mediana"),
+               ncount = t_("Proporción"), ndensity = t_("Densidad"), value = t_("Valor"))
   arregla <- function(t) {
     if (is.null(t) || !is.character(t)) return(t)
     vapply(t, function(s) {
@@ -192,7 +192,7 @@ set_font_family <- function(x) {
 }
 
 # Guarda el gráfico interactivo como un único archivo HTML (sin carpetas aparte).
-save_plotly_html <- function(w, file, title = "Gráfico") {
+save_plotly_html <- function(w, file, title = t_("Gráfico")) {
   tmp <- tempfile("pl-"); dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE))
   w <- htmlwidgets::prependContent(w, htmltools::tags$style("body{margin:0;font-family:Roboto,Helvetica,Arial,sans-serif}"))
@@ -232,14 +232,14 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     if (!is.null(progress)) progress(r$title)
     rdir <- file.path(dir, "resultados")
     ok <- tryCatch({
-      if (is.null(spec)) stop("sin receta")
+      if (is.null(spec)) stop(t_("sin receta"))
       prov <- if (identical(full$kind, "tabla")) tabla_proveedor(spec$type, spec$tabla)
       if (!is.null(prov)) {
         # tabla de un análisis de Analizar (efectos marginales, asociaciones…): se rehace la red y su tabla
         if (isTRUE(spec$auto_title)) spec$title <- default_net_title(d, spec)
         net <- suppressWarnings(suppressMessages(net_build(d, spec)))
         tab <- prov$df(d, net, spec, prov$tipos_spec(spec))
-        if (is.null(tab)) stop("sin tabla")
+        if (is.null(tab)) stop(t_("sin tabla"))
         full$title <- paste0(prov$resultado, " · ", spec$title %||% "")
         full$object$table <- tab; full$object$subtitle <- spec$title %||% ""
         full$object$stats <- prov$nota(d, net, spec)

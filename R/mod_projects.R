@@ -7,20 +7,20 @@ mod_projects_ui <- function(id, user) {
     div(class = "c-hero",
       div(class = "inner",
         div(style = "flex:1 1 480px",
-          tags$h1(if (guest) c2("Prueba caring2") else "¿Qué quieres analizar hoy?"),
-          tags$p(if (guest) "Estás en modo invitado: puedes usar todo, pero tus proyectos se borran a las 24 horas. Crea una cuenta para conservarlos."
-                 else "Sube tu base de datos tal como esté. La limpias, la exploras, creas redes de coincidencias y montas el informe, todo en el mismo proyecto.")),
+          tags$h1(if (guest) c2(t_("Prueba caring2")) else t_("¿Qué quieres analizar hoy?")),
+          tags$p(if (guest) t_("Estás en modo invitado: puedes usar todo, pero tus proyectos se borran a las 24 horas. Crea una cuenta para conservarlos.")
+                 else t_("Sube tu base de datos tal como esté. La limpias, la exploras, creas redes de coincidencias y montas el informe, todo en el mismo proyecto."))),
         div(style = "display:flex; flex-direction:column; align-items:flex-start; gap:8px",
-          actionButton(ns("new"), "+ Nuevo proyecto", class = "btn-white"),
+          actionButton(ns("new"), t_("+ Nuevo proyecto"), class = "btn-white"),
           span(style = "font-size:14px", if (formatos_r_permitidos()) "Stata · SPSS · R (.rds, .RData) · CSV · Excel · SAS" else "Stata · SPSS · CSV · Excel · SAS"))
       )
     ),
     div(class = "c-main overlap",
       div(class = "c-toolbar",
-        div(style = "flex:1 1 260px", textInput(ns("search"), NULL, placeholder = "Buscar proyectos")),
-        seg_radio(ns("filter"), label = "Qué proyectos mostrar", c("Todos" = "todos", "Míos" = "mios", "Compartidos conmigo" = "compartidos", "Papelera" = "papelera")),
-        div(style = "width:210px", selectInput(ns("sort"), span(class = "visually-hidden", "Ordenar los proyectos"),
-          c("Última modificación" = "mod", "Nombre" = "nombre", "Fecha de creación" = "creado")))
+        div(style = "flex:1 1 260px", textInput(ns("search"), NULL, placeholder = t_("Buscar proyectos"))),
+        seg_radio(ns("filter"), label = t_("Qué proyectos mostrar"), t_n(c("Todos" = "todos", "Míos" = "mios", "Compartidos conmigo" = "compartidos", "Papelera" = "papelera"))),
+        div(style = "width:210px", selectInput(ns("sort"), span(class = "visually-hidden", t_("Ordenar los proyectos")),
+          t_n(c("Última modificación" = "mod", "Nombre" = "nombre", "Fecha de creación" = "creado"))))
       ),
       uiOutput(ns("grid"))
     )
@@ -55,32 +55,32 @@ mod_projects_server <- function(id, con, state, on_open) {
         div(class = "c-grid",
           tags$div(class = "c-new", role = "button", tabindex = "0",
                    onclick = sprintf("Shiny.setInputValue('%s', Date.now(), {priority:'event'})", ns("new2")),
-            span(class = "plus", "+"), tags$strong(style = "font-size:18px", "Nuevo proyecto"),
-            span(class = "small-2", "Sube un archivo o usa los datos de demostración")),
+            span(class = "plus", "+"), tags$strong(style = "font-size:18px", t_("Nuevo proyecto")),
+            span(class = "small-2", t_("Sube un archivo o usa los datos de demostración"))),
           cards),
-        if (!nrow(p) && nzchar(q)) p(class = "c-hint", style = "margin-top:16px", "Ningún proyecto coincide con la búsqueda.")
+        if (!nrow(p) && nzchar(q)) p(class = "c-hint", style = "margin-top:16px", t_("Ningún proyecto coincide con la búsqueda."))
       )
     })
 
     new_modal <- function() {
       showModal(modalDialog(
-        title = "Nuevo proyecto", easyClose = TRUE, size = "m",
+        title = t_("Nuevo proyecto"), easyClose = TRUE, size = "m",
         div(`data-max-mb` = as.numeric(get_setting(con, "max_mb")),
-          fileInput(ns("file"), "Archivo de datos",
+          fileInput(ns("file"), t_("Archivo de datos"),
                     accept = c(paste0(".", names(formatos_app())), ".caring"),
-                    buttonLabel = "Elegir…", placeholder = "Ningún archivo")),
-        p(class = "c-hint", "SPSS (.sav, .por), Stata (.dta), ", if (formatos_r_permitidos()) "R (.rds, .RData), ", "CSV, TSV, Excel (.xlsx, .xls) y SAS (.sas7bdat), ",
-          "hasta ", tags$strong(fmt_num(as.numeric(get_setting(con, "max_mb")), 0), " MB"), ". ",
-          "No hace falta que los datos estén limpios: podrás recodificar y crear variables después. ",
-          c2("También puedes abrir un proyecto exportado de caring2 (.caring).")),
-        textInput(ns("name"), "Nombre del proyecto (opcional)"),
+                    buttonLabel = t_("Elegir…"), placeholder = t_("Ningún archivo"))),
+        p(class = "c-hint", t_("SPSS (.sav, .por), Stata (.dta), "), if (formatos_r_permitidos()) "R (.rds, .RData), ", t_("CSV, TSV, Excel (.xlsx, .xls) y SAS (.sas7bdat), "),
+          t_("hasta "), tags$strong(fmt_num(as.numeric(get_setting(con, "max_mb")), 0), " MB"), ". ",
+          t_("No hace falta que los datos estén limpios: podrás recodificar y crear variables después. "),
+          c2(t_("También puedes abrir un proyecto exportado de caring2 (.caring)."))),
+        textInput(ns("name"), t_("Nombre del proyecto (opcional)")),
         div(class = "c-divider", "o"),
-        actionButton(ns("demo"), "Usar los datos de demostración (encuesta)", class = "btn-outline-primary w-100"),
-        actionButton(ns("demo_time"), "Datos de ejemplo de evolución temporal (sociólogos clásicos)",
+        actionButton(ns("demo"), t_("Usar los datos de demostración (encuesta)"), class = "btn-outline-primary w-100"),
+        actionButton(ns("demo_time"), t_("Datos de ejemplo de evolución temporal (sociólogos clásicos)"),
                      class = "btn-outline-primary w-100 mt-2"),
         footer = tagList(
-          modalButton("Cancelar"),
-          actionButton(ns("create"), "Crear proyecto", class = "btn-primary"))
+          modalButton(t_("Cancelar")),
+          actionButton(ns("create"), t_("Crear proyecto"), class = "btn-primary"))
       ))
     }
     observeEvent(input$new, new_modal())
@@ -89,13 +89,13 @@ mod_projects_server <- function(id, con, state, on_open) {
 
     create <- function(path, file_name, nombre, cis = NULL) {
       r <- if (identical(tolower(tools::file_ext(file_name)), "caring")) {
-        withProgress(message = "Importando el proyecto…", value = 0.5, import_project(con, state$user, path, nombre))
+        withProgress(message = t_("Importando el proyecto…"), value = 0.5, import_project(con, state$user, path, nombre))
       } else {
-        withProgress(message = if (!is.null(cis)) "Armonizando las variables del CIS…" else "Leyendo los datos…", value = 0.5,
+        withProgress(message = if (!is.null(cis)) t_("Armonizando las variables del CIS…") else t_("Leyendo los datos…"), value = 0.5,
                      create_project(con, state$user, path, file_name, nombre, cis = cis))
       }
       if (!r$ok) { showNotification(r$error, type = "error", duration = 10); return() }
-      if (!is.null(r$aviso)) showNotification(paste(r$aviso, "El proyecto se ha creado con los datos tal cual."),
+      if (!is.null(r$aviso)) showNotification(paste(r$aviso, t_("El proyecto se ha creado con los datos tal cual.")),
                                               type = "warning", duration = 12)
       if (!is.null(r$nota)) showNotification(r$nota, type = "warning", duration = NULL)
       removeModal()
@@ -105,7 +105,7 @@ mod_projects_server <- function(id, con, state, on_open) {
 
     observeEvent(input$create, {
       f <- input$file
-      if (is.null(f)) { showNotification("Elige un archivo primero.", type = "error"); return() }
+      if (is.null(f)) { showNotification(t_("Elige un archivo primero."), type = "error"); return() }
       nm <- trimws(input$name %||% "")
       nm <- if (nzchar(nm)) nm
       cis <- es_cis(f$datapath, f$name)
@@ -113,19 +113,19 @@ mod_projects_server <- function(id, con, state, on_open) {
       # Estudio del CIS: se pregunta antes de armonizar
       session$userData$cis_pending <- list(path = f$datapath, name = f$name, nombre = nm, cis = cis)
       showModal(modalDialog(
-        title = paste0("Estudio del CIS n.º ", cis$estudio), easyClose = FALSE, size = "m",
-        p("Este archivo parece un estudio del Centro de Investigaciones Sociológicas. ",
-          c2("caring2 puede añadir las variables sociodemográficas armonizadas con el resto de estudios del CIS "),
-          "(género, generación, edad, estado civil, ideología, religión, estudios, relación con la actividad, ",
-          "ocupación, ingresos del hogar y clase subjetiva) ",
-          "y convertir las escalas y las preguntas de tipo Likert."),
-        p("Las variables originales se conservan. Se han reconocido: ",
+        title = t_("Estudio del CIS n.º %s", cis$estudio), easyClose = FALSE, size = "m",
+        p(t_("Este archivo parece un estudio del Centro de Investigaciones Sociológicas. "),
+          c2(t_("caring2 puede añadir las variables sociodemográficas armonizadas con el resto de estudios del CIS ")),
+          t_("(género, generación, edad, estado civil, ideología, religión, estudios, relación con la actividad, "),
+          t_("ocupación, ingresos del hogar y clase subjetiva) "),
+          t_("y convertir las escalas y las preguntas de tipo Likert.")),
+        p(t_("Las variables originales se conservan. Se han reconocido: "),
           tags$strong(paste(cis$conceptos, collapse = ", ")), "."),
-        p(class = "c-hint", "Queda como un paso del historial: se puede quitar y aparece en el script de R descargable. ",
-          c2("Lo hace la función cisConvert() de sortCIS, incluida en caring2.")),
+        p(class = "c-hint", t_("Queda como un paso del historial: se puede quitar y aparece en el script de R descargable. "),
+          c2(t_("Lo hace la función cisConvert() de sortCIS, incluida en caring2."))),
         footer = tagList(
-          actionButton(ns("cis_no"), "No, cargarlo tal cual", class = "btn-outline-primary"),
-          actionButton(ns("cis_si"), "Sí, armonizar", class = "btn-primary"))
+          actionButton(ns("cis_no"), t_("No, cargarlo tal cual"), class = "btn-outline-primary"),
+          actionButton(ns("cis_si"), t_("Sí, armonizar"), class = "btn-primary"))
       ))
     })
 
@@ -140,7 +140,7 @@ mod_projects_server <- function(id, con, state, on_open) {
 
     observeEvent(input$demo_time, {
       nm <- trimws(input$name %||% "")
-      create(ext_file("sociologos_clasicos.sav"), "sociologos_clasicos.sav", if (nzchar(nm)) nm else "Sociólogos clásicos")
+      create(ext_file("sociologos_clasicos.sav"), "sociologos_clasicos.sav", if (nzchar(nm)) nm else t_("Sociólogos clásicos"))
       # se abre directamente en Redes, con «Evolución temporal» elegida
       state$step_on_open <- "redes"
       state$redes_preset <- list(type = "evolucion", t = Sys.time())
@@ -148,7 +148,7 @@ mod_projects_server <- function(id, con, state, on_open) {
 
     observeEvent(input$demo, {
       nm <- trimws(input$name %||% "")
-      create(ext_file("demo_encuesta.sav"), "demo_encuesta.sav", if (nzchar(nm)) nm else "Encuesta de demostración")
+      create(ext_file("demo_encuesta.sav"), "demo_encuesta.sav", if (nzchar(nm)) nm else t_("Encuesta de demostración"))
     })
 
     observeEvent(input$card, {
@@ -159,17 +159,17 @@ mod_projects_server <- function(id, con, state, on_open) {
       switch(a$action,
         open = on_open(pid),
         rename = {
-          if (perm != "propietario") return(showNotification("Solo el propietario puede renombrar.", type = "error"))
-          showModal(modalDialog(title = "Renombrar proyecto", easyClose = TRUE,
-            textInput(ns("rename_value"), "Nombre", value = get_project(con, pid)$nombre),
-            footer = tagList(modalButton("Cancelar"), actionButton(ns("rename_ok"), "Guardar", class = "btn-primary"))))
+          if (perm != "propietario") return(showNotification(t_("Solo el propietario puede renombrar."), type = "error"))
+          showModal(modalDialog(title = t_("Renombrar proyecto"), easyClose = TRUE,
+            textInput(ns("rename_value"), t_("Nombre"), value = get_project(con, pid)$nombre),
+            footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rename_ok"), t_("Guardar"), class = "btn-primary"))))
           session$userData$target <- pid
         },
         duplicate = {
           safely({
             duplicate_project(con, pid, state$user)
             refresh(refresh() + 1)
-            showNotification("Proyecto duplicado.", type = "message")
+            showNotification(t_("Proyecto duplicado."), type = "message")
           })
         },
         share = {
@@ -178,12 +178,12 @@ mod_projects_server <- function(id, con, state, on_open) {
           state$share_project <- list(id = pid, t = Sys.time())
         },
         delete = {
-          if (perm != "propietario") return(showNotification("Solo el propietario puede borrar el proyecto.", type = "error"))
+          if (perm != "propietario") return(showNotification(t_("Solo el propietario puede borrar el proyecto."), type = "error"))
           session$userData$target <- pid
-          showModal(modalDialog(title = "Mover a la papelera", easyClose = TRUE,
-            p("«", get_project(con, pid)$nombre, "» irá a la papelera. Podrás recuperarlo durante ", papelera_dias,
-              " días desde «Papelera»; después se borrará del todo. Mientras esté allí, nadie podrá abrirlo."),
-            footer = tagList(modalButton("Cancelar"), actionButton(ns("delete_ok"), "Mover a la papelera", class = "btn-danger-c"))))
+          showModal(modalDialog(title = t_("Mover a la papelera"), easyClose = TRUE,
+            p(t_("«%s» irá a la papelera. Podrás recuperarlo durante %s días desde «Papelera»; después se borrará del todo. Mientras esté allí, nadie podrá abrirlo.",
+              get_project(con, pid)$nombre, papelera_dias)),
+            footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("delete_ok"), t_("Mover a la papelera"), class = "btn-danger-c"))))
         },
         leave = {
           unshare_project(con, pid, state$user$id)
@@ -209,7 +209,7 @@ mod_projects_server <- function(id, con, state, on_open) {
       safely(trash_project(con, pid))
       removeModal()
       refresh(refresh() + 1)
-      showNotification("Proyecto movido a la papelera.", type = "message")
+      showNotification(t_("Proyecto movido a la papelera."), type = "message")
     })
 
     # Papelera ------------------------------------------------------------------------------
@@ -217,17 +217,17 @@ mod_projects_server <- function(id, con, state, on_open) {
       refresh(); state$projects_version
       t <- list_trash(con, state$user$id)
       if (!nrow(t)) return(div(class = "c-empty", style = "padding:50px 10px",
-        tags$h2("La papelera está vacía"),
-        p("Los proyectos que borres se guardan aquí ", papelera_dias, " días antes de eliminarse del todo.")))
+        tags$h2(t_("La papelera está vacía")),
+        p(t_("Los proyectos que borres se guardan aquí %s días antes de eliminarse del todo.", papelera_dias))))
       act <- function(id, a) sprintf("caringAction('%s', '%s', '%s', event)", ns("trash"), id, a)
       tagList(
-        p(class = "c-hint", "Se borran solos a los ", papelera_dias, " días. Mientras están aquí siguen ocupando espacio de tu cuenta."),
+        p(class = "c-hint", t_("Se borran solos a los %s días. Mientras están aquí siguen ocupando espacio de tu cuenta.", papelera_dias)),
         div(class = "c-trash-list", lapply(seq_len(nrow(t)), function(i) div(class = "c-trash-item",
-          div(tags$strong(t$nombre[i]), div(class = "small-2", paste0(t$archivo[i], " · borrado ", time_ago(t$borrado[i]),
-              " · se elimina del todo en ", t$quedan[i], if (t$quedan[i] == 1) " día" else " días"))),
+          div(tags$strong(t$nombre[i]), div(class = "small-2", paste0(t$archivo[i], t_(" · borrado %s", time_ago(t$borrado[i])),
+              t_(if (t$quedan[i] == 1) " · se elimina del todo en %s día" else " · se elimina del todo en %s días", t$quedan[i])))),
           div(class = "d-flex gap-2",
-            tags$button(class = "btn btn-outline-primary btn-sm", onclick = act(t$id[i], "restore"), "Recuperar"),
-            tags$button(class = "btn btn-danger-c btn-sm", onclick = act(t$id[i], "purge"), "Borrar del todo"))))))
+            tags$button(class = "btn btn-outline-primary btn-sm", onclick = act(t$id[i], "restore"), t_("Recuperar")),
+            tags$button(class = "btn btn-danger-c btn-sm", onclick = act(t$id[i], "purge"), t_("Borrar del todo")))))))
     }
     observeEvent(input$trash, {
       a <- input$trash
@@ -236,12 +236,12 @@ mod_projects_server <- function(id, con, state, on_open) {
       if (a$action == "restore") {
         restore_project(con, a$id)
         refresh(refresh() + 1)
-        showNotification("Proyecto recuperado.", type = "message")
+        showNotification(t_("Proyecto recuperado."), type = "message")
       } else if (a$action == "purge") {
         session$userData$purge <- a$id
-        showModal(modalDialog(title = "Borrar del todo", easyClose = TRUE,
-          p("Se eliminarán para siempre los datos, resultados e informes de «", get_project(con, a$id)$nombre, "». No se puede deshacer."),
-          footer = tagList(modalButton("Cancelar"), actionButton(ns("purge_ok"), "Borrar del todo", class = "btn-danger-c"))))
+        showModal(modalDialog(title = t_("Borrar del todo"), easyClose = TRUE,
+          p(t_("Se eliminarán para siempre los datos, resultados e informes de «%s». No se puede deshacer.", get_project(con, a$id)$nombre)),
+          footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("purge_ok"), t_("Borrar del todo"), class = "btn-danger-c"))))
       }
     })
     observeEvent(input$purge_ok, {
@@ -265,7 +265,7 @@ project_card <- function(ns, con, p) {
   tags$article(class = "c-project", tabindex = "0",
     onclick = sprintf("if (!event.target.closest('.dropdown')) caringAction('%s', '%s', 'open', null);", ns("card"), p$id),
     onkeydown = sprintf("if (event.key === 'Enter' && event.target === this) caringAction('%s', '%s', 'open', null);", ns("card"), p$id),
-    `aria-label` = paste("Abrir", p$nombre),
+    `aria-label` = paste(t_("Abrir"), p$nombre),
     div(class = "thumb",
       if (!is.null(thumb)) tags$img(src = data_uri(thumb, "image/png"), alt = "")
       else net_placeholder_svg()),
@@ -273,26 +273,26 @@ project_card <- function(ns, con, p) {
       # strategy fixed: el menú se coloca respecto a la ventana y no lo recorta ningún contenedor
       tags$button(class = "menu-btn", style = "position:static", type = "button", `data-bs-toggle` = "dropdown",
                   `data-bs-popper-config` = '{"strategy":"fixed"}',
-                  `aria-label` = "Más opciones", HTML("&#8943;")),
+                  `aria-label` = t_("Más opciones"), HTML("&#8943;")),
       tags$ul(class = "dropdown-menu dropdown-menu-end",
-        tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("open"), "Abrir")),
-        if (owner) tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("rename"), "Renombrar")),
-        tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("duplicate"), "Duplicar")),
-        if (owner) tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("share"), "Compartir")),
-        if (owner) tags$li(tags$a(class = "dropdown-item text-danger", href = "#", onclick = act("delete"), "Borrar"))
-        else tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("leave"), "Dejar de ver"))
+        tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("open"), t_("Abrir"))),
+        if (owner) tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("rename"), t_("Renombrar"))),
+        tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("duplicate"), t_("Duplicar"))),
+        if (owner) tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("share"), t_("Compartir"))),
+        if (owner) tags$li(tags$a(class = "dropdown-item text-danger", href = "#", onclick = act("delete"), t_("Borrar")))
+        else tags$li(tags$a(class = "dropdown-item", href = "#", onclick = act("leave"), t_("Dejar de ver")))
       )
     ),
     div(class = "body",
       tags$h3(p$nombre),
-      span(class = "meta", paste0(p$archivo, " · ", fmt_int(p$n_casos), " casos · ", p$n_vars, " var.")),
+      span(class = "meta", paste0(p$archivo, " · ", t_("%s casos · %s var.", fmt_int(p$n_casos), p$n_vars))),
       div(style = "margin-top:6px",
-        if (n_res) span(class = "c-tag", n_res, if (n_res == 1) " resultado" else " resultados"),
-        if (n_inf) span(class = "c-tag", n_inf, if (n_inf == 1) " informe" else " informes"),
-        if (!owner) span(class = "c-tag", if (p$permiso == "editor") "Puedes editar" else "Solo lectura")),
+        if (n_res) span(class = "c-tag", t_(if (n_res == 1) "%s resultado" else "%s resultados", n_res)),
+        if (n_inf) span(class = "c-tag", t_(if (n_inf == 1) "%s informe" else "%s informes", n_inf)),
+        if (!owner) span(class = "c-tag", t_(if (p$permiso == "editor") "Puedes editar" else "Solo lectura"))),
       div(style = "flex-grow:1"),
-      div(class = "foot", span(paste("Editado", time_ago(p$modificado))),
-          span(if (owner) "Tú" else p$propietario))
+      div(class = "foot", span(t_("Editado %s", time_ago(p$modificado))),
+          span(if (owner) t_("Tú") else p$propietario))
     )
   )
 }

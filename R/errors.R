@@ -43,15 +43,15 @@ parece_ingles <- function(msg) {
 error_es <- function(e) {
   msg <- if (inherits(e, "condition")) conditionMessage(e) else paste(as.character(e), collapse = " ")
   msg <- trimws(sub("^Error( in [^:]+)?:\\s*", "", msg))
-  if (!nzchar(msg)) return("Ha ocurrido un error inesperado.")
+  if (!nzchar(msg)) return(t_("Ha ocurrido un error inesperado."))
   for (pat in names(errores_conocidos)) {
     if (grepl(pat, msg, perl = TRUE)) {
       m <- regmatches(msg, regexec(pat, msg, perl = TRUE))[[1]]
-      out <- errores_conocidos[[pat]]
+      out <- t_(errores_conocidos[[pat]])                    # en el idioma de la sesión (R/i18n.R)
       for (k in seq_along(m)[-1]) out <- gsub(paste0("\\", k - 1), m[k], out, fixed = TRUE)
       return(out)
     }
   }
-  if (parece_ingles(msg)) return(paste0("No se ha podido completar la operación (detalle técnico: ", msg, ")."))
-  msg
+  if (parece_ingles(msg)) return(t_("No se ha podido completar la operación (detalle técnico: %s).", msg))
+  t_(msg)                                                    # los mensajes propios de caring2 que tengan traducción
 }
