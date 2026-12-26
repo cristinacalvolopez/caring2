@@ -11,14 +11,19 @@ initials <- function(name) {
   toupper(paste0(substr(p[1], 1, 1), if (length(p) > 1) substr(p[length(p)], 1, 1) else ""))
 }
 
-# Barra azul. Con un proyecto abierto lleva además los pasos (`steps`) y se queda fija al desplazarse; como no
-# debe pasar de una línea, en pantallas estrechas «Mis proyectos», «Administración» y «Ayuda» pasan al menú del usuario.
+# Barra azul, fija arriba en todas las páginas: el logo y los menús están siempre a mano, sin volver arriba. Con un
+# proyecto abierto lleva además los pasos (`steps`) y, cuando la franja del proyecto se pierde de vista al bajar, su
+# nombre junto al logo (lo pone caring.js). Como no debe pasar de una línea, en pantallas estrechas «Mis proyectos»,
+# «Administración» y «Ayuda» pasan al menú del usuario.
 topbar <- function(user, active = "projects", steps = NULL) {
   guest <- identical(user$rol, "invitado")
   en_menu <- function(id, texto) tags$li(class = "c-solo-estrecho",
     tags$button(type = "button", class = "dropdown-item", onclick = sprintf("document.getElementById('%s').click()", id), texto))
-  tags$header(class = paste("c-topbar", if (!is.null(steps)) "c-topbar-fixed"),
-    actionLink("nav_home", logo_img(), `aria-label` = "caring, mis proyectos"),
+  tags$header(class = "c-topbar c-topbar-fixed",
+    div(class = "c-brand",
+      actionLink("nav_home", logo_img(), `aria-label` = "caring, mis proyectos"),
+      if (!is.null(steps)) tags$button(type = "button", class = "c-bar-proj", hidden = NA,
+                                       title = "Ir al principio del proyecto")),
     steps,
     div(class = "c-nav",
       if (guest) span(class = "c-guest-badge", "Modo invitado · ",
@@ -35,9 +40,9 @@ topbar <- function(user, active = "projects", steps = NULL) {
           tags$li(tags$span(class = "dropdown-item-text fw-bold", user$nombre %||% "")),
           if (!guest) tags$li(tags$span(class = "dropdown-item-text small-2", user$email)),
           tags$li(tags$hr(class = "dropdown-divider")),
-          if (!is.null(steps)) tagList(en_menu("nav_projects", "Mis proyectos"),
-                                       if (identical(user$rol, "admin")) en_menu("nav_admin", "Administración"),
-                                       en_menu("nav_help", "Ayuda")),
+          en_menu("nav_projects", "Mis proyectos"),
+          if (identical(user$rol, "admin")) en_menu("nav_admin", "Administración"),
+          en_menu("nav_help", "Ayuda"),
           tags$li(actionLink("nav_account", if (guest) "Crear cuenta" else "Mi cuenta", class = "dropdown-item")),
           tags$li(actionLink("nav_logout", "Cerrar sesión", class = "dropdown-item"))
         )

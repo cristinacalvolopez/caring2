@@ -85,6 +85,44 @@
     });
   });
 
+  // Al bajar por la página: cuando la franja del proyecto (nombre, Código R, Descargar datos…) queda tapada por
+  // la barra azul, el nombre del proyecto aparece junto al logo; y, si se ha bajado más de una pantalla y media,
+  // el botón «Volver arriba». Los dos llevan al principio de la página.
+  var arriba = null, pendiente = false;
+  function alPrincipio() {
+    var suave = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    window.scrollTo({ top: 0, behavior: suave ? "smooth" : "auto" });
+    var main = document.getElementById("main");
+    if (main) main.focus({ preventScroll: true });
+  }
+  function revisarScroll() {
+    pendiente = false;
+    var bar = document.querySelector(".c-topbar-fixed");
+    if (!bar) return;
+    var alto = bar.getBoundingClientRect().height;
+    var proj = document.querySelector(".c-bar-proj"), franja = document.querySelector(".c-projectbar");
+    if (proj && franja) {
+      var nombre = ((franja.querySelector(".pname") || {}).textContent || "").trim();
+      var tapada = franja.getBoundingClientRect().bottom <= alto + 1;
+      if (proj.textContent !== nombre) proj.textContent = nombre;
+      proj.hidden = !(tapada && nombre);
+    }
+    if (!arriba) {
+      arriba = document.createElement("button");
+      arriba.type = "button"; arriba.className = "c-arriba"; arriba.hidden = true;
+      arriba.title = "Volver arriba"; arriba.setAttribute("aria-label", "Volver arriba");
+      arriba.innerHTML = "<span aria-hidden=\"true\">↑</span>";
+      arriba.addEventListener("click", alPrincipio);
+      document.body.appendChild(arriba);
+    }
+    arriba.hidden = window.scrollY < window.innerHeight * 1.5 || !!document.querySelector(".c-public");
+  }
+  function pedirRevision() { if (!pendiente) { pendiente = true; window.requestAnimationFrame(revisarScroll); } }
+  window.addEventListener("scroll", pedirRevision, { passive: true });
+  window.addEventListener("resize", pedirRevision);
+  $(document).on("shiny:value shown.bs.tab", pedirRevision);
+  $(document).on("click", ".c-bar-proj", alPrincipio);
+
   // Quita ?verificar= / ?recuperar= de la barra de direcciones una vez usados.
   Shiny.addCustomMessageHandler("caring-clean-url", function (m) {
     if (window.history && window.history.replaceState) {
