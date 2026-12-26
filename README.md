@@ -2,29 +2,55 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24840373.svg)](https://doi.org/10.5281/zenodo.24840373)
 
-Aplicación web, hecha en R con Shiny, que convierte una base de datos en una red
-interactiva de coincidencias. Es la nueva versión de
-[caring.usal.es](https://caring.usal.es), del
-[proyecto netCoin](https://sociocav.usal.es/me/Galerias/) (Universidad de Salamanca).
+*caring2* es una aplicación web para analizar encuestas sin programar. Subes una base
+de datos tal como esté, la preparas, la exploras con tablas y la conviertes en **redes de
+coincidencias**: gráficos interactivos que muestran qué respuestas tienden a darse juntas
+en las mismas personas. Al final, montas con los resultados unas diapositivas o un informe.
 
-En un mismo proyecto se puede:
+**Úsala en línea:** [caring.usal.es/caring2](https://caring.usal.es/caring2/). Es la
+versión publicada en el servidor de la Universidad de Salamanca y puede no ser la última
+de este repositorio.
 
-1. **Datos.** Subir una base de datos tal como esté (SPSS, Stata, R, CSV, Excel o SAS),
-   y renombrar, recodificar, marcar perdidos, cambiar tipos, crear variables con
-   fórmulas, filtrar casos y definir conjuntos de respuesta múltiple (dicotomías,
-   menciones o texto con separador; *caring2* sugiere los que detecta). El archivo original nunca se modifica: cada cambio queda
-   en un historial que se puede deshacer y exportar como script de R.
-2. **Tablas.** Ver tablas, gráficos y pruebas estadísticas de una a tres variables,
-   con ponderación opcional.
-3. **Análisis.** Hacer redes de coincidencias, correlaciones, mapas factoriales, modelos
-   log-lineales, regresión en red y respuesta múltiple, todo con
+## ¿Qué es una red de coincidencias?
+
+Cada nodo es una categoría de respuesta, por ejemplo «Mujer», «Universitarios» o «Lee
+prensa», y su tamaño indica cuántas personas la tienen. Dos nodos se unen cuando esas
+categorías coinciden en las mismas personas más de lo que cabría esperar por azar, según
+una prueba estadística. Así se ven de un vistazo perfiles y asociaciones que en tablas
+cruzadas exigirían muchas comparaciones.
+
+## Para quién es
+
+Para investigadores, docentes y estudiantes de ciencias sociales, y para cualquiera que
+trabaje con encuestas (del CIS o propias) y quiera pasar de los datos en bruto a
+resultados presentables sin escribir código. Quien sí programa puede descargar, en cada
+paso, el script de R que reproduce lo hecho.
+
+## Qué se puede hacer
+
+Todo ocurre dentro de un proyecto, en cuatro pasos:
+
+1. **Datos.** Subir una base de datos tal como esté (SPSS, Stata, CSV, Excel o SAS; en
+   local, también R) y renombrar, recodificar, marcar perdidos, cambiar tipos, crear
+   variables con fórmulas, filtrar casos y definir conjuntos de respuesta múltiple
+   (*caring2* sugiere los que detecta). Con los estudios del CIS, armoniza las variables
+   sociodemográficas. El archivo original nunca se modifica: cada cambio queda en un
+   historial que se puede deshacer y exportar como script de R.
+2. **Tablas.** Tablas, gráficos y pruebas estadísticas de una a tres variables (con
+   variable de control), con varias variables a la vez en filas y columnas y ponderación
+   opcional. Se exportan a CSV y Excel.
+3. **Análisis.** Redes de coincidencias, correlaciones, mapas factoriales y nube de
+   puntos, modelos log-lineales, regresión, respuesta múltiple, evolución temporal y
+   trayectorias (ecuaciones estructurales), todo con
    [netCoin](https://CRAN.R-project.org/package=netCoin).
-4. **Informes.** Montar diapositivas o informes con los resultados, en lienzo libre o
-   por bloques, y exportarlos a PowerPoint, Word, PDF o HTML (con las redes
-   interactivas).
+4. **Informes.** Diapositivas o informes con los resultados, en lienzo libre o por
+   bloques, exportables a PowerPoint, Word, PDF o HTML (con las redes interactivas).
 
 Tiene cuentas de usuario (correo y contraseña), un modo invitado sin registro,
-proyectos compartidos (lector/editor) y un panel de administración.
+proyectos compartidos (lector o editor) y un panel de administración.
+
+*caring2* rehace desde cero [caring](https://caring.usal.es), la aplicación original
+del proyecto netCoin, para que sea más fácil para quien empieza y no exija datos limpios.
 
 ## Probarlo en tu ordenador
 
@@ -57,7 +83,10 @@ caring2::iniciar()
 ```
 
 Se abre el navegador con la página de acceso. Para probar sin registrarte, pulsa
-**Probar sin cuenta** y después **Usar datos de demostración**.
+**Probar sin cuenta** y después **Usar los datos de demostración**.
+
+En tu ordenador se admiten también archivos de R (.rds, .RData). En un servidor no,
+por seguridad: abrirlos puede ejecutar código escondido en ellos.
 
 ## Dónde se guardan los datos
 
@@ -94,6 +123,7 @@ invitado se borran solos a las 24 horas.
 | `CARING_SMTP_USER` / `CARING_SMTP_PASSWORD` | credenciales SMTP (si hacen falta) | — |
 | `CARING_MAIL_FROM` | remitente de los correos | — |
 | `CARING_SMTP_SSL` | `force`, `try` o `no` | `force` |
+| `CARING_FORMATOS_R` | `true` para admitir archivos de R (.rds, .RData) también en un servidor; desaconsejado | — |
 
 ## Pruebas automáticas
 
@@ -147,4 +177,11 @@ en APA y BibTeX.
 
 ## Licencia
 
-GPL-3.
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es) (Creative Commons
+Atribución-CompartirIgual 4.0 Internacional). Puedes usar, copiar, modificar y
+redistribuir *caring2*, también con fines comerciales, siempre que cites a sus autores y
+compartas las obras derivadas con la misma licencia. El texto completo está en
+[LICENSE](LICENSE).
+
+Incluye código de sortCIS (Modesto Escobar), que se distribuye aquí con la misma
+licencia, con permiso de su autor.

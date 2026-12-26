@@ -1,5 +1,6 @@
 # ------------------------------------------------------------------------------
-# Copiado de sortCIS 0.5.1 (Modesto Escobar, GPL-3), R/groupGenerations.R, sin cambios.
+# Copiado de sortCIS 0.5.1 (Modesto Escobar), R/groupGenerations.R, sin cambios. En caring2 se distribuye con licencia
+# CC BY-SA 4.0, con permiso de su autor.
 # Va dentro de caring2 para no depender de tener instalado el paquete.
 # Si se cambia en sortCIS, hay que volver a copiarlo.
 # ------------------------------------------------------------------------------

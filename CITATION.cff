@@ -6,8 +6,10 @@ abstract: >-
   Aplicación Shiny para cargar, preparar y explorar bases de datos de
   encuestas y convertirlas en redes de coincidencias con netCoin. Incluye
   usuarios, proyectos, análisis exploratorio, redes e informes/diapositivas.
+version: 1.0.0
 doi: 10.5281/zenodo.24840373
-license: GPL-3.0-only
+date-released: 2026-12-26
+license: CC-BY-SA-4.0
 identifiers:
   - type: doi
     value: 10.5281/zenodo.24840373
