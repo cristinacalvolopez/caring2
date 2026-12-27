@@ -299,8 +299,8 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         if (edit && length(en)) menu("Quitar de un grupo", lapply(en, function(k) item(k, "remove", k))),
         if (edit) btn("Ocultar", "hide"),
         if (edit && (any(s %in% hidden_vars(d)) || any(vapply(sets, mr_is_hidden, TRUE)))) btn("Mostrar", "show"),
-        # eliminar es cosa de variables: con solo conjuntos no se ofrece
-        if (edit && length(s)) btn("Eliminar", "drop", "c-bulk-danger"),
+        # las variables salen de los datos; de un conjunto se quita su definición (como «quitar» en su tarjeta)
+        if (edit) btn("Eliminar", "drop", "c-bulk-danger"),
         if (length(todo) || filtrada) btn("✕", "clear", aria = "Quitar la selección")))
   })
 
@@ -319,7 +319,6 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     todo <- marcadas()
     s <- selected(); ms <- setdiff(todo, s)
     req(length(todo))
-    if (a$action == "drop") req(length(s))
     d <- data()
     g <- vgroups(d)
     switch(a$action,
@@ -346,21 +345,31 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         set_sets_hidden(ms, FALSE)
       },
       drop = {
-        session$userData$drop_many <- s
-        showModal(modalDialog(title = "Eliminar variables", easyClose = TRUE,
-          p(length(s), if (length(s) == 1) " variable dejará" else " variables dejarán", " de estar en los datos: ",
-            tags$strong(paste(utils::head(s, 8), collapse = ", ")), if (length(s) > 8) "…", "."),
-          p(class = "c-hint", "Si solo quieres que no aparezcan en las listas de los análisis, usa «Ocultar». ",
-            "Puedes recuperarlas quitando este paso del historial."),
+        quitar <- sub("^mr:", "", ms)
+        nc <- length(quitar)
+        session$userData$drop_many <- list(vars = s, sets = quitar)
+        showModal(modalDialog(easyClose = TRUE,
+          title = paste("Eliminar", if (!nc) "variables" else
+            paste0(if (length(s)) "variables y ", if (nc == 1) "conjunto" else "conjuntos")),
+          if (length(s)) p(length(s), if (length(s) == 1) " variable dejará" else " variables dejarán", " de estar en los datos: ",
+            tags$strong(paste(utils::head(s, 8), collapse = ", "), .noWS = "after"), paste0(if (length(s) > 8) "…", ".")),
+          if (nc) p(if (nc == 1) "Se quitará el conjunto " else paste0("Se quitarán ", nc, " conjuntos: "),
+            tags$strong(paste0("m.", utils::head(quitar, 8), collapse = ", "), .noWS = "after"),
+            paste0(if (nc > 8) "…", ". Las variables que ", if (nc == 1) "lo" else "los", " forman no se borran",
+                   if (length(s)) ", salvo las que hayas marcado", ".")),
+          p(class = "c-hint", if (length(s)) "Si solo quieres que no aparezcan en las listas de los análisis, usa «Ocultar». ",
+            "Se puede recuperar quitando ", if (nc + (length(s) > 0) == 1) "este paso" else "estos pasos", " del historial."),
           footer = tagList(modalButton("Cancelar"), actionButton(ns("drop_many_ok"), "Eliminar", class = "btn-danger-c"))))
       })
   })
 
   observeEvent(input$drop_many_ok, {
-    s <- session$userData$drop_many
+    x <- session$userData$drop_many
     removeModal()
-    req(length(s))
-    if (ctx$add_step(list(op = "drop", vars = s)) && isTRUE(sel() %in% s)) sel(NULL)
+    req(length(x$vars) || length(x$sets))
+    # primero los conjuntos: al eliminar variables, uno puede quedarse sin ellas y desaparecer solo
+    for (n in intersect(x$sets, names(mrsets(data())))) ctx$add_step(list(op = "mrset_drop", name = n))
+    if (length(x$vars) && ctx$add_step(list(op = "drop", vars = x$vars)) && isTRUE(sel() %in% x$vars)) sel(NULL)
   })
 
   # Grupos ---------------------------------------------------------------------------------------

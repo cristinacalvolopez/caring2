@@ -107,7 +107,7 @@ explain_explore <- function(d, spec, r) {
     mr = ex_p("En una pregunta de respuesta múltiple cada caso puede marcar varias opciones. <strong>% de casos</strong> es la parte de los casos que ",
               "marca cada opción (suma más de 100%); <strong>% de respuestas</strong> reparte el total de marcas (suma 100%)."),
     mrcat = ex_p("Para cada grupo, el porcentaje de casos que marca cada opción; las columnas suman más de 100% porque se pueden marcar varias. ",
-                 "Los asteriscos señalan las opciones cuyo porcentaje cambia entre grupos más de lo que cabría esperar por azar."),
+                 "Los asteriscos de una casilla señalan que el porcentaje de ese grupo difiere más de lo que cabría esperar por azar."),
     mrmr = ex_p("Cada fila es una opción del primer conjunto y cada columna, una del segundo. La casilla es el porcentaje de los casos que marcan la opción de la fila ",
                 "y también la de la columna; las filas suman más de 100% porque se pueden marcar varias. La fila <strong>Total</strong> es el porcentaje de todos los casos que marca cada opción de las columnas."),
     mrnum = ex_p("Para cada opción, el resumen de la variable numérica entre los casos que la marcan: número de casos (<strong>n</strong>), <strong>media</strong>, ",
@@ -148,8 +148,10 @@ explain_explore <- function(d, spec, r) {
     numnum = ex_p("La columna <strong>p</strong> indica si cada correlación es estadísticamente significativa (menor que 0,05). ",
                   "Una correlación no implica causa: solo que las variables varían juntas."),
     catcat3 = , numcat3 = , tres = explain_tres(spec, r),
-    mrcat = ex_p("Para cada opción se compara, con una prueba χ², el porcentaje que la marca en cada grupo: * p < 0,05, ** p < 0,01, *** p < 0,001."),
-    mrnum = ex_p("Para cada opción se compara, con una prueba t (regresión), la media de quienes la marcan con la de quienes no: * p < 0,05, ** p < 0,01, *** p < 0,001."),
+    mrcat = ex_p("En cada casilla se compara, con una prueba t, el porcentaje de ese grupo con el de los demás grupos juntos (o con el ",
+                 "total, si así se elige): * p < 0,05, ** p < 0,01, *** p < 0,001; en naranja, por encima, y en azul, por debajo."),
+    mrnum = ex_p("Para cada opción se compara, con una prueba t, la media de quienes la marcan con la de quienes no (o con la del total, ",
+                 "si así se elige): * p < 0,05, ** p < 0,01, *** p < 0,001; en naranja, por encima, y en azul, por debajo."),
     NULL)
   tagList(
     ex_sec("Qué se analiza", que, if (!k %in% c("num", "numnum")) ex_orden(spec)),

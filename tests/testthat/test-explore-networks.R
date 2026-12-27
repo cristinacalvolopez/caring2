@@ -352,6 +352,6 @@ test_that("tabla cruzada: porcentajes verticales, horizontales y totales, en amb
   expect_equal(t$table$Total[t$table[[1]] == "Total"], "100,0%")
 
   rc <- explore_two(d, "internet", "educacion", pct = "col", counts = TRUE)
-  expect_match(rc$table[1, 2], "^[0-9]+,[0-9]% \\([0-9]+\\)$")
+  expect_match(rc$table[1, 2], "^[0-9]+,[0-9]% \\([0-9]+\\)\\**$")      # con sus asteriscos, si los tiene
   expect_false("n" %in% rc$table[[1]])
 })

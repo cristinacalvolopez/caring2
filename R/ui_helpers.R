@@ -142,6 +142,10 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
   sig_txt <- attr(df, "sig_texto", exact = TRUE)
   sig_ast <- isTRUE(attr(df, "sig_ast", exact = TRUE))
   inter <- attr(df, "inter_celdas", exact = TRUE)           # interacción (bloque «Todos»): cruces, o cursiva
+  # las columnas con asteriscos se dibujan en dos (el número y, pegadas, sus marcas): el título abarca las dos
+  doble <- seq_along(nm) %in% columnas_marcadas(df)
+  ancho <- 1L + doble
+  abarca <- function(desde, hasta) sum(ancho[desde:hasta])
   # cabecera de dos filas (tabla amplia de cruces): arriba la variable de columna, combinada sobre sus categorías.
   # Con variable de control, una fila más encima con sus categorías
   thead <- if (!is.null(sup) && nrow(sup)) {
@@ -152,17 +156,18 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
       if (!nzchar(sup$texto[k])) {
         cubierta[j:sup$hasta[k]] <<- TRUE
         tags$th(rowspan = 2, class = clase("num", "tot", if (inicio[j]) "bloque"), nm[j])
-      } else tags$th(colspan = sup$hasta[k] - j + 1, class = clase("gh", if (inicio[j]) "bloque"), sup$texto[k])
+      } else tags$th(colspan = abarca(j, sup$hasta[k]), class = clase("gh", if (inicio[j]) "bloque"), sup$texto[k])
     })
     primera <- tags$th(rowspan = filas, nm[1])
-    abajo <- tags$tr(lapply(seq_len(ncol(df))[-1][!cubierta[-1]], function(j) tags$th(class = clase("num", if (inicio[j]) "bloque"), nm[j])))
+    abajo <- tags$tr(lapply(seq_len(ncol(df))[-1][!cubierta[-1]], function(j)
+      tags$th(colspan = if (doble[j]) 2, class = clase("num", if (doble[j]) "par", if (inicio[j]) "bloque"), nm[j])))
     if (is.null(ctl)) tags$thead(tags$tr(primera, medio), abajo)
     else tags$thead(
-      tags$tr(primera, lapply(seq_len(nrow(ctl)), function(k) tags$th(colspan = ctl$hasta[k] - ctl$desde[k] + 1, class = "gh bloque",
+      tags$tr(primera, lapply(seq_len(nrow(ctl)), function(k) tags$th(colspan = abarca(ctl$desde[k], ctl$hasta[k]), class = "gh bloque",
                                                                       ctl$texto[k]))),
       tags$tr(medio), abajo)
   } else {
-    tags$thead(tags$tr(lapply(seq_along(df), function(j) tags$th(class = if (es_num[j]) "num",
+    tags$thead(tags$tr(lapply(seq_along(df), function(j) tags$th(colspan = if (doble[j]) 2, class = clase(if (es_num[j]) "num", if (doble[j]) "par"),
       # las cabeceras de varias líneas (grupos de la nube de puntos) llevan saltos también en los informes
       utils::head(unlist(lapply(strsplit(names(df)[j], "\n", fixed = TRUE)[[1]], function(x) list(x, tags$br())), recursive = FALSE), -1)))))
   }
@@ -171,7 +176,7 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
     tags$tbody(lapply(seq_len(nrow(df)), function(i) {
       if (i %in% cabeceras) {
         v <- as.character(df[i, 1])
-        return(tags$tr(class = "grp", tags$td(colspan = ncol(df), if (is.na(v)) "" else v)))
+        return(tags$tr(class = "grp", tags$td(colspan = sum(ancho), if (is.na(v)) "" else v)))
       }
       tags$tr(class = if ((total_last && i == nrow(df)) || isTRUE(as.character(df[i, 1]) %in% c("Total", "n", "Casos (n)"))) "total",
               lapply(seq_along(df), function(j) {
@@ -179,18 +184,19 @@ html_table <- function(df, num_cols = NULL, total_last = FALSE) {
                 k <- if (!is.null(sig) && j > 1) sig[i, j] else 0L
                 h <- if (!is.null(inter) && j > 1) inter[i, j] else 0L
                 niveles <- c("0,05", "0,01", "0,001")
-                tags$td(class = clase(if (es_num[j]) "num", if (es_total[j]) "tot", if ((k != 0 || h != 0) && !sig_ast) "sig",
-                                      if (inicio[j]) "bloque"),
-                        title = if (k != 0) paste0("Por ", if (k > 0) "encima " else "debajo ", sig_txt %||% "de la referencia",
-                                                   " (p < ", niveles[abs(k)], ")")
-                                else if (h != 0) paste0("El exceso o defecto de esta casilla no es igual en todas las categorías de «",
-                                                        attr(df, "inter_texto", exact = TRUE), "» (p < ", niveles[h], ")"),
-                        if (is.na(v)) "" else if (k != 0 && sig_ast) tagList(sub("[*]+$", "", v), tags$span(
-                          class = "ast", style = paste0("font-weight:700;color:", cruces_colores[[if (k > 0) "arriba" else "abajo"]]),
-                          strrep("*", abs(k))))
-                        else if (h != 0 && sig_ast) tagList(sub("†+$", "", v), tags$span(
-                          class = "daga", style = paste0("font-weight:700;color:", cruces_color_inter), strrep("†", h)))
-                        else v)
+                clases <- clase(if (es_num[j]) "num", if (es_total[j]) "tot", if ((k != 0 || h != 0) && !sig_ast) "sig",
+                                if (doble[j]) "con-ast", if (inicio[j]) "bloque")
+                titulo <- if (k != 0) paste0("Por ", if (k > 0) "encima " else "debajo ", sig_txt %||% "de la referencia",
+                                             " (p < ", niveles[abs(k)], ")")
+                          else if (h != 0) paste0("El exceso o defecto de esta casilla no es igual en todas las categorías de «",
+                                                  attr(df, "inter_texto", exact = TRUE), "» (p < ", niveles[h], ")")
+                marca <- if (is.na(v) || !sig_ast) NULL
+                  else if (k != 0) tags$span(class = "ast", style = paste0("font-weight:700;color:", cruces_colores[[if (k > 0) "arriba" else "abajo"]]),
+                                             strrep("*", abs(k)))
+                  else if (h != 0) tags$span(class = "daga", style = paste0("font-weight:700;color:", cruces_color_inter), strrep("†", h))
+                txt <- if (is.na(v)) "" else if (is.null(marca)) v else sin_marcas(v)
+                if (!doble[j]) return(tags$td(class = clases, title = titulo, if (is.null(marca)) txt else tagList(txt, marca)))
+                tagList(tags$td(class = clases, title = titulo, txt), tags$td(class = "col-ast", title = titulo, marca))
               }))
     }))
   )

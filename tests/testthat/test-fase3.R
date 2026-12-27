@@ -7,7 +7,7 @@ test_that("tablas de tres variables (categóricas)", {
   expect_setequal(setdiff(r$table[[1]], ""), levels(d$genero))
   # cada bloque coincide con la tabla de dos variables de ese grupo
   muj <- subset_rows(d, !is.na(d$genero) & d$genero == "Mujer")
-  dos <- explore_two(muj, "internet", "educacion")$table
+  dos <- explore_two(muj, "internet", "educacion", asteriscos = "no")$table   # los bloques no llevan asteriscos
   bloque <- r$table[seq_len(nrow(dos)), -1]
   expect_equal(unname(as.matrix(bloque)), unname(as.matrix(dos)))
   expect_match(r$stats, "2 grupos|de 2 grupos")

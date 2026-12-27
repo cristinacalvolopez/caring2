@@ -97,8 +97,8 @@ test_that("Explorar: frecuencias y cruce con una categórica", {
   c2 <- explore_mr_cat(d, "mr:medios", "grupo_edad", weight = NULL)
   expect_true(all(c("18-34", "35+", "Total") %in% names(c2$table)))
   expect_equal(tail(c2$table[[1]], 1), "Casos (n)")
-  expect_match(c2$table[[1]][4], "\\*")                                                  # Redes sociales difiere por edad
-  expect_match(c2$stats, "difieren")
+  expect_true(all(grepl("%[*]+$", unlist(c2$table[4, c("18-34", "35+")]))))              # Redes sociales difiere por edad
+  expect_match(c2$stats, "difiere del resto de los grupos")
   for (ch in chart_choices("mrcat")) {
     f <- tempfile(fileext = ".png")
     suppressMessages(save_plot_png(explore_mr_cat(d, "mr:medios", "sexo", chart = ch)$plot, f))
@@ -122,9 +122,9 @@ test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
   expect_equal(nrow(r$table), 6)
   expect_equal(tail(r$table[[1]], 1), "Total")
   expect_true(all(c("n", "Media", "Mediana", "Desv. típica") %in% names(r$table)))
-  media <- function(o) as.numeric(sub(",", ".", r$table$Media[grepl(o, r$table[[1]])]))
+  media <- function(o) as.numeric(sub(",", ".", sin_marcas(r$table$Media[grepl(o, r$table[[1]])])))
   expect_lt(media("Redes sociales"), media("Televisión"))
-  expect_match(r$table[[1]][4], "\\*")                                                    # la diferencia de edad es significativa
+  expect_match(r$table$Media[4], "\\*")                                                    # la diferencia de edad es significativa
   for (ch in chart_choices("mrnum")) {
     f <- tempfile(fileext = ".png")
     suppressMessages(save_plot_png(explore_mr_num(d, "mr:medios", "edad", chart = ch)$plot, f))
@@ -139,7 +139,7 @@ test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
   expect_equal(tail(r2$table[[1]], 1), "Total")
   # cada casilla es un porcentaje (entre 0 y 100%) y sin huecos
   celdas <- unlist(r2$table[-c(1, ncol(r2$table))][-nrow(r2$table), ])
-  p <- as.numeric(sub(",", ".", sub("%", "", celdas)))
+  p <- as.numeric(sub(",", ".", sub("%\\**$", "", celdas)))     # sin los asteriscos de las casillas
   expect_false(anyNA(p)); expect_true(all(p >= 0 & p <= 100))
   for (ch in chart_choices("mrmr")) {
     f <- tempfile(fileext = ".png")

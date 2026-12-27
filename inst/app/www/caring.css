@@ -584,6 +584,10 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 
 /* Tabla amplia de cruces: cabecera de dos filas, primera columna fija al desplazar */
 .c-table td.sig { font-style: italic; }
+/* con asteriscos: el número, a la derecha, y sus marcas en su propia columna, a la izquierda y sin hueco */
+.c-table td.con-ast { padding-right: 0 !important; }
+.c-table td.col-ast { padding-left: 0 !important; width: 1%; }
+.c-table th.par { text-align: center; }
 .c-table th.gh { text-align: center; border-left: 1px solid #fff; border-bottom: 1px solid #fff; }
 .c-table.c-wide th, .c-table.c-wide td { white-space: nowrap; }
 .c-table.c-wide td:first-child { white-space: normal; }

@@ -642,10 +642,7 @@ cruces_estructura <- function(cubo, estadistico = "pct_col", ponderado = cubo$po
     # (vertical u horizontal), y en las frecuencias no se marca nada
     total <- identical(asteriscos, "total")
     ast <- if (dos && !identical(asteriscos, "no") && !(total && estadistico == "n")) {
-      lapply(crs, function(cr) con_signo(
-        if (estadistico == "pct_tot") cruces_haberman(cr, pond)
-        else if (total && horiz) cruces_t_filas(cr, pond)
-        else cruces_t_casillas(cr, tot, bfila, pond, asteriscos)))
+      lapply(crs, cruces_marcas_casillas, estadistico = estadistico, asteriscos = asteriscos, tot = tot, bfila = bfila, pond = pond)
     }
     daga <- if (de_inter && !identical(asteriscos, "no")) lapply(cols, function(cv) interaccion(b$var, cv)$cel)
     for (i in seq_along(b$niveles)) {
@@ -739,6 +736,94 @@ con_signo <- function(r) {
   s
 }
 
+# Las marcas (asteriscos con signo) de las casillas de un cruce. «Sobre el total», residuos de Haberman sea cual sea la
+# referencia; en las demás vistas, cada casilla frente al «resto» o al «total» (con el total, los % horizontales van por filas).
+cruces_marcas_casillas <- function(cr, estadistico, asteriscos, tot, bfila, pond) {
+  con_signo(if (estadistico == "pct_tot") cruces_haberman(cr, pond)
+            else if (identical(asteriscos, "total") && estadistico == "pct_row") cruces_t_filas(cr, pond)
+            else cruces_t_casillas(cr, tot, bfila, pond, asteriscos))
+}
+
+# Con qué se ha comparado cada casilla, para decirlo en la nota y al pasar el ratón
+cruces_sig_texto <- function(estadistico, asteriscos) {
+  if (identical(estadistico, "pct_tot")) "de lo esperado sin asociación"
+  else if (identical(asteriscos, "total")) "del total" else "del resto de las columnas"
+}
+
+# Anota las marcas en una tabla de una variable por otra (las de «Dos variables» con una sola a cada lado), como las de las
+# tablas amplias. `m`: asteriscos con signo (−3 a 3) de las casillas `filas` × `columnas` de `tab`.
+marcar_tabla <- function(tab, m, filas, columnas, estadistico, asteriscos, simbolos = NULL, texto = NULL) {
+  m <- matrix(as.integer(m), length(filas), length(columnas))
+  if (!any(m != 0)) return(tab)
+  sig <- matrix(0L, nrow(tab), ncol(tab))
+  sig[filas, columnas] <- m
+  con_ast <- estadistico %in% (if (is.null(simbolos)) cruces_vistas_ast else simbolos)   # character(0): en ninguna
+  if (con_ast) {
+    for (j in columnas) tab[[j]] <- paste0(tab[[j]], strrep("*", abs(sig[, j])))
+    attr(tab, "col_ast") <- seq_along(tab) %in% columnas
+  }
+  attr(tab, "sig_celdas") <- sig
+  attr(tab, "sig_texto") <- texto %||% cruces_sig_texto(estadistico, asteriscos)
+  attr(tab, "sig_ast") <- con_ast
+  tab
+}
+
+# Columnas propias para las marcas -------------------------------------------------------------------------------
+# Con asteriscos (o las cruces de la interacción), cada columna que puede llevarlos se dibuja en dos: el número, alineado
+# a la derecha, y pegada a él la de las marcas, alineada a la izquierda (como en el Excel); el título abarca las dos. En los
+# datos de la tabla siguen juntos («51,2%**»): solo se parten al dibujarla.
+
+# Cuáles se parten: las que pueden llevar marcas (attr "col_ast"), tengan o no alguna; los resultados guardados antes no
+# lo dicen, y son las que tienen alguna.
+columnas_marcadas <- function(tab) {
+  marcas <- compact(list(attr(tab, "sig_celdas", exact = TRUE), attr(tab, "inter_celdas", exact = TRUE)))
+  if (!isTRUE(attr(tab, "sig_ast", exact = TRUE)) || !length(marcas)) return(integer())
+  cols <- attr(tab, "col_ast", exact = TRUE) %||% Reduce(`|`, lapply(marcas, function(m) colSums(m != 0) > 0))
+  which(unname(cols))
+}
+
+# El texto de una casilla sin las marcas que lleva detrás
+sin_marcas <- function(v) sub("([*]+|†+)$", "", v)
+
+# La tabla con esas columnas ya partidas, para las exportaciones (flextable y Excel). La de las marcas repite el nombre de la
+# suya; attr "col_marcas" las señala. Sin columnas que partir, la tabla tal cual.
+tabla_desdoblada <- function(tab) {
+  marc <- columnas_marcadas(tab)
+  if (!length(marc)) return(tab)
+  a <- function(n) attr(tab, n, exact = TRUE)
+  ancho <- 1L + seq_along(tab) %in% marc
+  origen <- rep(seq_along(tab), ancho)                         # de qué columna sale cada una
+  de_marcas <- duplicated(origen)
+  ini <- cumsum(c(1L, ancho[-length(ancho)]))                  # dónde empieza ahora cada columna
+  marcas <- matrix("", nrow(tab), ncol(tab))
+  for (n in c("sig_celdas", "inter_celdas")) if (!is.null(m <- a(n))) {
+    marcas[m != 0] <- strrep(if (n == "sig_celdas") "*" else "†", abs(m[m != 0]))
+  }
+  cols <- lapply(seq_along(origen), function(k) {
+    j <- origen[k]
+    if (de_marcas[k]) return(marcas[, j])
+    v <- as.character(tab[[j]])
+    ifelse(marcas[, j] != "", sin_marcas(v), v)
+  })
+  out <- as.data.frame(stats::setNames(cols, paste0("c", seq_along(cols))), stringsAsFactors = FALSE)
+  names(out) <- names(tab)[origen]
+  tramos <- function(t) {
+    if (is.null(t)) return(NULL)
+    t$hasta <- ini[t$hasta] + ancho[t$hasta] - 1L
+    t$desde <- ini[t$desde]
+    t
+  }
+  attr(out, "cab_superior") <- tramos(a("cab_superior"))
+  attr(out, "cab_control") <- tramos(a("cab_control"))
+  for (n in c("cabeceras", "roles", "sig_ast", "cifras")) attr(out, n) <- a(n)
+  for (n in c("sig_celdas", "inter_celdas")) if (!is.null(a(n))) {
+    m <- a(n)[, origen, drop = FALSE]; m[, !de_marcas] <- 0L
+    attr(out, n) <- m
+  }
+  attr(out, "col_marcas") <- de_marcas
+  out
+}
+
 # Colores de los asteriscos (naranja y azul: se distinguen con los daltonismos más comunes).
 cruces_colores <- c(arriba = "#B45309", abajo = "#0B63B0")
 cruces_color_inter <- "#6D28D9"                  # las cruces de la interacción: no tienen dirección
@@ -788,13 +873,13 @@ cruces_tabla <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
   con_filas <- Filter(function(b) b$tipo != "num" || e$estadistico %in% c("pct_col", "n"), cubo$filas)
   attr(tab, "bloques") <- unname(vapply(con_filas, function(b) b$var, ""))
   attr(tab, "col_vars") <- c("", e$col_vars)
+  attr(tab, "cifras") <- TRUE                                  # todo lo que no es la etiqueta: cifras, a la derecha
   # casillas que difieren de la referencia: de -3 a 3 (asteriscos de significación, con el signo de la diferencia)
   marcas <- function(que) do.call(rbind, lapply(e$filas, function(f) c(0L, if (is.null(f[[que]])) rep(0L, length(f$valores)) else as.integer(f[[que]]))))
   sig <- marcas("estrellas")
   if (any(sig != 0)) {
     attr(tab, "sig_celdas") <- sig
-    attr(tab, "sig_texto") <- if (identical(e$estadistico, "pct_tot")) "de lo esperado sin asociación"
-                              else if (identical(e$asteriscos, "total")) "del total" else "del resto de las columnas"
+    attr(tab, "sig_texto") <- cruces_sig_texto(e$estadistico, e$asteriscos)
     attr(tab, "sig_ast") <- e$con_ast
   }
   # casillas del bloque «Todos» en las que la relación no es igual en todas las categorías de control (1 a 3)
@@ -804,6 +889,8 @@ cruces_tabla <- function(cubo, estadistico = "pct_col", ponderado = cubo$pondera
     attr(tab, "inter_texto") <- e$control_inter
     attr(tab, "sig_ast") <- e$con_ast
   }
+  # con asteriscos, todas las columnas de categorías llevan la suya para las marcas (los Total no se marcan)
+  if (e$con_ast && (any(sig != 0) || any(daga != 0))) attr(tab, "col_ast") <- !seq_along(tab) %in% c(1L, e$tot_cols + 1L)
   tab
 }
 

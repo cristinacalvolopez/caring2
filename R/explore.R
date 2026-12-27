@@ -430,12 +430,13 @@ export_super_xlsx <- function(r, file, pal = NULL) {
 
 # Dos variables -------------------------------------------------------------------------
 
-explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, counts = FALSE) {
+explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, counts = FALSE, asteriscos = "resto",
+                        simbolos = NULL) {
   need_var(d, v1); need_var(d, v2)
   x <- d[[v1]]; y <- d[[v2]]
-  if (is.factor(x) && is.factor(y)) return(explore_catcat(d, v1, v2, weight, pct, chart, counts))
-  if (is.numeric(x) && is.factor(y)) return(explore_numcat(d, v1, v2, weight, chart))
-  if (is.factor(x) && is.numeric(y)) return(explore_numcat(d, v2, v1, weight, chart))
+  if (is.factor(x) && is.factor(y)) return(explore_catcat(d, v1, v2, weight, pct, chart, counts, asteriscos, simbolos))
+  if (is.numeric(x) && is.factor(y)) return(explore_numcat(d, v1, v2, weight, chart, asteriscos, simbolos))
+  if (is.factor(x) && is.numeric(y)) return(explore_numcat(d, v2, v1, weight, chart, asteriscos, simbolos))
   if (is.numeric(x) && is.numeric(y)) return(explore_numnum(d, v1, v2, weight, chart))
   stop("No se puede cruzar una variable de texto. Cambia su tipo en el paso Datos.")
 }
@@ -444,7 +445,7 @@ explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, cou
 #   pct = "col": porcentajes verticales (cada columna suma 100%)
 #   pct = "row": porcentajes horizontales (cada fila suma 100%)
 #   pct = "total": sobre el total de casos
-explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
+explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE, asteriscos = "resto", simbolos = NULL) {
   w <- weights_of(d, weight)
   ok <- !is.na(d[[v1]]) & !is.na(d[[v2]])
   sin_na <- function(f) factor(as.character(f), levels = levels(f)[!is.na(levels(f))], ordered = is.ordered(f))
@@ -474,12 +475,21 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
   tab <- cbind(stats::setNames(data.frame(rownames(m), check.names = FALSE), var_label(d, v1)),
                as.data.frame(m, check.names = FALSE, stringsAsFactors = FALSE))
   rownames(tab) <- NULL
+  attr(tab, "cifras") <- TRUE
+  if (!identical(asteriscos, "no") && n > 0) {            # casillas que difieren, como en las tablas amplias
+    pond <- !is.null(weight) && nzchar(weight)
+    cr <- cruces_calcular(dd, "a", "b", weight = if (pond) "w")$filas$a$cruces$b
+    est <- switch(pct, col = "pct_col", row = "pct_row", "pct_tot")
+    tab <- marcar_tabla(tab, cruces_marcas_casillas(cr, est, asteriscos, rs, n, pond), seq_len(nrow(ct)), 1L + seq_len(ncol(ct)),
+                        est, asteriscos, simbolos)
+  }
   test <- chisq_w(dd$a, dd$b, if (!is.null(weight) && nzchar(weight)) dd$w)
   cv <- test$v
   stats_txt <- paste0(chisq_txt(test), " · ", p_txt(test$p),
                       " · V de Cramér = ", fmt_num(cv), ". Asociación ", strength(cv), " y ", signif_text(test$p), ".")
   if (isTRUE(test$weighted)) stats_txt <- paste(stats_txt, "Con datos ponderados, la p sale de la corrección de Rao-Scott.")
   if (any(test$expected < 5)) stats_txt <- paste(stats_txt, "Atención: hay casillas con menos de 5 casos esperados.")
+  stats_txt <- paste(c(stats_txt, leyenda_marcas(tab)), collapse = " ")
 
   pd <- as.data.frame(as.table(prop))
   names(pd) <- c("a", "b", "pct")
@@ -500,7 +510,7 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE) {
        table = tab, stats = stats_txt, plot = p)
 }
 
-explore_numcat <- function(d, vn, vc, weight, chart = NULL) {
+explore_numcat <- function(d, vn, vc, weight, chart = NULL, asteriscos = "resto", simbolos = NULL) {
   w <- weights_of(d, weight)
   ok <- !is.na(d[[vn]]) & !is.na(d[[vc]])
   x <- d[[vn]][ok]; g <- droplevels(d[[vc]][ok]); ww <- w[ok]
@@ -512,6 +522,16 @@ explore_numcat <- function(d, vn, vc, weight, chart = NULL) {
                `Desv. típica` = fmt_num(wsd(x[s], ww[s])), check.names = FALSE)
   }))
   names(tab)[1] <- var_label(d, vc)
+  attr(tab, "cifras") <- TRUE
+  if (!identical(asteriscos, "no") && nlevels(g) > 1) {    # la media de cada grupo frente al resto o al total (prueba t)
+    pond <- !is.null(weight) && nzchar(weight)
+    b <- cruces_calcular(data.frame(x = x, g = g, w = ww), "x", "g", weight = if (pond) "w")$filas$x
+    est <- con_signo(cruces_t_medias(b$cruces$g, b$total, pond, asteriscos))
+    est <- est[match(levels(g), names(est))]
+    est[is.na(est)] <- 0
+    tab <- marcar_tabla(tab, est, seq_len(nlevels(g)), 3L, "pct_col", asteriscos, simbolos,
+                        texto = if (identical(asteriscos, "total")) "del total" else "del resto de los grupos")
+  }
   fit <- tryCatch(stats::lm(x ~ g, weights = ww), error = function(e) NULL)
   stats_txt <- "No se ha podido calcular la prueba."
   a <- NULL
@@ -522,6 +542,7 @@ explore_numcat <- function(d, vn, vc, weight, chart = NULL) {
                         " · ", p_txt(a[1, "Pr(>F)"]), " · η² = ", fmt_num(eta2, 3),
                         ". Diferencia de medias ", signif_text(a[1, "Pr(>F)"]), ".")
   }
+  stats_txt <- paste(c(stats_txt, leyenda_marcas(tab)), collapse = " ")
   pd <- data.frame(x = x, g = con_orden_color(g, d[[vc]]), w = ww)
   ch <- pick_chart(chart, "numcat")
   p <- plot_numcat(pd, ch, var_label(d, vc), var_label(d, vn))
@@ -560,6 +581,7 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
   fin <- !isFALSE(spec$finales)                 # NS/NC, Otros… al final: activado salvo que se desmarque
   ord <- isTRUE(spec$ordinales)                 # las ordinales solo se reordenan si se pide
   d <- anotar_colores(d, c(v1, v2, spec$v3))    # cada categoría conserva su color aunque cambie de sitio
+  ast <- spec$asteriscos %||% "resto"           # casillas que difieren: con qué se comparan, o «no»
   if (identical(spec$mode, "three")) return(explore_tres(d, spec, cubo))     # tabla amplia con variable de control
   if (identical(spec$mode, "two") && (length(spec$filas) > 1 || length(spec$columnas) > 1)) {
     # varias variables en filas y/o columnas: tabla amplia (sin gráfico)
@@ -572,17 +594,21 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
     if (identical(v1, v2)) stop("Elige dos variables distintas.")
     if (startsWith(v1, "mr:") || startsWith(v2, "mr:")) {
       if (startsWith(v1, "mr:") && startsWith(v2, "mr:")) {
-        return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin))
+        return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin,
+                             asteriscos = ast, simbolos = spec$simbolos))
       }
       set <- if (startsWith(v1, "mr:")) v1 else v2
       otra <- if (startsWith(v1, "mr:")) v2 else v1
       need_var(d, otra)
-      if (is.numeric(d[[otra]])) return(explore_mr_num(d, set, otra, weight = w, chart = spec$chart, orden = orden, finales = fin))
+      if (is.numeric(d[[otra]])) return(explore_mr_num(d, set, otra, weight = w, chart = spec$chart, orden = orden, finales = fin,
+                                                       asteriscos = ast, simbolos = spec$simbolos))
       d <- reordenar_categorias(d, otra, w, orden, fin, ord)
-      return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin))
+      return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin,
+                            asteriscos = ast, simbolos = spec$simbolos))
     }
     d <- reordenar_categorias(d, c(v1, v2), w, orden, fin, ord)
-    return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts)))
+    return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts),
+                       asteriscos = ast, simbolos = spec$simbolos))
   }
   if (length(spec$vars) > 1) {
     return(explore_super(d, spec$vars, weight = w, orden = orden, finales = fin, ordinales = ord,
@@ -631,6 +657,12 @@ table_colors <- function(pal = NULL) {
 
 flextable_caring <- function(tab, pal = NULL) quiet_ft({
   tc <- table_colors(pal)
+  # las tablas de cifras (cruces), con los números a la derecha, como en pantalla
+  derecha <- isTRUE(attr(tab, "cifras", exact = TRUE)) || !is.null(attr(tab, "cab_superior", exact = TRUE)) ||
+    !is.null(attr(tab, "sig_celdas", exact = TRUE))
+  entera <- tab
+  tab <- tabla_desdoblada(tab)                               # las marcas, en su propia columna
+  marcas_cols <- which(attr(tab, "col_marcas", exact = TRUE) %||% logical())
   sup <- attr(tab, "cab_superior", exact = TRUE)
   orig <- names(tab)
   if (anyDuplicated(orig)) names(tab) <- paste0("c", seq_along(tab))       # flextable no admite nombres repetidos («Sí» en dos variables)
@@ -649,6 +681,18 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
     ft <- flextable::merge_v(ft, j = c(1, sup$desde[!nzchar(sup$texto)]), part = "header")
     ft <- flextable::align(ft, align = "center", part = "header")
     ft <- flextable::align(ft, j = 1, align = "left", part = "header")
+  }
+  if (derecha && ncol(tab) > 1) {
+    ft <- flextable::align(ft, j = seq_len(ncol(tab))[-1], align = "right", part = "body")
+    if (is.null(sup)) ft <- flextable::align(ft, j = seq_len(ncol(tab))[-1], align = "right", part = "header")
+  }
+  if (length(marcas_cols)) {                                  # el título abarca el número y sus marcas, que van sin hueco
+    fila <- flextable::nrow_part(ft, "header")
+    for (k in marcas_cols) ft <- flextable::merge_at(ft, i = fila, j = c(k - 1L, k), part = "header")
+    ft <- flextable::align(ft, i = fila, j = marcas_cols - 1L, align = "center", part = "header")
+    ft <- flextable::align(ft, j = marcas_cols, align = "left", part = "body")
+    ft <- flextable::padding(ft, j = marcas_cols - 1L, padding.right = 0, part = "body")
+    ft <- flextable::padding(ft, j = marcas_cols, padding.left = 0, part = "body")
   }
   ft <- flextable::font(ft, fontname = "Arial", part = "all")
   ft <- flextable::fontsize(ft, size = 10, part = "all")
@@ -692,6 +736,10 @@ flextable_caring <- function(tab, pal = NULL) quiet_ft({
     } else flextable::italic(ft, i = i, j = j, part = "body")
   }
   ft <- flextable::autofit(ft)
+  if (length(marcas_cols)) {      # autofit no cuenta los títulos combinados: cada pareja ocupa lo que su columna sin partir
+    w <- anchos_partidos(entera, texto_columnas(entera) + 17.2, 10, 5) / 72      # márgenes y la holgura de autofit
+    ft <- flextable::width(ft, j = seq_along(w), width = w)
+  }
   ft
 })
 
@@ -737,7 +785,8 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
 }
 
 # Conjunto (en filas) según una variable categórica (en columnas): % de casos de cada grupo.
-explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE) {
+explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE,
+                           asteriscos = "resto", simbolos = NULL) {
   s <- mr_find(d, id)
   need_var(d, vc)
   if (!is.factor(d[[vc]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica.")
@@ -758,39 +807,44 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   n_og <- por_grupo(X)
   pct <- n_og / por_grupo(E * 1)
   tot <- colSums(X * ww) / colSums(E * ww)
-  # prueba χ² de cada opción (marcada / no marcada) frente a los grupos
-  p_opt <- vapply(seq_len(ncol(X)), function(j) {
-    si <- E[, j]; gj <- droplevels(g[si])
-    if (length(unique(X[si, j])) < 2 || nlevels(gj) < 2) return(NA_real_)
-    chisq_w(factor(X[si, j], levels = 0:1), gj, if (!is.null(weight) && nzchar(weight)) ww[si])$p
-  }, numeric(1))
-  marca <- ifelse(is.na(p_opt), "", ifelse(p_opt < 0.001, " ***", ifelse(p_opt < 0.01, " **", ifelse(p_opt < 0.05, " *", ""))))
   cell <- function(pr, n) if (counts) paste0(fmt_pct(pr), " (", fmt_int(round(n)), ")") else fmt_pct(pr)
-  tabm <- matrix(cell(pct, n_og), nrow = nrow(pct), dimnames = list(paste0(rownames(pct), marca), colnames(pct)))
+  tabm <- matrix(cell(pct, n_og), nrow = nrow(pct), dimnames = list(rownames(pct), colnames(pct)))
   tabm <- cbind(tabm, Total = cell(tot, colSums(X * ww)))
   tabm <- rbind(tabm, `Casos (n)` = fmt_int(round(c(casos_g, sum(ww)))))
   tab <- cbind(stats::setNames(data.frame(rownames(tabm), check.names = FALSE), mr_label(s)),
                as.data.frame(tabm, check.names = FALSE, stringsAsFactors = FALSE))
   rownames(tab) <- NULL
+  attr(tab, "cifras") <- TRUE
+  if (!identical(asteriscos, "no")) {       # casillas que difieren: el % de cada grupo, con la misma prueba que la tabla amplia
+    pond <- !is.null(weight) && nzchar(weight)
+    b <- cruces_calcular(d, paste0("mr:", s$name), vc, weight = if (pond) weight)$filas[[1]]
+    sfx <- if (pond) "_w" else "_sp"
+    est <- cruces_marcas_casillas(b$cruces[[1]], "pct_col", asteriscos, b[[paste0("total", sfx)]],
+                                  b[[paste0("elig", sfx)]] %||% b[[paste0("base", sfx)]], pond)
+    est <- est[match(rownames(pct), rownames(est)), match(levels(g), colnames(est)), drop = FALSE]
+    est[is.na(est)] <- 0
+    tab <- marcar_tabla(tab, est, seq_len(nrow(pct)), 1L + seq_len(nlevels(g)), "pct_col", asteriscos, simbolos,
+                        texto = if (identical(asteriscos, "total")) "del total" else "del resto de los grupos")
+  }
   pd <- as.data.frame(as.table(pct)); names(pd) <- c("serie", "grupo", "pct")
   pd$serie <- factor(pd$serie, levels = rownames(pct))
   attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrcat")
   p <- plot_catcat(pd, NULL, ch, "col", var_label(d, vc), mr_label(s)) +
     ggplot2::labs(y = paste("% de casos dentro de", tolower(var_label(d, vc))))
-  sig <- sum(p_opt < 0.05, na.rm = TRUE)
+  leyenda <- leyenda_marcas(tab)
   list(title = paste(mr_label(s), "según", tolower(var_label(d, vc))),
        subtitle = paste0(mr_label(s), " en filas · ", var_label(d, vc), " en columnas · % de casos de cada grupo · n = ",
                          fmt_int(round(sum(ww))), if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p,
-       stats = paste0(sig, " de ", length(p_opt), " opciones difieren entre grupos de forma significativa ",
-                      "(χ² de cada opción; * p < 0,05, ** p < 0,01, *** p < 0,001). ",
-                      "Cada columna suma más de 100% porque se puede marcar más de una opción.", mr_nota(s)))
+       stats = paste0("Cada columna suma más de 100% porque se puede marcar más de una opción.", mr_nota(s),
+                      if (!is.null(leyenda)) paste0(" ", leyenda)))
 }
 
 # Conjunto (en filas) según una variable numérica: para cada opción, el resumen de la variable
 # numérica entre los casos que la marcan. Un caso cuenta en todas las opciones que marca.
-explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "original", finales = TRUE) {
+explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "original", finales = TRUE,
+                           asteriscos = "resto", simbolos = NULL) {
   s <- mr_find(d, id)
   need_var(d, vn)
   if (!is.numeric(d[[vn]])) stop("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica o numérica.")
@@ -804,25 +858,29 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   opts <- names(m)
   res <- lapply(seq_along(opts), function(j) {
     si <- !is.na(m[[j]]) & m[[j]] == 1; no <- !is.na(m[[j]]) & m[[j]] == 0
-    k <- si | no                                              # quienes cuentan en esta opción
-    p <- if (sum(si) > 1 && sum(no) > 1) tryCatch(
-      summary(stats::lm(y ~ marca, data.frame(y = x[k], marca = si[k], peso = ww[k]), weights = peso))$coefficients[2, 4],
-      error = function(e) NA_real_) else NA_real_
     list(n = sum(si), media = if (any(si)) sum(ww[si] * x[si]) / sum(ww[si]) else NA_real_,
          mediana = wq(x[si], ww[si], 0.5), sd = wsd(x[si], ww[si]),
-         media_no = if (any(no)) sum(ww[no] * x[no]) / sum(ww[no]) else NA_real_, p = p)
+         media_no = if (any(no)) sum(ww[no] * x[no]) / sum(ww[no]) else NA_real_)
   })
   g <- function(k) vapply(res, function(r) as.numeric(r[[k]]), numeric(1))
-  p_opt <- g("p")
-  marca <- ifelse(is.na(p_opt), "", ifelse(p_opt < 0.001, " ***", ifelse(p_opt < 0.01, " **", ifelse(p_opt < 0.05, " *", ""))))
   cols <- c(mr_label(s), "n", "Media", "Mediana", "Desv. típica", "Media de quienes no la marcan")
-  tab <- data.frame(paste0(opts, marca), fmt_int(g("n")), fmt_num(g("media")), fmt_num(g("mediana")), fmt_num(g("sd")),
+  tab <- data.frame(opts, fmt_int(g("n")), fmt_num(g("media")), fmt_num(g("mediana")), fmt_num(g("sd")),
                     fmt_num(g("media_no")), stringsAsFactors = FALSE)
   names(tab) <- cols
   tot <- data.frame("Total", fmt_int(length(x)), fmt_num(sum(ww * x) / sum(ww)), fmt_num(wq(x, ww, 0.5)),
                     fmt_num(wsd(x, ww)), "", stringsAsFactors = FALSE)
   names(tot) <- cols
   tab <- rbind(tab, tot)
+  attr(tab, "cifras") <- TRUE
+  if (!identical(asteriscos, "no")) {       # la media de quienes marcan cada opción, con la misma prueba que la tabla amplia
+    pond <- !is.null(weight) && nzchar(weight)
+    b <- cruces_calcular(d, vn, paste0("mr:", s$name), weight = if (pond) weight)$filas[[1]]
+    est <- con_signo(cruces_t_medias(b$cruces[[1]], b$total, pond, asteriscos))
+    est <- est[match(opts, names(est))]
+    est[is.na(est)] <- 0
+    tab <- marcar_tabla(tab, est, seq_along(opts), 3L, "pct_col", asteriscos, simbolos,
+                        texto = if (identical(asteriscos, "total")) "del total" else "de la media de quienes no la marcan")
+  }
   con_casos <- which(g("n") > 0)
   pd <- do.call(rbind, lapply(con_casos, function(j) { si <- which(m[[j]] == 1)
     data.frame(x = x[si], g = opts[j], w = ww[si], stringsAsFactors = FALSE) }))
@@ -831,19 +889,19 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
   ch <- pick_chart(chart, "mrnum")
   p <- plot_numcat(pd, ch, mr_label(s), var_label(d, vn))
   p <- p + ggplot2::labs(caption = paste(c(p$labels$caption, "Cada caso cuenta en todas las opciones que marca"), collapse = " · "))
-  sig <- sum(p_opt < 0.05, na.rm = TRUE)
+  leyenda <- leyenda_marcas(tab)
   list(kind = "mrnum", sin_leyenda = ch != "densidades", title = paste(var_label(d, vn), "según", tolower(mr_label(s))),
        subtitle = paste0(var_label(d, vn), " entre quienes marcan cada opción de ", mr_label(s), " · n = ", fmt_int(length(x)),
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
        table = tab, plot = p,
-       stats = paste0("En ", sig, " de ", sum(!is.na(p_opt)), " opciones la media difiere de forma significativa entre quienes la marcan y quienes no ",
-                      "(* p < 0,05, ** p < 0,01, *** p < 0,001). Un mismo caso puede estar en varias filas porque se puede marcar más de una opción.",
-                      mr_nota(s)))
+       stats = paste0("Un mismo caso puede estar en varias filas porque se puede marcar más de una opción.", mr_nota(s),
+                      if (!is.null(leyenda)) paste0(" ", leyenda)))
 }
 
 # Dos conjuntos: entre los casos que marcan cada opción del primero (filas), el % que marca cada
 # opción del segundo (columnas).
-explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE) {
+explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE,
+                          asteriscos = "resto", simbolos = NULL) {
   s1 <- mr_find(d, id1); s2 <- mr_find(d, id2)
   if (identical(s1$name, s2$name)) stop("Elige dos conjuntos distintos.")
   w <- weights_of(d, weight)
@@ -864,12 +922,20 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
   tab <- cbind(stats::setNames(data.frame(rownames(tm), check.names = FALSE), mr_label(s1)),
                as.data.frame(tm, check.names = FALSE, stringsAsFactors = FALSE))
   rownames(tab) <- NULL
+  attr(tab, "cifras") <- TRUE
+  if (!identical(asteriscos, "no")) {                     # casillas que difieren, como en las tablas amplias (% de fila)
+    cr <- cruces_calcular(d, paste0("mr:", s1$name), paste0("mr:", s2$name), weight = weight)$filas[[1]]$cruces[[1]]
+    est <- cruces_marcas_casillas(cr, "pct_row", asteriscos, NULL, NULL, !is.null(weight) && nzchar(weight))
+    est <- est[match(colnames(A), rownames(est)), match(colnames(B), colnames(est)), drop = FALSE]
+    tab <- marcar_tabla(tab, est, seq_len(ncol(A)), 1L + seq_len(ncol(B)), "pct_row", asteriscos, simbolos)
+  }
   pd <- as.data.frame(as.table(pct)); names(pd) <- c("serie", "grupo", "pct")
   pd$serie <- factor(pd$serie, levels = colnames(A)); pd$grupo <- factor(pd$grupo, levels = colnames(B))
   attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrmr")
   ylab <- paste("% de quienes marcan cada opción de", tolower(mr_label(s1)))
   p <- plot_catcat(pd, NULL, ch, "row", mr_label(s2), mr_label(s1), ylab = ylab) + ggplot2::labs(y = ylab)
+  leyenda <- leyenda_marcas(tab)
   list(kind = "mrmr", title = paste(mr_label(s1), "y", tolower(mr_label(s2))),
        subtitle = paste0(mr_label(s1), " en filas · ", mr_label(s2), " en columnas · % de casos de cada fila · n = ", fmt_int(round(N)),
                          if (!is.null(weight) && nzchar(weight)) " · ponderado" else ""),
@@ -878,7 +944,8 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
                       "» (columna). Las filas suman más de 100% porque se puede marcar más de una opción. ",
                       "Solo cuentan los ", fmt_int(round(sum(ok))), " casos que responden a los dos conjuntos.",
                       paste0(vapply(list(s1, s2), function(s) if (nzchar(mr_nota(s))) paste0(" En «", mr_label(s), "»:", mr_nota(s)) else "", ""),
-                             collapse = "")))
+                             collapse = ""),
+                      if (!is.null(leyenda)) paste0(" ", leyenda)))
 }
 
 # Tres variables: la relación entre dos variables dentro de cada categoría de una
@@ -901,9 +968,9 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
   partes <- list(); tabs <- list(); pds <- list(); lineas <- character(); sig <- 0; validas <- 0
   for (L in capas) {
     sub <- subset_rows(d, !is.na(ctrl) & ctrl == L)
-    r <- tryCatch(if (k == "catcat") explore_catcat(sub, v1, v2, weight, pct, NULL, counts)
-                  else if (is.numeric(d[[v1]])) explore_numcat(sub, v1, v2, weight)
-                  else explore_numcat(sub, v2, v1, weight),
+    r <- tryCatch(if (k == "catcat") explore_catcat(sub, v1, v2, weight, pct, NULL, counts, "no")
+                  else if (is.numeric(d[[v1]])) explore_numcat(sub, v1, v2, weight, asteriscos = "no")
+                  else explore_numcat(sub, v2, v1, weight, asteriscos = "no"),
                   error = function(e) NULL)
     if (is.null(r)) { lineas <- c(lineas, paste0(L, ": sin casos suficientes")); next }
     tb <- r$table

@@ -184,9 +184,13 @@ editor_assets <- function(dir, results) {
     tab <- if (!is.null(tab_html)) tabla_con_bloques(full$object)
     bloques <- attr(tab, "bloques", exact = TRUE)
     cv <- attr(tab, "col_vars", exact = TRUE)
+    # en el HTML, las columnas con asteriscos son dos: se cuentan las casillas que ocupa cada una
+    ancho <- if (length(cv)) 1L + seq_along(cv) %in% columnas_marcadas(tab)
+    ini <- cumsum(c(0L, ancho))[seq_along(ancho)]
     columnas <- lapply(unique(cv[nzchar(cv)]), function(v) {
       j <- which(cv == v); sup <- attr(tab, "cab_superior", exact = TRUE)
-      list(v = v, t = sup$texto[match(j[1], sup$desde)], i = as.list(j - 1L))       # columnas, contadas desde 0
+      i <- unlist(lapply(j, function(k) ini[k] + seq_len(ancho[k]) - 1L))
+      list(v = v, t = sup$texto[match(j[1], sup$desde)], i = as.list(as.integer(i)))       # casillas, contadas desde 0
     })
     cruce <- length(columnas) > 0
     list(id = r$id, kind = r$kind, title = r$title,
@@ -323,6 +327,7 @@ body{margin:0;background:%s;font-family:Roboto,Arial,sans-serif}
 .mk{border-radius:2px;padding:0 1px}
 .c-table{width:100%%;border-collapse:collapse}.c-table th{background:var(--th,#236CDB);color:var(--thc,#fff);padding:4px 8px;text-align:left}
 .c-table td{padding:4px 8px;border-top:1px solid #E3E3E3}.c-table .num{text-align:right}
+.c-table th.par{text-align:center}.c-table td.con-ast{padding-right:0!important}.c-table td.col-ast{padding-left:0!important;width:1%%}
 .c-table tr.grp td{font-weight:700;background:#F7FAFF}.c-table td.sig{font-style:italic}.c-table th.gh{text-align:center}
 .c-table th.bloque,.c-table td.bloque{border-left:2px solid #9E9E9E}
 .tbl.fit .c-table th,.tbl.fit .c-table td{padding:var(--py) var(--px);white-space:nowrap}
@@ -483,8 +488,9 @@ export_pptx <- function(dir, doc, file) {
         }
         if (!is.null(tab)) {
           parte <- e$parte
-          ft <- flextable_caring(tabla_de_parte(tab, parte %||% list()), e$style$palette)
-          ft <- if (is.null(parte$letra)) quiet_ft(flextable::fit_to_width(ft, max_width = inch(e$w))) else ajustar_flextable(ft, parte)
+          trozo <- tabla_de_parte(tab, parte %||% list())
+          ft <- flextable_caring(trozo, e$style$palette)
+          ft <- if (is.null(parte$letra)) encajar_flextable(ft, trozo, inch(e$w)) else ajustar_flextable(ft, parte, trozo)
           pp <- quiet_ft(officer::ph_with(pp, ft, location = do.call(officer::ph_location, loc_args)))
           ley <- leyenda_marcas(tab)
           if (!is.null(ley)) {                           # qué significan los asteriscos, debajo de la tabla
@@ -757,25 +763,41 @@ export_tables_xlsx <- function(dir, doc, file) {
     openxlsx::writeData(wb, hoja, t$title, startRow = 1); openxlsx::addStyle(wb, hoja, tit, rows = 1, cols = 1)
     openxlsx::writeData(wb, hoja, paste(c(t$subtitle, paste0("Página ", t$page, if (identical(t$kind, "grafico")) " · tabla del gráfico")), collapse = " · "), startRow = 2)
     openxlsx::addStyle(wb, hoja, sub, rows = 2, cols = 1)
-    tab <- t$table
+    tab <- tabla_desdoblada(t$table)                              # los asteriscos, en su propia columna
+    marcas_cols <- which(attr(tab, "col_marcas", exact = TRUE) %||% logical())
     nh <- cabecera_xlsx(wb, hoja, tab, centrada(t$palette))        # tabla amplia: cabecera de varias filas
     if (nh > 0) openxlsx::writeData(wb, hoja, tab, startRow = 4 + nh, colNames = FALSE)
     else openxlsx::writeData(wb, hoja, tab, startRow = 4, headerStyle = hs_de(t$palette))
     antes <- 3L + max(nh, 1L)                                      # filas que hay antes de los datos
-    filas_tot <- which(as.character(t$table[[1]]) %in% c("Total", "n", "Casos (n)")) + antes
-    if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
-    for (i in attr(t$table, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)
-      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = i + antes)
-      openxlsx::addStyle(wb, hoja, tot, rows = i + antes, cols = seq_len(ncol(t$table)), gridExpand = TRUE, stack = TRUE)
+    nc <- ncol(tab)
+    filas_tot <- which(as.character(tab[[1]]) %in% c("Total", "n", "Casos (n)")) + antes
+    if (length(filas_tot)) openxlsx::addStyle(wb, hoja, tot, rows = filas_tot, cols = seq_len(nc), gridExpand = TRUE, stack = TRUE)
+    if (length(marcas_cols)) {                                     # el número a la derecha, sus marcas al lado, y un título para los dos
+      sig <- attr(tab, "sig_celdas", exact = TRUE)
+      cuerpo <- antes + seq_len(nrow(tab))
+      openxlsx::addStyle(wb, hoja, openxlsx::createStyle(halign = "right"), rows = cuerpo, cols = setdiff(seq_len(nc)[-1], marcas_cols),
+                         gridExpand = TRUE, stack = TRUE)
+      openxlsx::addStyle(wb, hoja, openxlsx::createStyle(halign = "left", textDecoration = "bold"), rows = cuerpo, cols = marcas_cols,
+                         gridExpand = TRUE, stack = TRUE)
+      for (k in marcas_cols) {
+        openxlsx::mergeCells(wb, hoja, cols = c(k - 1L, k), rows = antes)
+        for (s in c(1, -1)) if (!is.null(sig) && length(f <- which(sign(sig[, k]) == s))) openxlsx::addStyle(wb, hoja,
+          openxlsx::createStyle(fontColour = cruces_colores[[if (s > 0) "arriba" else "abajo"]]), rows = antes + f, cols = k, stack = TRUE)
+      }
+    }
+    for (i in attr(tab, "cabeceras", exact = TRUE)) {            # encabezados de bloque (tabla de varias variables)
+      openxlsx::mergeCells(wb, hoja, cols = seq_len(nc), rows = i + antes)
+      openxlsx::addStyle(wb, hoja, tot, rows = i + antes, cols = seq_len(nc), gridExpand = TRUE, stack = TRUE)
     }
     if (nzchar(t$stats)) {                                         # la nota, ajustada al ancho de la tabla
-      fila <- nrow(t$table) + antes + 2L
+      fila <- nrow(tab) + antes + 2L
       openxlsx::writeData(wb, hoja, t$stats, startRow = fila)
-      openxlsx::mergeCells(wb, hoja, cols = seq_len(ncol(t$table)), rows = fila)
-      openxlsx::addStyle(wb, hoja, nota, rows = fila, cols = seq_len(ncol(t$table)), gridExpand = TRUE)
+      openxlsx::mergeCells(wb, hoja, cols = seq_len(nc), rows = fila)
+      openxlsx::addStyle(wb, hoja, nota, rows = fila, cols = seq_len(nc), gridExpand = TRUE)
       openxlsx::setRowHeights(wb, hoja, fila, heights = 14 * ceiling(nchar(t$stats) / (28 + 14 * (ncol(t$table) - 1))) + 4)
     }
-    openxlsx::setColWidths(wb, hoja, seq_len(ncol(t$table)), c(28, rep(14, ncol(t$table) - 1)))
+    openxlsx::setColWidths(wb, hoja, seq_len(nc), c(28, rep(14, nc - 1)))
+    if (length(marcas_cols)) openxlsx::setColWidths(wb, hoja, marcas_cols, 5)
   }
   openxlsx::saveWorkbook(wb, file, overwrite = TRUE)
   invisible(file)

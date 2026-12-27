@@ -26,7 +26,8 @@ tabla_parte <- function(tab, filas = seq_len(nrow(tab)), columnas = seq_along(ta
   if (!is.null(a("cabeceras"))) attr(out, "cabeceras") <- which(filas %in% a("cabeceras"))
   if (!is.null(a("roles"))) attr(out, "roles") <- a("roles")[filas]
   for (n in c("sig_celdas", "inter_celdas")) if (!is.null(a(n))) attr(out, n) <- a(n)[filas, columnas, drop = FALSE]
-  for (n in c("sig_texto", "sig_ast", "inter_texto")) attr(out, n) <- a(n)
+  for (n in c("sig_texto", "sig_ast", "inter_texto", "cifras")) attr(out, n) <- a(n)
+  if (!is.null(a("col_ast"))) attr(out, "col_ast") <- a("col_ast")[columnas]
   if (!is.null(a("col_vars"))) attr(out, "col_vars") <- a("col_vars")[columnas]
   out
 }
@@ -131,6 +132,8 @@ n_filas_cabecera <- function(tab) 1L + (!is.null(attr(tab, "cab_superior", exact
 # Medidas -------------------------------------------------------------------------------------
 # Lo que ocupa el texto de cada columna con letra de 10 pt (puntos, sin márgenes de casilla).
 texto_columnas <- function(tab) {
+  # las marcas en columna aparte ocupan como pegadas a su número: se miden así, con las tres en todas esas columnas
+  for (j in columnas_marcadas(tab)) tab[[j]] <- paste0(sin_marcas(tab[[j]]), strrep(marca_ancha(tab), 3))
   for (n in c("sig_celdas", "inter_celdas")) attr(tab, n) <- NULL      # no cambian el texto y componerlas tarda
   ft <- quiet_ft(flextable::autofit(flextable_caring(tab), add_w = 0, add_h = 0))
   pmax(unname(dim(ft)$widths) * 72 - 10, 4)
@@ -234,7 +237,7 @@ plan_tabla <- function(tab, motor, caja, alto1, alto, ancho_max, pal = NULL, tex
   nh <- n_filas_cabecera(tab) + max(0, lengths(strsplit(as.character(names(tab)), "\n", fixed = TRUE)) - 1)
   # 1. tal como está, si se lee y cabe
   if (motor == "pptx") {
-    ft <- quiet_ft(flextable::fit_to_width(flextable_caring(tab, pal), max_width = caja / 72))
+    ft <- encajar_flextable(flextable_caring(tab, pal), tab, caja / 72)
     letra <- ft$body$styles$text$font.size$data[1, 1]
     d <- flextable::flextable_dim(ft)
     h <- d$heights * 72
@@ -294,14 +297,49 @@ tabla_de_parte <- function(tab, parte) {
   out
 }
 
-# La flextable de una parte, con su letra, sus márgenes y sus anchos.
-ajustar_flextable <- function(ft, parte) {
+# La marca más ancha que puede salir en una tabla, y lo que ocupan tres de ellas con una letra dada (puntos)
+marca_ancha <- function(tab) if (is.null(attr(tab, "inter_celdas", exact = TRUE))) "*" else "†"
+ancho_marcas <- function(tab, letra) letra * if (marca_ancha(tab) == "*") 1.3 else 1.8
+
+# Los anchos (puntos) de las columnas de la flextable a partir de los de la tabla: cada columna con marcas son dos, el
+# número y, a su lado, las marcas. `lado`: el margen de casilla.
+anchos_partidos <- function(tab, anchos, letra, lado) {
+  marc <- columnas_marcadas(tab)
+  marca <- ancho_marcas(tab, letra) + lado
+  unlist(lapply(seq_along(anchos), function(j) if (j %in% marc) c(anchos[j] - marca, marca) else anchos[j]))
+}
+
+# Reduce la letra hasta que la tabla quepa en `ancho` (pulgadas). flextable::fit_to_width vuelve a autoajustar y no cuenta
+# los títulos combinados: con columnas partidas, los anchos se ponen aquí, a partir de los de la tabla sin partir.
+encajar_flextable <- function(ft, tab, ancho) {
+  if (!length(columnas_marcadas(tab))) return(quiet_ft(flextable::fit_to_width(ft, max_width = ancho)))
+  if (sum(dim(ft)$widths) <= ancho) return(ft)
+  texto <- texto_columnas(tab)
+  for (letra in 9:4) {
+    ft <- quiet_ft(flextable::autofit(flextable::fontsize(ft, size = letra, part = "all"), add_w = 0, add_h = 0))
+    w <- anchos_partidos(tab, texto * letra / 10 + 10, letra, 5) / 72
+    ft <- flextable::width(ft, j = seq_along(w), width = w)
+    if (sum(w) <= ancho) break
+  }
+  ft
+}
+
+# La flextable de una parte, con su letra, sus márgenes y sus anchos. `tab`: el trozo de tabla que dibuja.
+ajustar_flextable <- function(ft, parte, tab) {
   m <- medidas(parte$letra)
+  # cada columna con marcas son dos en la flextable: su ancho se reparte entre el número y las marcas
+  marc <- columnas_marcadas(tab)
+  anchos <- anchos_partidos(tab, parte$anchos, parte$letra, m$lado)
+  cols_marcas <- which(duplicated(rep(seq_along(parte$anchos), 1L + seq_along(parte$anchos) %in% marc)))
   quiet_ft({
     ft <- flextable::fontsize(ft, size = parte$letra, part = "all")
     ft <- flextable::padding(ft, padding.top = m$arriba, padding.bottom = m$arriba,
                              padding.left = m$lado, padding.right = m$lado, part = "all")
-    ft <- flextable::width(ft, j = seq_along(parte$anchos), width = parte$anchos / 72)
+    if (length(cols_marcas)) {                                    # sin hueco entre el número y sus marcas
+      ft <- flextable::padding(ft, j = cols_marcas - 1L, padding.right = 0, part = "body")
+      ft <- flextable::padding(ft, j = cols_marcas, padding.left = 0, part = "body")
+    }
+    ft <- flextable::width(ft, j = seq_along(anchos), width = anchos / 72)
     ft <- flextable::height_all(ft, height = m$fila / 72, part = "all")
     flextable::hrule(ft, rule = "atleast", part = "all")
   })
@@ -400,7 +438,7 @@ tabla_word <- function(dx, tab, pal, orient, leyenda = TRUE) {
   ley <- if (leyenda) leyenda_marcas(tab)
   for (k in seq_along(cols)) {
     parte <- if (length(cols) > 1) tabla_parte(tab, columnas = cols[[k]]) else tab
-    ft <- quiet_ft(flextable::fit_to_width(flextable_caring(parte, pal), max_width = ancho / 72))
+    ft <- encajar_flextable(flextable_caring(parte, pal), parte, ancho / 72)
     if (orient == "landscape" || nrow(parte) > 20) {    # tablas grandes: filas compactas
       ft <- flextable::padding(ft, padding.top = 2, padding.bottom = 2, part = "all")
       ft <- flextable::height_all(ft, height = medidas(8)$fila / 72, part = "all")

@@ -272,6 +272,12 @@ mod_explorar_server <- function(id, ctx) {
       updateSelectizeInput(session, "cs", selected = f)
     })
 
+    # Marcar las casillas que difieren: con qué se comparan y, si se marcan, con asteriscos o en cursiva
+    casilla_ast <- function(cuando) conditionalPanel(cuando, ns = ns,
+      checkboxInput(ns("cr_est_ast"), "Significación (***)", value = !isFALSE(isolate(input$cr_est_ast))))
+    radio_ast <- function(opciones = cruces_asteriscos) radioButtons(ns("cr_ast"), "Marcar las casillas que difieren", opciones,
+                                                                     selected = isolate(input$cr_ast) %||% "resto")
+
     output$options <- renderUI({
       k <- kind()
       # con tres variables y una sola a cada lado, el gráfico por paneles que acompaña a la tabla
@@ -321,13 +327,11 @@ mod_explorar_server <- function(id, ctx) {
             checkboxInput(ns("cr_chi"), "χ² (F en las numéricas)", value = !isFALSE(isolate(input$cr_chi))),
             checkboxInput(ns("cr_sig"), "Significación (Sig.)", value = !isFALSE(isolate(input$cr_sig)))),
           # asteriscos por casilla: en las vistas de porcentajes; sin ellos, cursiva
-          conditionalPanel("input.cr_est != 'n' && input.cr_ast != 'no'", ns = ns,
-            checkboxInput(ns("cr_est_ast"), "Significación (***)", value = !isFALSE(isolate(input$cr_est_ast)))),
+          casilla_ast("input.cr_est != 'n' && input.cr_ast != 'no'"),
           conditionalPanel("input.cr_est == 'pct_col'", ns = ns,
             checkboxInput(ns("cr_v"), "V de Cramér (Eta en las numéricas)", value = !isFALSE(isolate(input$cr_v)))),
           # casillas (% o medias) que difieren de una referencia: con asteriscos o en cursiva
-          radioButtons(ns("cr_ast"), "Marcar las casillas que difieren", cruces_asteriscos,
-                       selected = isolate(input$cr_ast) %||% "resto"),
+          radio_ast(),
           conditionalPanel("input.weight != ''", ns = ns,
             radioButtons(ns("cr_pond"), "Datos", c("Ponderados" = "si", "Sin ponderar" = "no"), inline = TRUE,
                          selected = isolate(input$cr_pond) %||% "si")),
@@ -352,7 +356,14 @@ mod_explorar_server <- function(id, ctx) {
             c("Verticales (cada columna suma 100%)" = "col", "Horizontales (cada fila suma 100%)" = "row",
               "Sobre el total" = "total"),
             selected = isolate(input$pct) %||% "col"),
-          checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts)))))
+          checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts)))),
+        # una variable a cada lado: las mismas marcas que en las tablas amplias
+        if (k %in% c("catcat", "numcat", "mrmr", "mrcat", "mrnum")) tagList(
+          radio_ast(switch(k,
+            numcat = stats::setNames(cruces_asteriscos, c("Con el resto de los grupos", "Con el total", "No marcar")),
+            mrnum = stats::setNames(cruces_asteriscos, c("Con quienes no la marcan", "Con el total", "No marcar")),
+            cruces_asteriscos)),
+          casilla_ast("input.cr_ast != 'no'")))
     })
 
     result <- reactive({
@@ -478,8 +489,8 @@ mod_explorar_server <- function(id, ctx) {
            todos = if (input$mode == "three") todos_(), medio = if (input$mode == "three") isTRUE(input$cr_medio),
            estadistico = if (es_cruces()) input$cr_est %||% "pct_col", cols = if (es_cruces()) cols_prev(),
            ponderado = if (es_cruces()) !identical(input$cr_pond, "no"),
-           asteriscos = if (es_cruces()) input$cr_ast %||% "resto",
-           simbolos = if (es_cruces()) if (!isFALSE(input$cr_est_ast)) cruces_vistas_ast else character(),   # character(0): en cursiva
+           asteriscos = if (es_cruces() || input$mode == "two") input$cr_ast %||% "resto",
+           simbolos = if (es_cruces() || input$mode == "two") if (!isFALSE(input$cr_est_ast)) cruces_vistas_ast else character(),   # character(0): en cursiva
            mostrar = if (es_cruces()) as.character(c(if (!isFALSE(input$cr_chi)) "chi", if (!isFALSE(input$cr_sig)) "sig", if (!isFALSE(input$cr_v)) "v")),   # character(0): ninguna
            weight = if (nzchar(input$weight %||% "")) input$weight, pct = input$pct %||% "col",
            chart = input$chart, counts = isTRUE(input$counts), orden = input$orden %||% "original",

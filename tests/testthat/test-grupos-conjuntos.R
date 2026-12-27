@@ -63,10 +63,10 @@ test_that("en la lista de Datos, la casilla de un conjunto sirve para agruparlo 
     expect_match(html(output$vgroups_ui), "1 variable y 1 conjunto")
     expect_match(html(output$vgroups_ui), "m.medios")
 
-    # solo el conjunto: grupos y ocultar, nada de renombrar, cambiar de tipo o eliminar
+    # solo el conjunto: grupos, ocultar y eliminar; nada de renombrar ni cambiar de tipo
     marcar("mr:medios")
     h <- html(output$bulk)
-    expect_no_match(h, "Eliminar"); expect_no_match(h, "Renombrar"); expect_no_match(h, "Cambiar tipo")
+    expect_match(h, "Eliminar"); expect_no_match(h, "Renombrar"); expect_no_match(h, "Cambiar tipo")
     expect_match(h, "Quitar de un grupo")
     barra("remove", "G")
     expect_equal(vgroups(data())$G$vars, "edad")
@@ -82,6 +82,38 @@ test_that("en la lista de Datos, la casilla de un conjunto sirve para agruparlo 
     session$setInputs(vg_name = "H", vg_vars = c("tv", "radio", "prensa", "sexo")); session$setInputs(vg_save = 2)
     marcar("mr:medios"); barra("remove", "H")
     expect_equal(vgroups(data())$H$vars, "sexo")
+  })
+})
+
+test_that("en la lista de Datos, «Eliminar» quita los conjuntos marcados (y las variables marcadas con ellos)", {
+  d0 <- gc_datos()
+  proj <- shiny::reactiveValues(recipe = list(), original = d0, dir = NULL, info = list(archivo = "x.sav"))
+  data <- shiny::reactive(apply_recipe(proj$original, proj$recipe))
+  anadir <- function(step, ...) { proj$recipe <- c(proj$recipe, list(step)); TRUE }
+  ctx <- list(data = data, proj = proj, can_edit = shiny::reactive(TRUE), add_step = anadir, upsert_step = anadir,
+              set_recipe = function(r) { proj$recipe <- r; TRUE })
+  shiny::testServer(mod_datos_server, args = list(ctx = ctx), {
+    marcar <- function(claves) session$setInputs(vars__reactable__selected = match(claves, vars_rows(data())$clave))
+    pasos <- function() vapply(proj$recipe, `[[`, "", "op")
+
+    # solo el conjunto: se quita su definición y sus variables se quedan
+    marcar("mr:medios")
+    session$setInputs(bulk = list(id = "", action = "drop", n = 1))
+    session$setInputs(drop_many_ok = 1)
+    expect_length(mrsets(data()), 0)
+    expect_true(all(c("tv", "radio", "prensa") %in% names(data())))
+    expect_equal(pasos(), "mrset_drop")
+
+    # un conjunto y una de sus variables a la vez: primero el conjunto, después la variable
+    proj$recipe <- list()
+    session$flushReact()
+    marcar(c("mr:medios", "tv"))
+    session$setInputs(bulk = list(id = "", action = "drop", n = 2))
+    session$setInputs(drop_many_ok = 2)
+    expect_length(mrsets(data()), 0)
+    expect_false("tv" %in% names(data()))
+    expect_true(all(c("radio", "prensa") %in% names(data())))
+    expect_equal(pasos(), c("mrset_drop", "drop"))
   })
 })
 

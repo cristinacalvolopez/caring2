@@ -111,8 +111,9 @@ test_that("el editor recibe las columnas, las que se veían y las variables de f
   a <- editor_assets(dir, list_results(dir))$results[[x$id]]
   expect_equal(vapply(a$columnas, `[[`, "", "v"), vc)
   expect_equal(vapply(a$columnas, `[[`, "", "t"), c("Género", "Tamaño de hábitat", "Lee prensa"))
-  # las columnas de cada una, contadas desde 0
-  expect_equal(unlist(a$columnas[[1]]$i), which(attr(x$tab, "col_vars") == "genero") - 1L)
+  # las casillas de cada una en el HTML, contadas desde 0: antes van la etiqueta y el total, y cada una de las dos
+  # categorías de género ocupa dos (la cifra y sus asteriscos)
+  expect_equal(unlist(a$columnas[[1]]$i), 2:5)
   expect_equal(unlist(a$visibles), vc[1:2])
   expect_equal(vapply(a$bloques, `[[`, "", "v"), vf)
   expect_true(a$leyenda)
