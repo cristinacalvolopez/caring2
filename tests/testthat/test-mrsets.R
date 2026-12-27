@@ -169,6 +169,23 @@ test_that("Explorar: un conjunto con una numérica y con otro conjunto", {
   }
 })
 
+test_that("Explorar: cruzar dos sin ningún caso en común da un aviso, no un error de R", {
+  d <- cuestionario()
+  d$vacia <- NA_real_
+  d$vacia_cat <- factor(rep(NA, nrow(d)), levels = c("a", "b"))
+  d$solo5 <- c(1:5, rep(NA, nrow(d) - 5))                 # con datos solo en quienes no responden al conjunto
+  d <- apply_recipe(d, list(
+    list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias", vars = paste0("p5_", 1:5), value = "Sí")))
+  cruce <- function(v1, v2) explore_from_spec(d, list(mode = "two", v1 = v1, v2 = v2))
+  for (otra in c("vacia", "vacia_cat")) {
+    expect_error(cruce("mr:medios", otra), "no tiene ningún dato")
+    expect_error(cruce(otra, "mr:medios"), "no tiene ningún dato")
+    expect_error(cruce("sexo", otra), "no tiene ningún dato")
+    expect_error(cruce("edad", otra), "no tiene ningún dato")
+  }
+  expect_error(cruce("mr:medios", "solo5"), "a la vez en «Medios»")
+})
+
 test_that("Redes: uno o varios conjuntos, cruzados con otras variables", {
   d <- apply_recipe(cuestionario(), list(
     list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias", vars = paste0("p5_", 1:5), value = "Sí"),

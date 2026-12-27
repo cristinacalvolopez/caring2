@@ -290,6 +290,10 @@ mod_explorar_server <- function(id, ctx) {
       tagList(
         if (length(ch)) selectInput(ns("chart"), t_("Tipo de gráfico"), t_n(ch),
                                     selected = if (isTRUE(isolate(input$chart) %in% ch)) isolate(input$chart) else ch[1]),
+        # intervalos de confianza: en las barras (con tres variables, las del gráfico que acompaña a la tabla)
+        if (k %in% c("cat", "mr", "catcat", "mrcat", "mrmr") || (hay_grafico3() && chart_kind(data(), v1_(), v2_()) == "catcat"))
+          conditionalPanel("['barras_h', 'barras_v', 'puntos', 'agrupadas'].indexOf(input.chart) > -1", ns = ns,
+            checkboxInput(ns("ic"), t_("Intervalos de confianza (95%) en las barras"), value = isTRUE(isolate(input$ic)))),
         # el orden por frecuencia solo tiene sentido si hay categorías que ordenar
         if (k %in% c("cat", "mr", "super", "cruces", "catcat", "numcat", "mrcat", "mrmr", "mrnum")) tagList(
           selectInput(ns("orden"), t_("Orden de las categorías"), t_n(orden_choices),
@@ -493,7 +497,7 @@ mod_explorar_server <- function(id, ctx) {
            simbolos = if (es_cruces() || input$mode == "two") if (!isFALSE(input$cr_est_ast)) cruces_vistas_ast else character(),   # character(0): en cursiva
            mostrar = if (es_cruces()) as.character(c(if (!isFALSE(input$cr_chi)) "chi", if (!isFALSE(input$cr_sig)) "sig", if (!isFALSE(input$cr_v)) "v")),   # character(0): ninguna
            weight = if (nzchar(input$weight %||% "")) input$weight, pct = input$pct %||% "col",
-           chart = input$chart, counts = isTRUE(input$counts), orden = input$orden %||% "original",
+           chart = input$chart, ic = isTRUE(input$ic), counts = isTRUE(input$counts), orden = input$orden %||% "original",
            finales = !isFALSE(input$finales), ordinales = isTRUE(input$ordinales))
     }
 

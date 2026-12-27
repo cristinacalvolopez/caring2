@@ -59,15 +59,22 @@ aes_hover <- function() ggplot2::aes(text = .data$hover)
 
 plot_cat_ <- function(pd, chart) {
   pal <- pal_serie(pd$cat)
+  con_ic <- !is.null(pd$lo) && chart %in% graficos_con_ic("cat")
   pd$hover <- paste0(pd$cat, "<br><b>", fmt_pct(pd$pct), "</b>",
-                     if (!is.null(pd$n)) paste0(" · n = ", fmt_int(round(pd$n))) else "")
+                     if (!is.null(pd$n)) paste0(" · n = ", fmt_int(round(pd$n))) else "",
+                     if (con_ic) ic_texto(pd) else "")
+  pd$tope <- if (con_ic) ic_tope(pd) else pd$pct
+  pos <- as.integer(pd$cat)                                     # la de cada categoría en el eje
+  pos_h <- nrow(pd) + 1 - pos                                   # en horizontal van de arriba abajo
+  nota <- if (con_ic) ic_nota()
   switch(chart,
     barras_v = ggplot2::ggplot(pd, ggplot2::aes(x = .data$cat, y = .data$pct)) +
       ggplot2::geom_col(aes_hover(), fill = pal_main(), width = 0.7) +
-      ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), vjust = -0.4, size = 3.6, colour = "#333333") +
+      (if (con_ic) capas_ic(pd, pos, 0.1, pal_main())) +
+      ggplot2::geom_text(ggplot2::aes(y = .data$tope, label = fmt_pct(.data$pct)), vjust = -0.4, size = 3.6, colour = "#333333") +
       ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.12))) +
       ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)) +
-      ggplot2::labs(x = NULL, y = t_("% de respuestas válidas")) + theme_caring() + grid_y(),
+      ggplot2::labs(x = NULL, y = t_("% de respuestas válidas")) + nota + theme_caring() + grid_y(),
     sectores = , anillo = {
       hole <- chart == "anillo"
       ggplot2::ggplot(pd, ggplot2::aes(x = if (hole) 2 else 1, y = .data$pct, fill = .data$cat)) +
@@ -82,18 +89,20 @@ plot_cat_ <- function(pd, chart) {
     },
     puntos = ggplot2::ggplot(pd, ggplot2::aes(x = .data$pct, y = forcats_rev(.data$cat))) +
       ggplot2::geom_segment(ggplot2::aes(x = 0, xend = .data$pct, yend = forcats_rev(.data$cat)), colour = pal_light(), linewidth = 1.6) +
-      ggplot2::geom_point(aes_hover(), colour = pal_main(), size = 5) +
-      ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), hjust = -0.4, size = 3.6, colour = "#333333") +
+      (if (con_ic) capas_ic(pd, pos_h, 0.14, "#FFFFFF", h = TRUE)) +      # sin barra debajo: todo en oscuro
+      ggplot2::geom_point(aes_hover(), colour = pal_main(), size = if (con_ic) 3.5 else 5) +
+      ggplot2::geom_text(ggplot2::aes(x = .data$tope, label = fmt_pct(.data$pct)), hjust = -0.4, size = 3.6, colour = "#333333") +
       ggplot2::scale_x_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.15)), limits = c(0, NA)) +
       ggplot2::scale_y_discrete(labels = function(z) wrap_labels(z, 28)) +
-      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + theme_caring() + grid_x(),
+      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + nota + theme_caring() + grid_x(),
     # barras horizontales
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$pct, y = forcats_rev(.data$cat))) +
       ggplot2::geom_col(aes_hover(), fill = pal_main(), width = 0.7) +
-      ggplot2::geom_text(ggplot2::aes(label = fmt_pct(.data$pct)), hjust = -0.1, size = 3.6, colour = "#333333") +
+      (if (con_ic) capas_ic(pd, pos_h, 0.1, pal_main(), h = TRUE)) +
+      ggplot2::geom_text(ggplot2::aes(x = .data$tope, label = fmt_pct(.data$pct)), hjust = -0.1, size = 3.6, colour = "#333333") +
       ggplot2::scale_x_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.15))) +
       ggplot2::scale_y_discrete(labels = function(z) wrap_labels(z, 28)) +
-      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + theme_caring() + grid_x()
+      ggplot2::labs(x = t_("% de respuestas válidas"), y = NULL) + nota + theme_caring() + grid_x()
   )
 }
 
@@ -134,8 +143,9 @@ plot_num <- function(pd, chart, m, lab) {
 # Dos categóricas: pd con grupo, serie, pct; ct = tabla de frecuencias (filas a, columnas b)
 plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
   pal <- pal_serie(pd$serie)
+  con_ic <- !is.null(pd$lo) && chart %in% graficos_con_ic("catcat")
   pd$hover <- paste0(pd$serie, " · ", pd$grupo, if (!is.null(pd$capa)) paste0(" · ", pd$capa) else "",
-                     "<br><b>", fmt_pct(pd$pct), "</b>")
+                     "<br><b>", fmt_pct(pd$pct), "</b>", if (con_ic) ic_texto(pd) else "")
   ylab <- ylab %||% switch(pct, col = paste(t_("% dentro de"), tolower(xl)), row = paste(t_("% dentro de"), tolower(xl)), t_("% del total"))
   switch(chart,
     calor = {
@@ -191,12 +201,14 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
       ggplot2::ggplot(pd, ggplot2::aes(x = .data$grupo, y = .data$pct, fill = .data$serie, group = .data$serie)) +
         ggplot2::geom_col(aes_hover(), position = if (apil) "stack" else ggplot2::position_dodge(width = 0.8),
                           width = if (apil) 0.7 else 0.75) +
-        (if (apil || nlevels(pd$serie) <= 4)
+        (if (!con_ic && (apil || nlevels(pd$serie) <= 4))
           ggplot2::geom_text(ggplot2::aes(label = ifelse(.data$pct >= 0.04, fmt_pct(.data$pct, 0), "")),
             position = if (apil) ggplot2::position_stack(vjust = 0.5) else ggplot2::position_dodge(width = 0.8),
             vjust = if (apil) 0.5 else -0.4, size = 3.3, colour = if (apil) "#FFFFFF" else "#333333")) +
+        (if (con_ic) capas_ic_agrupadas(pd, pal, cifras = nlevels(pd$serie) <= 4)) +
+        (if (con_ic) ic_nota()) +
         ggplot2::scale_fill_manual(values = pal, labels = function(z) wrap_labels(z, 34)) +
-        ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, 0.05))) +
+        ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, if (con_ic) 0.11 else 0.05))) +
         ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)) +
         ggplot2::labs(x = xl, y = ylab, fill = fl) + theme_caring() + grid_y() +
         # la leyenda, abajo: arriba tapaba los nombres de las categorías de control (un panel por cada una)

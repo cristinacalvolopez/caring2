@@ -118,6 +118,11 @@ explain_explore <- function(d, spec, r) {
             ch <- unname(chart_choices(k)[1])
             if (length(ch) && ch %in% names(chart_text)) ex_p(t_(chart_text[[ch]]))
           }
+  if (isTRUE(r$ic)) graf <- tagList(graf, ex_p(
+    t_("La línea que cruza el final de cada barra es su <strong>intervalo de confianza del 95%</strong>: el margen en el "),
+    t_("que probablemente está ese porcentaje en la población; cuanto más corta, más precisa es la estimación (hay más casos). "),
+    t_("Si los intervalos de dos barras no se solapan, la diferencia difícilmente se debe al azar; si se solapan, no se puede "),
+    t_("decir solo con el gráfico: para eso están las pruebas de la tabla.")))
   est <- switch(k,
     catcat = {
       t <- r$test

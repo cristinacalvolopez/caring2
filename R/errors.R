@@ -39,11 +39,29 @@ parece_ingles <- function(msg) {
     !grepl("\\b(el|la|los|las|de|del|que|una?|para|con|no se|hay|esta|este)\\b", msg, perl = TRUE)
 }
 
+# ¿Es un aviso de caring2 que ya viene traducido? Los propios pasan por t_() al lanzarse, así que en
+# inglés no se distinguen por sus palabras de un error de R: se reconocen porque están en el
+# diccionario. En español no hace falta.
+aviso_traducido <- function(msg) {
+  l <- idioma()
+  if (l == "es") return(FALSE)
+  textos <- unname(traducciones(l))
+  if (msg %in% textos) return(TRUE)
+  # los que llevan una lista detrás («Estas variables no son categóricas: a, b»)
+  if (any(startsWith(msg, textos[grepl(": ?$", textos) & nchar(textos) >= 15]))) return(TRUE)
+  # los que tienen partes variables (%s), con bastante texto fijo para no confundirlos con otros
+  huecos <- "%[0-9$]*[sd]"
+  plantillas <- textos[grepl(huecos, textos) & nchar(gsub(huecos, "", textos)) >= 14]
+  patrones <- gsub("%%", "%", gsub(huecos, "\\\\E.*\\\\Q", plantillas), fixed = TRUE)
+  any(vapply(paste0("(?s)^\\Q", patrones, "\\E$"), grepl, logical(1), x = msg, perl = TRUE))
+}
+
 #' Mensaje de error en español a partir de una condición o de un texto.
 error_es <- function(e) {
   msg <- if (inherits(e, "condition")) conditionMessage(e) else paste(as.character(e), collapse = " ")
   msg <- trimws(sub("^Error( in [^:]+)?:\\s*", "", msg))
   if (!nzchar(msg)) return(t_("Ha ocurrido un error inesperado."))
+  if (aviso_traducido(msg)) return(msg)
   for (pat in names(errores_conocidos)) {
     if (grepl(pat, msg, perl = TRUE)) {
       m <- regmatches(msg, regexec(pat, msg, perl = TRUE))[[1]]

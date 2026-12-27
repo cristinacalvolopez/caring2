@@ -229,7 +229,7 @@ mr_reordenar <- function(m, w, orden, finales = TRUE, extras = attr(m, "extras")
 
 # Una variable ----------------------------------------------------------------------
 
-explore_one <-function(d, v, weight = NULL, chart = NULL) {
+explore_one <-function(d, v, weight = NULL, chart = NULL, ic = FALSE) {
   need_var(d, v)
   x <- d[[v]]
   w <- weights_of(d, weight)
@@ -249,8 +249,11 @@ explore_one <-function(d, v, weight = NULL, chart = NULL) {
     pd <- data.frame(cat = factor(lv, levels = lv), pct = n / sum(n), n = n)
     pd$cat <- con_orden_color(pd$cat, x)
     ch <- pick_chart(chart, "cat")
+    ic <- ic && ch %in% graficos_con_ic("cat")
+    if (ic) pd <- con_intervalos(pd, sum(n), sum(w[!is.na(x)]^2))      # la base de todos: los casos válidos
     p <- plot_cat(pd, ch)
-    list(pd = pd, chart = ch, title = lab, subtitle = paste0(t_("Frecuencias · n = "), fmt_int(round(sum(n))), wtxt),
+    list(pd = pd, chart = ch, ic = ic, title = lab,
+         subtitle = paste0(t_("Frecuencias · n = "), fmt_int(round(sum(n))), wtxt, ic_subtitulo(ic)),
          table = tab, stats = paste0(t_("Categoría más frecuente: "), lv[which.max(n)], " (", fmt_pct(max(n) / sum(n)), ")."),
          plot = p)
   } else if (is.numeric(x)) {
@@ -432,10 +435,10 @@ export_super_xlsx <- function(r, file, pal = NULL) {
 # Dos variables -------------------------------------------------------------------------
 
 explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, counts = FALSE, asteriscos = "resto",
-                        simbolos = NULL) {
+                        simbolos = NULL, ic = FALSE) {
   need_var(d, v1); need_var(d, v2)
   x <- d[[v1]]; y <- d[[v2]]
-  if (is.factor(x) && is.factor(y)) return(explore_catcat(d, v1, v2, weight, pct, chart, counts, asteriscos, simbolos))
+  if (is.factor(x) && is.factor(y)) return(explore_catcat(d, v1, v2, weight, pct, chart, counts, asteriscos, simbolos, ic))
   if (is.numeric(x) && is.factor(y)) return(explore_numcat(d, v1, v2, weight, chart, asteriscos, simbolos))
   if (is.factor(x) && is.numeric(y)) return(explore_numcat(d, v2, v1, weight, chart, asteriscos, simbolos))
   if (is.numeric(x) && is.numeric(y)) return(explore_numnum(d, v1, v2, weight, chart))
@@ -446,7 +449,8 @@ explore_two <- function(d, v1, v2, weight = NULL, pct = "col", chart = NULL, cou
 #   pct = "col": porcentajes verticales (cada columna suma 100%)
 #   pct = "row": porcentajes horizontales (cada fila suma 100%)
 #   pct = "total": sobre el total de casos
-explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE, asteriscos = "resto", simbolos = NULL) {
+explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE, asteriscos = "resto", simbolos = NULL,
+                           ic = FALSE) {
   w <- weights_of(d, weight)
   ok <- !is.na(d[[v1]]) & !is.na(d[[v2]])
   sin_na <- function(f) factor(as.character(f), levels = levels(f)[!is.na(levels(f))], ordered = is.ordered(f))
@@ -494,6 +498,11 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE, asteri
 
   pd <- as.data.frame(as.table(prop))
   names(pd) <- c("a", "b", "pct")
+  if (ic) {                                                   # la base de cada %: su columna, su fila o el total
+    base <- function(m) switch(pct, col = matrix(colSums(m), nrow(m), ncol(m), byrow = TRUE),
+                               row = matrix(rowSums(m), nrow(m), ncol(m)), matrix(sum(m), nrow(m), ncol(m)))
+    pd <- con_intervalos(pd, base(ct), base(stats::xtabs(w^2 ~ a + b, data = dd)))
+  }
   # El gráfico muestra la variable 1 dentro de cada categoría de la variable 2 (o al revés con % por fila).
   if (pct == "row") {
     pd$grupo <- pd$a; pd$serie <- pd$b; xl <- var_label(d, v1); fl <- var_label(d, v2)
@@ -501,13 +510,15 @@ explore_catcat <- function(d, v1, v2, weight, pct, chart, counts = FALSE, asteri
     pd$grupo <- pd$b; pd$serie <- pd$a; xl <- var_label(d, v2); fl <- var_label(d, v1)
   }
   pd$serie <- con_orden_color(pd$serie, d[[if (pct == "row") v2 else v1]])      # el color va con la categoría, no con su sitio
+  ic <- ic && pick_chart(chart, "catcat") %in% graficos_con_ic("catcat")
   p <- plot_catcat(pd, ct, pick_chart(chart, "catcat"), pct, xl, fl)
   # `chart`: el gráfico interactivo lo necesita para poner los % dentro de las barras apiladas
-  list(chart = pick_chart(chart, "catcat"), test = test, pd = pd, xl = xl, fl = fl,
+  list(chart = pick_chart(chart, "catcat"), ic = ic, test = test, pd = pd, xl = xl, fl = fl,
        title = paste(var_label(d, v1), t_("según"), tolower(var_label(d, v2))),
        subtitle = paste0(var_label(d, v1), t_(" en filas · "), var_label(d, v2), t_(" en columnas · "),
                          switch(pct, col = t_("% verticales (por columna)"), row = t_("% horizontales (por fila)"), t_("% sobre el total")),
-                         " · n = ", fmt_int(round(n)), if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else ""),
+                         " · n = ", fmt_int(round(n)), if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else "",
+                         ic_subtitulo(ic)),
        table = tab, stats = stats_txt, plot = p)
 }
 
@@ -570,6 +581,22 @@ explore_numnum <- function(d, v1, v2, weight, chart = NULL) {
        table = tab, stats = stats_txt, plot = p)
 }
 
+# Al cruzar dos (variables o conjuntos) hace falta algún caso con dato en las dos: sin ninguno
+# no hay tabla, y al intentar construirla saltaba un error de R que no se entiende.
+comprobar_cruce <- function(d, v1, v2) {
+  lado <- function(v) {
+    if (startsWith(v, "mr:")) {
+      s <- mr_find(d, v)
+      return(list(nombre = mr_label(s), con_dato = mr_validos(mr_incidences(d, s))))
+    }
+    need_var(d, v)
+    list(nombre = var_label(d, v), con_dato = !is.na(d[[v]]))
+  }
+  a <- lado(v1); b <- lado(v2)
+  for (x in list(a, b)) if (!any(x$con_dato)) stop(t_("«%s» no tiene ningún dato.", x$nombre))
+  if (!any(a$con_dato & b$con_dato)) stop(t_("Ningún caso tiene dato a la vez en «%s» y en «%s».", a$nombre, b$nombre))
+}
+
 # Vuelve a calcular un resultado de Explorar a partir de su receta (la que se guarda
 # con cada resultado): modo, variables, ponderación y opciones.
 explore_from_spec <- function(d, spec, cubo = NULL) {
@@ -593,10 +620,11 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
   }
   if (identical(spec$mode, "two")) {
     if (identical(v1, v2)) stop(t_("Elige dos variables distintas."))
+    comprobar_cruce(d, v1, v2)
     if (startsWith(v1, "mr:") || startsWith(v2, "mr:")) {
       if (startsWith(v1, "mr:") && startsWith(v2, "mr:")) {
         return(explore_mr_mr(d, v1, v2, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin,
-                             asteriscos = ast, simbolos = spec$simbolos))
+                             asteriscos = ast, simbolos = spec$simbolos, ic = isTRUE(spec$ic)))
       }
       set <- if (startsWith(v1, "mr:")) v1 else v2
       otra <- if (startsWith(v1, "mr:")) v2 else v1
@@ -605,19 +633,19 @@ explore_from_spec <- function(d, spec, cubo = NULL) {
                                                        asteriscos = ast, simbolos = spec$simbolos))
       d <- reordenar_categorias(d, otra, w, orden, fin, ord)
       return(explore_mr_cat(d, set, otra, weight = w, chart = spec$chart, counts = isTRUE(spec$counts), orden = orden, finales = fin,
-                            asteriscos = ast, simbolos = spec$simbolos))
+                            asteriscos = ast, simbolos = spec$simbolos, ic = isTRUE(spec$ic)))
     }
     d <- reordenar_categorias(d, c(v1, v2), w, orden, fin, ord)
     return(explore_two(d, v1, v2, weight = w, pct = spec$pct %||% "col", chart = spec$chart, counts = isTRUE(spec$counts),
-                       asteriscos = ast, simbolos = spec$simbolos))
+                       asteriscos = ast, simbolos = spec$simbolos, ic = isTRUE(spec$ic)))
   }
   if (length(spec$vars) > 1) {
     return(explore_super(d, spec$vars, weight = w, orden = orden, finales = fin, ordinales = ord,
                          perdidos = !isFALSE(spec$perdidos %||% spec$perdidos_num), totales = isTRUE(spec$totales),
                          listwise = isTRUE(spec$listwise)))
   }
-  if (startsWith(v1, "mr:")) explore_mr(d, v1, weight = w, chart = spec$chart, orden = orden, finales = fin)
-  else explore_one(reordenar_categorias(d, v1, w, orden, fin, ord), v1, weight = w, chart = spec$chart)
+  if (startsWith(v1, "mr:")) explore_mr(d, v1, weight = w, chart = spec$chart, orden = orden, finales = fin, ic = isTRUE(spec$ic))
+  else explore_one(reordenar_categorias(d, v1, w, orden, fin, ord), v1, weight = w, chart = spec$chart, ic = isTRUE(spec$ic))
 }
 
 # Exporta un resultado de Explorar como imagen.
@@ -755,7 +783,7 @@ mr_find <- function(d, id) {
 }
 
 # Frecuencias de un conjunto: % de casos (suma más de 100%) y % de respuestas.
-explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", finales = TRUE) {
+explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", finales = TRUE, ic = FALSE) {
   s <- mr_find(d, id)
   w <- weights_of(d, weight)
   f <- mr_freq(d, s, w)
@@ -774,11 +802,18 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
   pd <- data.frame(cat = factor(f$opcion, levels = f$opcion), pct = f$pct_casos, n = f$n)
   attr(pd$cat, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mr")
+  ic <- ic && ch %in% graficos_con_ic("mr")
+  if (ic) {                                                   # cada opción tiene su base
+    m <- mr_incidences(d, s)
+    ok <- mr_validos(m)
+    E <- !is.na(as.matrix(m)[ok, f$opcion, drop = FALSE])
+    pd <- con_intervalos(pd, colSums(E * w[ok]), colSums(E * w[ok]^2))
+  }
   p <- plot_cat(pd, ch) + ggplot2::labs(x = if (ch == "barras_v") NULL else t_("% de casos"),
                                         y = if (ch == "barras_v") t_("% de casos") else NULL)
-  list(pd = pd, chart = ch, title = mr_label(s),
+  list(pd = pd, chart = ch, ic = ic, title = mr_label(s),
        subtitle = paste0(t_("Respuesta múltiple · "), fmt_int(round(casos)), t_(" casos con respuesta"),
-                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else ""),
+                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else "", ic_subtitulo(ic)),
        table = tab, plot = p,
        stats = paste0(t_("Cada caso marca de media "), fmt_num(resp / casos), t_(" opciones. El % de casos suma más de 100% "),
                       t_("porque se puede marcar más de una opción"),
@@ -788,7 +823,7 @@ explore_mr <- function(d, id, weight = NULL, chart = NULL, orden = "original", f
 
 # Conjunto (en filas) según una variable categórica (en columnas): % de casos de cada grupo.
 explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE,
-                           asteriscos = "resto", simbolos = NULL) {
+                           asteriscos = "resto", simbolos = NULL, ic = FALSE) {
   s <- mr_find(d, id)
   need_var(d, vc)
   if (!is.factor(d[[vc]])) stop(t_("Un conjunto de respuesta múltiple solo se puede cruzar con una variable categórica."))
@@ -801,8 +836,8 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   m <- mr_reordenar(m, ww, orden, finales, extras)
   X <- as.matrix(m); E <- !is.na(X); X[!E] <- 0               # E: quién cuenta en la base de cada opción
   casos_g <- tapply(ww, g, sum)
-  por_grupo <- function(M) {
-    r <- sapply(levels(g), function(l) colSums(M[g == l, , drop = FALSE] * ww[g == l]))
+  por_grupo <- function(M, peso = ww) {
+    r <- sapply(levels(g), function(l) colSums(M[g == l, , drop = FALSE] * peso[g == l]))
     if (is.null(dim(r))) r <- matrix(r, nrow = ncol(M), dimnames = list(colnames(M), levels(g)))
     r
   }
@@ -832,13 +867,16 @@ explore_mr_cat <- function(d, id, vc, weight = NULL, chart = NULL, counts = FALS
   pd$serie <- factor(pd$serie, levels = rownames(pct))
   attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrcat")
+  ic <- ic && ch %in% graficos_con_ic("mrcat")
+  if (ic) pd <- con_intervalos(pd, por_grupo(E * 1), por_grupo(E * 1, ww^2))
   p <- plot_catcat(pd, NULL, ch, "col", var_label(d, vc), mr_label(s)) +
     ggplot2::labs(y = paste(t_("% de casos dentro de"), tolower(var_label(d, vc))))
   leyenda <- leyenda_marcas(tab)
   list(title = paste(mr_label(s), t_("según"), tolower(var_label(d, vc))),
        subtitle = paste0(mr_label(s), t_(" en filas · "), var_label(d, vc), t_(" en columnas · % de casos de cada grupo · n = "),
-                         fmt_int(round(sum(ww))), if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else ""),
-       table = tab, plot = p,
+                         fmt_int(round(sum(ww))), if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else "",
+                         ic_subtitulo(ic)),
+       table = tab, plot = p, pd = pd, chart = ch, ic = ic,
        stats = paste0(t_("Cada columna suma más de 100% porque se puede marcar más de una opción."), mr_nota(s),
                       if (!is.null(leyenda)) paste0(" ", leyenda)))
 }
@@ -903,7 +941,7 @@ explore_mr_num <- function(d, id, vn, weight = NULL, chart = NULL, orden = "orig
 # Dos conjuntos: entre los casos que marcan cada opción del primero (filas), el % que marca cada
 # opción del segundo (columnas).
 explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FALSE, orden = "original", finales = TRUE,
-                          asteriscos = "resto", simbolos = NULL) {
+                          asteriscos = "resto", simbolos = NULL, ic = FALSE) {
   s1 <- mr_find(d, id1); s2 <- mr_find(d, id2)
   if (identical(s1$name, s2$name)) stop(t_("Elige dos conjuntos distintos."))
   w <- weights_of(d, weight)
@@ -935,12 +973,14 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
   pd$serie <- factor(pd$serie, levels = colnames(A)); pd$grupo <- factor(pd$grupo, levels = colnames(B))
   attr(pd$serie, "orden_color") <- opciones0
   ch <- pick_chart(chart, "mrmr")
+  ic <- ic && ch %in% graficos_con_ic("mrmr")
+  if (ic) pd <- con_intervalos(pd, t(A * ww) %*% EB, t(A * ww^2) %*% EB)
   ylab <- paste(t_("% de quienes marcan cada opción de"), tolower(mr_label(s1)))
   p <- plot_catcat(pd, NULL, ch, "row", mr_label(s2), mr_label(s1), ylab = ylab) + ggplot2::labs(y = ylab)
   leyenda <- leyenda_marcas(tab)
-  list(kind = "mrmr", title = paste0(mr_label(s1), t_(" y "), tolower(mr_label(s2))),
+  list(kind = "mrmr", chart = ch, ic = ic, pd = pd, title = paste0(mr_label(s1), t_(" y "), tolower(mr_label(s2))),
        subtitle = paste0(mr_label(s1), t_(" en filas · "), mr_label(s2), t_(" en columnas · % de casos de cada fila · n = "), fmt_int(round(N)),
-                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else ""),
+                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else "", ic_subtitulo(ic)),
        table = tab, plot = p,
        stats = paste0(t_("Entre los casos que marcan cada opción de «"), mr_label(s1), t_("» (fila), el % que marca cada opción de «"), mr_label(s2),
                       t_("» (columna). Las filas suman más de 100% porque se puede marcar más de una opción. "),
@@ -952,7 +992,7 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
 
 # Tres variables: la relación entre dos variables dentro de cada categoría de una
 # tercera (variable de control). Una tabla y una prueba por cada grupo de control.
-explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NULL, counts = FALSE) {
+explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NULL, counts = FALSE, ic = FALSE) {
   if (any(startsWith(c(v1, v2, v3), "mr:"))) stop(t_("Los conjuntos de respuesta múltiple no se pueden usar con tres variables: elige solo variables."))
   for (v in c(v1, v2, v3)) need_var(d, v)
   if (anyDuplicated(c(v1, v2, v3))) stop(t_("Elige tres variables distintas."))
@@ -970,7 +1010,7 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
   partes <- list(); tabs <- list(); pds <- list(); lineas <- character(); sig <- 0; validas <- 0
   for (L in capas) {
     sub <- subset_rows(d, !is.na(ctrl) & ctrl == L)
-    r <- tryCatch(if (k == "catcat") explore_catcat(sub, v1, v2, weight, pct, NULL, counts, "no")
+    r <- tryCatch(if (k == "catcat") explore_catcat(sub, v1, v2, weight, pct, NULL, counts, "no", ic = ic)
                   else if (is.numeric(d[[v1]])) explore_numcat(sub, v1, v2, weight, asteriscos = "no")
                   else explore_numcat(sub, v2, v1, weight, asteriscos = "no"),
                   error = function(e) NULL)
@@ -1011,12 +1051,13 @@ explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NUL
                           # con varias filas de paneles, sitio para que el rótulo de una no pise la de arriba (interactivo)
                           panel.spacing.y = grid::unit(22, "pt"))
   prueba <- if (k == "catcat") "χ²" else "ANOVA"
+  ic <- ic && ch %in% graficos_con_ic(kind3)
   list(title = paste0(var_label(d, v1), t_(" según "), tolower(var_label(d, v2)), t_(", por "), tolower(lab3)),
        subtitle = paste0(t_("Control: "), lab3, " · ", length(tabs), t_(" grupos"),
                          if (k == "catcat") paste0(" · ", switch(pct, col = t_("% verticales"), row = t_("% horizontales"), t_("% sobre el total de cada grupo"))),
-                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else ""),
-       table = tab, plot = p, kind = kind3,
-       chart = if (k == "catcat") ch,          # no en numéricas: «caja» y «violin» son los de una sola variable
+                         if (!is.null(weight) && nzchar(weight)) t_(" · ponderado") else "", ic_subtitulo(ic)),
+       table = tab, plot = p, pd = pd, kind = kind3, ic = ic,
+       chart =if (k == "catcat") ch,          # no en numéricas: «caja» y «violin» son los de una sola variable
        sin_leyenda = k == "numcat" && ch != "densidades",       # el eje ya nombra los grupos
        stats = paste0(t_("La relación es significativa (p < 0,05) en "), sig, t_(" de "), validas, t_(" grupos de "), tolower(lab3),
                       " (", prueba, t_(" en cada grupo). "), paste(lineas, collapse = " | "), "."))

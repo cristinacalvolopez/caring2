@@ -1081,10 +1081,12 @@ explore_tres <- function(d, spec, cubo = NULL) {
   if (is.null(spec$pestana) && cruces_con_grafico(d, filas, columnas)) {
     dg <- reordenar_categorias(d, c(filas, columnas, spec$v3), spec$weight, orden, finales, ordinales)
     g <- tryCatch(explore_three(dg, filas, columnas, spec$v3, weight = if (ponderado) spec$weight,
-                                pct = switch(estadistico, pct_row = "row", pct_tot = "total", "col"), chart = spec$chart),
+                                pct = switch(estadistico, pct_row = "row", pct_tot = "total", "col"), chart = spec$chart,
+                                ic = isTRUE(spec$ic)),
                   error = function(e) NULL)
     if (!is.null(g)) {
       r$plot <- g$plot; r$pd <- g$pd; r$chart <- g$chart; r$grafico <- g$kind; r$sin_leyenda <- g$sin_leyenda
+      r$ic <- g$ic; r$subtitle <- paste0(r$subtitle, ic_subtitulo(g$ic))
       r$stats <- paste(g$stats, r$stats)                      # delante, el resumen de las pruebas de cada grupo
     }
   }

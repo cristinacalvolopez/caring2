@@ -40,16 +40,21 @@ to_plotly <- function(r) {
     pd <- r$pd
     h <- r$chart == "barras_h"
     hover <- paste0(pd$cat, "<br><b>", fmt_pct(pd$pct), "</b>", if (!is.null(pd$n)) paste0(" · n = ", fmt_int(round(pd$n))) else "")
-    marcas <- pretty(c(0, max(pd$pct, na.rm = TRUE)))
+    con_ic <- isTRUE(r$ic) && !is.null(pd$lo)
+    if (con_ic) hover <- paste0(hover, ic_texto(pd))
+    tope <- if (con_ic) ic_tope(pd) else pd$pct                 # hasta dónde llega cada barra (con su intervalo)
+    marcas <- pretty(c(0, max(tope, na.rm = TRUE)))
     eje_pct <- list(title = t_("% de respuestas válidas"), tickvals = marcas, ticktext = fmt_pct(marcas, 0),
-                    range = c(0, max(pd$pct, na.rm = TRUE) * 1.12), zeroline = FALSE, gridcolor = "#E3E3E3")
+                    range = c(0, max(tope, na.rm = TRUE) * if (con_ic) 1.18 else 1.12), zeroline = FALSE, gridcolor = "#E3E3E3")
     eje_cat <- list(title = "", categoryorder = "array", categoryarray = if (h) rev(levels(pd$cat)) else levels(pd$cat), automargin = TRUE)
     w <- plotly::plot_ly(pd, type = "bar", orientation = if (h) "h" else "v",
                          x = if (h) ~pct else ~cat, y = if (h) ~cat else ~pct,
-                         marker = list(color = pal_main()), text = fmt_pct(pd$pct), textposition = "outside",
+                         marker = list(color = pal_main()), text = if (con_ic) NULL else fmt_pct(pd$pct),
+                         textposition = if (con_ic) "none" else "outside",
                          cliponaxis = FALSE, textfont = list(size = 12, color = "#333333"),
                          hovertext = hover, hoverinfo = "text")
     w <- plotly::layout(w, xaxis = if (h) eje_pct else eje_cat, yaxis = if (h) eje_cat else eje_pct, bargap = 0.3)
+    if (con_ic) w <- intervalos_en_barras(w, pd, h, tope)
     return(plotly_caring(w))
   }
   # Caja y violín de una variable: ggplotly no entiende que van en horizontal con el eje y vacío
@@ -60,9 +65,11 @@ to_plotly <- function(r) {
   p <- r$plot
   tiene_hover <- any(vapply(p$layers, function(l) "text" %in% names(l$mapping), logical(1)))
   # Las etiquetas de valor (geom_text) no se colocan bien en plotly: el valor sale al pasar el ratón.
-  if (tiene_hover) p$layers <- Filter(function(l) !inherits(l$geom, "GeomText"), p$layers)
+  # (salvo las que van encima de los intervalos, que ya están puestas por su posición)
+  if (tiene_hover) p$layers <- Filter(function(l) !inherits(l$geom, "GeomText") || isTRUE(l$es_ic), p$layers)
   w <- suppressWarnings(suppressMessages(plotly::ggplotly(p, tooltip = if (tiene_hover) "text" else "all")))
-  if (tiene_hover) w <- bar_value_labels(w, apiladas = identical(r$chart, "apiladas"))
+  if (tiene_hover && isTRUE(r$ic)) w <- ajustar_cifras_ic(w)
+  else if (tiene_hover) w <- bar_value_labels(w, apiladas = identical(r$chart, "apiladas"))
   else w <- clean_hover(w, p$labels$x, p$labels$y)
   # en caja, violín, medias y puntos por grupo, el eje ya nombra los grupos: la leyenda («(a,1)») sobra
   if (isTRUE(r$sin_leyenda)) w <- plotly::layout(suppressWarnings(plotly::plotly_build(w)), showlegend = FALSE)
@@ -155,6 +162,40 @@ clean_hover <- function(w, xlab = NULL, ylab = NULL) {
     }, "", USE.NAMES = FALSE)
   }
   w$x$data <- lapply(w$x$data, function(tr) { tr$text <- arregla(tr$text); tr$hovertext <- arregla(tr$hovertext); tr })
+  w
+}
+
+# Intervalos sobre las barras de una variable dibujadas en plotly: los mismos trazos que en el gráfico fijo
+# (segmentos_ic) como líneas sueltas, y la cifra de cada barra pasada la punta de su intervalo. En un eje de
+# categorías, la posición numérica es el orden de la categoría contando desde 0.
+intervalos_en_barras <- function(w, pd, h, tope) {
+  pos <- if (h) nrow(pd) - as.integer(pd$cat) else as.integer(pd$cat) - 1
+  s <- segmentos_ic(pd, pos, 0.1, pal_main())
+  trazos <- lapply(seq_len(nrow(s)), function(i) {
+    z <- s[i, ]
+    list(type = "line", xref = "x", yref = "y", line = list(color = z$color, width = 1.8),
+         x0 = if (h) z$de else z$a, x1 = if (h) z$hasta else z$b, y0 = if (h) z$a else z$de, y1 = if (h) z$b else z$hasta)
+  })
+  cifras <- lapply(seq_len(nrow(pd)), function(i) {
+    a <- list(xref = "x", yref = "y", text = fmt_pct(pd$pct[i]), showarrow = FALSE, font = list(size = 12, color = "#333333"))
+    c(a, if (h) list(x = tope[i], y = pos[i], xanchor = "left", xshift = 5)
+         else list(x = pos[i], y = tope[i], yanchor = "bottom", yshift = 3))
+  })
+  plotly::layout(w, shapes = trazos, annotations = cifras)
+}
+
+# En las barras agrupadas con intervalos las cifras son texto suelto: se apoyan sobre la punta de su intervalo
+# (ggplotly las centraría en ella) y no llevan recuadro de ayuda propio.
+ajustar_cifras_ic <- function(w) {
+  w <- suppressWarnings(plotly::plotly_build(w))
+  w$x$data <- lapply(w$x$data, function(tr) {
+    if (identical(tr$mode, "text")) {
+      tr$hoverinfo <- "skip"
+      tr$textposition <- "top center"
+      tr$cliponaxis <- FALSE
+    }
+    tr
+  })
   w
 }
 

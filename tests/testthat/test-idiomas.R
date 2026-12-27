@@ -49,6 +49,27 @@ test_that("t_() traduce según el idioma y deja el español como está", {
   expect_equal(fmt_num(1234.5, 1), "1234,5")
 })
 
+test_that("en inglés los avisos propios no salen como errores de R", {
+  skip_if_not(dir.exists(testthat::test_path("..", "..", "R")))
+  fs <- list.files(testthat::test_path("..", "..", "R"), "\\.R$", full.names = TRUE)
+  l <- paste(unlist(lapply(fs, readLines, warn = FALSE, encoding = "UTF-8")), collapse = "\n")
+  m <- regmatches(l, gregexpr('\\bstop\\(t_\\("(?:[^"\\\\]|\\\\.)*"', l, perl = TRUE))[[1]]
+  avisos <- unique(vapply(sub("^stop\\(t_\\(", "", m), function(s) eval(parse(text = s, encoding = "UTF-8")), ""))
+  expect_gt(length(avisos), 100)
+  withr::with_options(list(caring2.idioma = "en"), {
+    # todos, con una etiqueta en inglés en las partes variables
+    x <- gsub("%[sd]", "Level of studies of the father", t_(avisos))
+    x <- trimws(gsub("%%", "%", x, fixed = TRUE))
+    salen <- vapply(x, function(a) error_es(simpleError(a)), "", USE.NAMES = FALSE)
+    expect_equal(salen, x)
+    lista <- paste0(t_("Estas variables no son categóricas: "), "age, weight of the case")
+    expect_equal(error_es(simpleError(lista)), lista)
+    # los de R siguen explicándose
+    expect_match(error_es(simpleError("subscript out of bounds")), "does not exist")
+    expect_match(error_es("Some unknown failure with the thing"), "^The operation could not be completed")
+  })
+})
+
 test_that("el idioma de una petición: cookie, si no navegador, si no español", {
   expect_equal(idioma_peticion(list(HTTP_COOKIE = "a=1; caring_lang=en", HTTP_ACCEPT_LANGUAGE = "es-ES")), "en")
   expect_equal(idioma_peticion(list(HTTP_ACCEPT_LANGUAGE = "fr-FR,en-GB;q=0.8,es;q=0.5")), "en")
