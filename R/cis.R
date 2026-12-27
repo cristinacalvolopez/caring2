@@ -55,7 +55,7 @@ cis_cache <- new.env(parent = emptyenv())
 # NAs = TRUE: en todas las armonizadas los N.S. y N.C. son valores perdidos (sortCIS,
 # por defecto, los deja como categorías en las que no tienen orden).
 cis_convertido <- function(archivo, estudio = NULL) {
-  if (!file.exists(archivo)) stop("No encuentro el archivo del estudio del CIS: ", archivo)
+  if (!file.exists(archivo)) stop(t_("No encuentro el archivo del estudio del CIS: %s", archivo))
   inf <- file.info(archivo)
   key <- paste(normalizePath(archivo), inf$size, as.numeric(inf$mtime), estudio %||% "")
   if (!is.null(cis_cache[[key]])) return(cis_cache[[key]])
@@ -93,8 +93,7 @@ cis_convertido <- function(archivo, estudio = NULL) {
 cis_armonizar <- function(datos, archivo, estudio = NULL) {
   conv <- cis_convertido(archivo, estudio)
   if (nrow(datos) != conv$n) {
-    stop("Las variables del CIS se calculan caso a caso sobre el archivo original: ",
-         "este paso tiene que ir antes de filtrar, quitar o añadir casos.")
+    stop(t_("Las variables del CIS se calculan caso a caso sobre el archivo original: este paso tiene que ir antes de filtrar, quitar o añadir casos."))
   }
   nuevas <- names(conv$datos)
   # Como en cisConvert(): la original que se llama igual que una nueva (sin

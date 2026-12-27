@@ -52,7 +52,7 @@ vars_rows <- function(d) {
       m <- tryCatch(mr_incidences(d, s), error = function(e) NULL)
       pos <- suppressWarnings(min(match(s$vars, names(d)), na.rm = TRUE))
       data.frame(nombre = paste0("m.", s$name), etiqueta = s$label %||% "", tipo = "múltiple",
-                 valores = if (is.null(m)) "—" else paste(ncol(m), if (ncol(m) == 1) "opción" else "opciones"),
+                 valores = if (is.null(m)) "—" else paste(ncol(m), if (ncol(m) == 1) t_("opción") else t_("opciones")),
                  # casos que no responden a ninguna opción del conjunto
                  perdidos = if (is.null(m) || !ncol(m) || !nrow(m)) 0 else mean(!mr_validos(m)),
                  # en los grupos, el conjunto está si se metió él o si lo están todas sus variables
@@ -91,7 +91,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   solo <- reactiveVal(NULL)               # «Ver solo estas»: las claves que se muestran; NULL, la lista de siempre
   ro <- function() {
     if (ctx$can_edit()) return(FALSE)
-    showNotification("Este proyecto es de solo lectura.", type = "error")
+    showNotification(t_("Este proyecto es de solo lectura."), type = "error")
     TRUE
   }
   set_groups <- function(g) ctx$upsert_step(list(op = "vgroups",
@@ -159,19 +159,19 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       columns = list(
         .selection = reactable::colDef(width = 38, headerStyle = list(background = "#F5F5F5")),
         clave = reactable::colDef(show = FALSE),
-        nombre = reactable::colDef(name = "Nombre", minWidth = 110,
+        nombre = reactable::colDef(name = t_("Nombre"), minWidth = 110,
                                    style = list(fontFamily = "ui-monospace, Menlo, monospace", fontSize = "13px"),
                                    # data-var: para marcar la fila de la variable abierta en el editor (caring.js)
                                    cell = function(v, i) span(`data-var` = vi$clave[i], v,
                                      if (isTRUE(hid[i])) tagList(" ", span(class = "c-chip warn", "oculta")))),
-        etiqueta = reactable::colDef(name = "Etiqueta", minWidth = 150),
-        tipo = reactable::colDef(name = "Tipo", minWidth = 95, cell = function(v) type_chip(v)),
-        valores = reactable::colDef(name = "Valores", minWidth = 120),
+        etiqueta = reactable::colDef(name = t_("Etiqueta"), minWidth = 150),
+        tipo = reactable::colDef(name = t_("Tipo"), minWidth = 95, cell = function(v) type_chip(v)),
+        valores = reactable::colDef(name = t_("Valores"), minWidth = 120),
         # se pasa el número (para que ordene como número) y se formatea solo al mostrarlo
-        perdidos = reactable::colDef(name = "Perdidos", minWidth = 80, align = "right",
+        perdidos = reactable::colDef(name = t_("Perdidos"), minWidth = 80, align = "right",
           cell = function(v) fmt_pct(v),
           style = function(v, i) if (vi$perdidos[i] > 0.05) list(color = "#B3261E") else NULL),
-        grupos = reactable::colDef(name = "Grupos", minWidth = 110, show = any(nzchar(vi$grupos)),
+        grupos = reactable::colDef(name = t_("Grupos"), minWidth = 110, show = any(nzchar(vi$grupos)),
                                    style = list(fontSize = "12.5px", color = "#1F5FC4"))
       )
     ))
@@ -243,16 +243,16 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
                   k, span(class = "n", length(g[[k]]$vars)))
     }
     div(class = "c-vfilters",
-      if (nh) seg_radio(ns("vis"), label = "Mostrar", selected = isolate(input$vis) %||% "todas",
-                        c(stats::setNames("todas", paste0("Todas (", nrow(vi), ")")),
-                          stats::setNames("visibles", paste0("Visibles (", nrow(vi) - nh, ")")),
-                          stats::setNames("ocultas", paste0("Ocultas (", nh, ")")))),
-      if (length(g)) div(class = "c-gchips", role = "group", `aria-label` = "Filtrar por grupos",
-        span(class = "small-2", "Grupos:"), lapply(names(g), chip),
-        if (length(gf) >= 2) seg_radio(ns("gmode"), label = "Combinar", selected = isolate(input$gmode) %||% "alguno",
-                                       c("En alguno" = "alguno", "En todos" = "todos")),
+      if (nh) seg_radio(ns("vis"), label = t_("Mostrar"), selected = isolate(input$vis) %||% "todas",
+                        c(stats::setNames("todas", t_("Todas (%s)", nrow(vi))),
+                          stats::setNames("visibles", t_("Visibles (%s)", nrow(vi) - nh)),
+                          stats::setNames("ocultas", t_("Ocultas (%s)", nh)))),
+      if (length(g)) div(class = "c-gchips", role = "group", `aria-label` = t_("Filtrar por grupos"),
+        span(class = "small-2", t_("Grupos:")), lapply(names(g), chip),
+        if (length(gf) >= 2) seg_radio(ns("gmode"), label = t_("Combinar"), selected = isolate(input$gmode) %||% "alguno",
+                                       t_n(c("En alguno" = "alguno", "En todos" = "todos"))),
         if (length(gf)) tags$a(href = "#", class = "small-2",
-                               onclick = sprintf("caringAction('%s', '', 'clear', event)", ns("gchip")), "quitar el filtro"))
+                               onclick = sprintf("caringAction('%s', '', 'clear', event)", ns("gchip")), t_("quitar el filtro")))
     )
   })
 
@@ -284,24 +284,24 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     en <- names(g)[vapply(g, function(x) any(s %in% x$vars) || any(vapply(sets, function(set) vg_tiene_set(x$vars, set), TRUE)),
                           logical(1))]
     edit <- ctx$can_edit() && length(todo) > 0
-    div(class = "c-bulk", role = "region", `aria-label` = "Acciones con las variables seleccionadas",
+    div(class = "c-bulk", role = "region", `aria-label` = t_("Acciones con las variables seleccionadas"),
       # qué se ve va junto al recuento; debajo, lo que se hace con las marcadas
       div(class = "c-bulk-head",
-        span(class = "c-bulk-n", tags$strong(length(todo)), if (length(todo) == 1) " seleccionada" else " seleccionadas",
-             if (length(ms)) paste0(" (", length(ms), if (length(ms) == 1) " conjunto)" else " conjuntos)"),
-             if (filtrada) paste0(" · se muestran ", nrow(vtable()), " de ", nrow(vinfo()))),
-        if (filtrada) btn("Ver todas", "todas", "on") else if (length(todo) >= 2) btn("Ver solo estas", "solo")),
+        span(class = "c-bulk-n", tags$strong(length(todo)), if (length(todo) == 1) t_(" seleccionada") else t_(" seleccionadas"),
+             if (length(ms)) paste0(" (", length(ms), if (length(ms) == 1) t_(" conjunto)") else t_(" conjuntos)")),
+             if (filtrada) paste0(t_(" · se muestran "), nrow(vtable()), t_(" de "), nrow(vinfo()))),
+        if (filtrada) btn(t_("Ver todas"), "todas", "on") else if (length(todo) >= 2) btn(t_("Ver solo estas"), "solo")),
       div(class = "c-bulk-actions",
-        if (edit) menu("Añadir a un grupo", tagList(
+        if (edit) menu(t_("Añadir a un grupo"), tagList(
           lapply(names(g), function(k) item(k, "add", k)),
           if (length(g)) tags$li(tags$hr(class = "dropdown-divider")),
-          item("Nuevo grupo con estas variables…", "newgroup"))),
-        if (edit && length(en)) menu("Quitar de un grupo", lapply(en, function(k) item(k, "remove", k))),
-        if (edit) btn("Ocultar", "hide"),
-        if (edit && (any(s %in% hidden_vars(d)) || any(vapply(sets, mr_is_hidden, TRUE)))) btn("Mostrar", "show"),
+          item(t_("Nuevo grupo con estas variables…"), "newgroup"))),
+        if (edit && length(en)) menu(t_("Quitar de un grupo"), lapply(en, function(k) item(k, "remove", k))),
+        if (edit) btn(t_("Ocultar"), "hide"),
+        if (edit && (any(s %in% hidden_vars(d)) || any(vapply(sets, mr_is_hidden, TRUE)))) btn(t_("Mostrar"), "show"),
         # las variables salen de los datos; de un conjunto se quita su definición (como «quitar» en su tarjeta)
-        if (edit) btn("Eliminar", "drop", "c-bulk-danger"),
-        if (length(todo) || filtrada) btn("✕", "clear", aria = "Quitar la selección")))
+        if (edit) btn(t_("Eliminar"), "drop", "c-bulk-danger"),
+        if (length(todo) || filtrada) btn("✕", "clear", aria = t_("Quitar la selección"))))
   })
 
   observeEvent(input$bulk, {
@@ -325,7 +325,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       add = {
         req(a$id %in% names(g))
         g[[a$id]]$vars <- union(g[[a$id]]$vars, todo)
-        if (set_groups(g)) showNotification(paste0("Añadidas al grupo «", a$id, "»."), type = "message")
+        if (set_groups(g)) showNotification(t_("Añadidas al grupo «%s».", a$id), type = "message")
       },
       remove = {
         req(a$id %in% names(g))
@@ -333,12 +333,12 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         # un conjunto es del grupo mientras estén todas sus variables: al quitarlo salen también ellas
         for (set in mrsets(d)[sub("^mr:", "", ms)]) if (vg_tiene_set(quedan, set)) quedan <- setdiff(quedan, set$vars)
         g[[a$id]]$vars <- quedan
-        if (set_groups(g)) showNotification(paste0("Quitadas del grupo «", a$id, "»."), type = "message")
+        if (set_groups(g)) showNotification(t_("Quitadas del grupo «%s».", a$id), type = "message")
       },
       newgroup = group_modal(vars = todo),
       hide = if (!length(s) || set_hidden(union(hidden_vars(d), s))) {
         set_sets_hidden(ms, TRUE)
-        showNotification("Ocultas: siguen en los datos, pero no se ofrecen en los análisis.", type = "message")
+        showNotification(t_("Ocultas: siguen en los datos, pero no se ofrecen en los análisis."), type = "message")
       },
       show = {
         if (any(s %in% hidden_vars(d))) set_hidden(setdiff(hidden_vars(d), s))
@@ -349,17 +349,23 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
         nc <- length(quitar)
         session$userData$drop_many <- list(vars = s, sets = quitar)
         showModal(modalDialog(easyClose = TRUE,
-          title = paste("Eliminar", if (!nc) "variables" else
-            paste0(if (length(s)) "variables y ", if (nc == 1) "conjunto" else "conjuntos")),
-          if (length(s)) p(length(s), if (length(s) == 1) " variable dejará" else " variables dejarán", " de estar en los datos: ",
+          title = if (!nc) t_("Eliminar variables")
+                  else if (length(s)) { if (nc == 1) t_("Eliminar variables y conjunto") else t_("Eliminar variables y conjuntos") }
+                  else if (nc == 1) t_("Eliminar conjunto") else t_("Eliminar conjuntos"),
+          if (length(s)) p(length(s), if (length(s) == 1) t_(" variable dejará") else t_(" variables dejarán"), t_(" de estar en los datos: "),
             tags$strong(paste(utils::head(s, 8), collapse = ", "), .noWS = "after"), paste0(if (length(s) > 8) "…", ".")),
-          if (nc) p(if (nc == 1) "Se quitará el conjunto " else paste0("Se quitarán ", nc, " conjuntos: "),
+          if (nc) p(if (nc == 1) t_("Se quitará el conjunto ") else t_("Se quitarán %s conjuntos: ", nc),
             tags$strong(paste0("m.", utils::head(quitar, 8), collapse = ", "), .noWS = "after"),
-            paste0(if (nc > 8) "…", ". Las variables que ", if (nc == 1) "lo" else "los", " forman no se borran",
-                   if (length(s)) ", salvo las que hayas marcado", ".")),
-          p(class = "c-hint", if (length(s)) "Si solo quieres que no aparezcan en las listas de los análisis, usa «Ocultar». ",
-            "Se puede recuperar quitando ", if (nc + (length(s) > 0) == 1) "este paso" else "estos pasos", " del historial."),
-          footer = tagList(modalButton("Cancelar"), actionButton(ns("drop_many_ok"), "Eliminar", class = "btn-danger-c"))))
+            paste0(if (nc > 8) "…", ". ",
+                   if (nc == 1) {
+                     if (length(s)) t_("Las variables que lo forman no se borran, salvo las que hayas marcado.")
+                     else t_("Las variables que lo forman no se borran.")
+                   } else if (length(s)) t_("Las variables que los forman no se borran, salvo las que hayas marcado.")
+                   else t_("Las variables que los forman no se borran."))),
+          p(class = "c-hint", if (length(s)) t_("Si solo quieres que no aparezcan en las listas de los análisis, usa «Ocultar». "),
+            if (nc + (length(s) > 0) == 1) t_("Se puede recuperar quitando este paso del historial.")
+            else t_("Se puede recuperar quitando estos pasos del historial.")),
+          footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("drop_many_ok"), t_("Eliminar"), class = "btn-danger-c"))))
       })
   })
 
@@ -384,34 +390,34 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       onclick = sprintf("caringAction('%s', %s, '%s', event)", ns("vg_action"), js_str(k), a), label)
     tagList(
       div(class = "d-flex justify-content-between align-items-center",
-        tags$h2("Grupos de variables"),
-        if (edit) actionLink(ns("vg_new"), "+ Nuevo grupo")),
-      if (!length(g)) p(class = "c-hint", "Reúne las variables que van juntas para filtrarlas en esta lista y elegirlas de una vez ",
-                        "en Tablas, Análisis y las herramientas. Una variable puede estar en varios grupos."),
+        tags$h2(t_("Grupos de variables")),
+        if (edit) actionLink(ns("vg_new"), t_("+ Nuevo grupo"))),
+      if (!length(g)) p(class = "c-hint", t_("Reúne las variables que van juntas para filtrarlas en esta lista y elegirlas de una vez "),
+                        t_("en Tablas, Análisis y las herramientas. Una variable puede estar en varios grupos.")),
       if (length(g)) tags$ul(class = "list-unstyled mb-2", lapply(names(g), function(k) {
         vs <- g[[k]]$vars
         vv <- intersect(vs, names(d)); ms <- setdiff(vs, vv)           # variables y conjuntos del grupo
         oc <- length(vs) && all(vv %in% h) && all(vapply(mrsets(d)[sub("^mr:", "", ms)], mr_is_hidden, TRUE))
         cuantos <- paste(c(if (length(vv) || !length(ms)) paste(length(vv), if (length(vv) == 1) "variable" else "variables"),
-                           if (length(ms)) paste(length(ms), if (length(ms) == 1) "conjunto" else "conjuntos")), collapse = " y ")
+                           if (length(ms)) paste(length(ms), if (length(ms) == 1) t_("conjunto") else t_("conjuntos"))), collapse = t_(" y "))
         tags$li(class = "c-vg-item",
           div(class = "d-flex justify-content-between align-items-start gap-2",
-            div(tags$strong(k), span(class = "small-2", paste0(" · ", cuantos, if (oc) " · ocultas"))),
+            div(tags$strong(k), span(class = "small-2", paste0(" · ", cuantos, if (oc) t_(" · ocultas")))),
             div(class = "c-vg-acts small-2",
-              link(if (k %in% gf) "filtrando" else "filtrar", k, "filter", paste("Filtrar la lista por", k)),
-              link("seleccionar", k, "select", paste("Seleccionar las variables de", k)),
+              link(if (k %in% gf) t_("filtrando") else t_("filtrar"), k, "filter", paste(t_("Filtrar la lista por"), k)),
+              link(t_("seleccionar"), k, "select", paste(t_("Seleccionar las variables de"), k)),
               if (edit) link(if (oc) "mostrar" else "ocultar", k, if (oc) "show" else "hide"),
-              if (edit) link("editar", k, "edit", paste("Editar el grupo", k)),
-              if (edit) link("quitar", k, "drop", paste("Quitar el grupo", k)))),
+              if (edit) link(t_("editar"), k, "edit", paste(t_("Editar el grupo"), k)),
+              if (edit) link(t_("quitar"), k, "drop", paste(t_("Quitar el grupo"), k)))),
           div(class = "small-2 c-vg-vars", paste(utils::head(sub("^mr:", "m.", vs), 12), collapse = ", "),
               if (length(vs) > 12) ", …"))
       })),
       if (length(sug)) tags$details(class = "c-mr-sug mt-2",
-        tags$summary(tags$strong("Grupos propuestos"), paste0(" (", length(sug), ")")),
+        tags$summary(tags$strong(t_("Grupos propuestos")), paste0(" (", length(sug), ")")),
         tags$ul(class = "list-unstyled mb-0 mt-2", lapply(seq_along(sug), function(i) {
           x <- sug[[i]]
           tags$li(class = "d-flex justify-content-between align-items-center gap-2 mt-1",
-            span(tags$strong(x$name), paste0(" · ", length(x$vars), " variables")),
+            span(tags$strong(x$name), paste0(" · ", length(x$vars), t_(" variables"))),
             tags$a(href = "#", onclick = sprintf("caringAction('%s', '%d', 'suggest', event)", ns("vg_action"), i), "crear"))
         })))
     )
@@ -457,15 +463,15 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   group_modal <- function(name = "", vars = character(), old = NULL) {
     d <- data()
     session$userData$vg_old <- old
-    showModal(modalDialog(title = if (is.null(old)) "Nuevo grupo de variables" else "Editar el grupo", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Un grupo no cambia los datos: sirve para encontrar y elegir juntas las variables que van juntas. ",
-        "Una variable puede estar en varios grupos. Queda en el historial y se puede quitar."),
-      p(class = "c-hint", "El orden en que queden aquí (puedes arrastrarlas) es el que tendrán al añadir el grupo a un análisis."),
-      textInput(ns("vg_name"), "Nombre del grupo", value = name, placeholder = "Sociodemográficas"),
-      selectizeInput(ns("vg_vars"), if (length(mrsets(d))) "Variables y conjuntos de respuesta múltiple" else "Variables",
+    showModal(modalDialog(title = if (is.null(old)) t_("Nuevo grupo de variables") else t_("Editar el grupo"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Un grupo no cambia los datos: sirve para encontrar y elegir juntas las variables que van juntas. "),
+        t_("Una variable puede estar en varios grupos. Queda en el historial y se puede quitar.")),
+      p(class = "c-hint", t_("El orden en que queden aquí (puedes arrastrarlas) es el que tendrán al añadir el grupo a un análisis.")),
+      textInput(ns("vg_name"), t_("Nombre del grupo"), value = name, placeholder = t_("Sociodemográficas")),
+      selectizeInput(ns("vg_vars"), if (length(mrsets(d))) t_("Variables y conjuntos de respuesta múltiple") else t_("Variables"),
                      choices = elegidas_primero(grupo_opciones(d), vars), selected = vars,
-                     multiple = TRUE, width = "100%", options = opciones_ordenadas("Elige las variables…")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("vg_save"), "Guardar", class = "btn-primary"))))
+                     multiple = TRUE, width = "100%", options = opciones_ordenadas(t_("Elige las variables…"))),
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("vg_save"), t_("Guardar"), class = "btn-primary"))))
   }
   observeEvent(input$vg_new, { if (!ro()) group_modal(vars = marcadas()) })
 
@@ -474,9 +480,9 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     vs <- input$vg_vars
     g <- vgroups(data())
     old <- session$userData$vg_old
-    if (!nzchar(nm)) return(showNotification("Ponle un nombre al grupo.", type = "error"))
-    if (nm %in% setdiff(names(g), old)) return(showNotification("Ya hay un grupo con ese nombre.", type = "error"))
-    if (!length(vs)) return(showNotification("Elige al menos una variable.", type = "error"))
+    if (!nzchar(nm)) return(showNotification(t_("Ponle un nombre al grupo."), type = "error"))
+    if (nm %in% setdiff(names(g), old)) return(showNotification(t_("Ya hay un grupo con ese nombre."), type = "error"))
+    if (!length(vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
     nuevo <- list(name = nm, vars = vs)
     if (!is.null(old) && old %in% names(g)) {
       pos <- match(old, names(g)); g[[pos]] <- nuevo; names(g)[pos] <- nm
@@ -489,11 +495,11 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   # Renombrar con expresión regular -------------------------------------------------------------
   rx_presets <- list(
-    list(id = "prefijo", label = "Quitar un prefijo (P_)", pat = "^[[:alpha:]]+_", rep = ""),
-    list(id = "sufijo", label = "Añadir un sufijo (_r)", pat = "$", rep = "_r"),
-    list(id = "minus", label = "minúsculas", pat = "^(.+)$", rep = "\\L$1"),
-    list(id = "mayus", label = "MAYÚSCULAS", pat = "^(.+)$", rep = "\\U$1"),
-    list(id = "simbolos", label = "Cambiar símbolos por _", pat = "[^[:alnum:]_.]+", rep = "_"))
+    list(id = "prefijo", label = t_("Quitar un prefijo (P_)"), pat = "^[[:alpha:]]+_", rep = ""),
+    list(id = "sufijo", label = t_("Añadir un sufijo (_r)"), pat = "$", rep = "_r"),
+    list(id = "minus", label = t_("minúsculas"), pat = "^(.+)$", rep = "\\L$1"),
+    list(id = "mayus", label = t_("MAYÚSCULAS"), pat = "^(.+)$", rep = "\\U$1"),
+    list(id = "simbolos", label = t_("Cambiar símbolos por _"), pat = "[^[:alnum:]_.]+", rep = "_"))
 
   # las seleccionadas al abrir la ventana; reactivo, para que al abrirla con otras se vuelva a calcular
   rx_sel <- reactiveVal(character())
@@ -502,27 +508,27 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     d <- data()
     g <- vgroups(d)
     rx_sel(sel_vars)
-    scopes <- c("Todas las variables" = "all")
-    if (length(hidden_vars(d))) scopes <- c(scopes, "Las visibles" = "visible")
-    if (length(sel_vars)) scopes <- c(scopes, stats::setNames("sel", paste0("Las seleccionadas (", length(sel_vars), ")")))
-    if (length(g)) scopes <- c(scopes, "Las de un grupo" = "group")
-    showModal(modalDialog(title = "Renombrar variables con una expresión regular", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Escribe qué buscar en los nombres y por qué cambiarlo; antes de aplicar verás cómo quedan. ",
-        "En la sustitución, ", tags$code("$1"), ", ", tags$code("$2"), "… recogen lo que va entre paréntesis; ",
-        tags$code("\\U$1"), " lo pasa a mayúsculas y ", tags$code("\\L$1"), " a minúsculas."),
-      div(class = "c-presets", span(class = "small-2", "Atajos:"),
+    scopes <- c(stats::setNames("all", t_("Todas las variables")))
+    if (length(hidden_vars(d))) scopes <- c(scopes, stats::setNames("visible", t_("Las visibles")))
+    if (length(sel_vars)) scopes <- c(scopes, stats::setNames("sel", t_("Las seleccionadas (%s)", length(sel_vars))))
+    if (length(g)) scopes <- c(scopes, stats::setNames("group", t_("Las de un grupo")))
+    showModal(modalDialog(title = t_("Renombrar variables con una expresión regular"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Escribe qué buscar en los nombres y por qué cambiarlo; antes de aplicar verás cómo quedan. "),
+        t_("En la sustitución, "), tags$code("$1"), ", ", tags$code("$2"), t_("… recogen lo que va entre paréntesis; "),
+        tags$code("\\U$1"), t_(" lo pasa a mayúsculas y "), tags$code("\\L$1"), t_(" a minúsculas.")),
+      div(class = "c-presets", span(class = "small-2", t_("Atajos:")),
         lapply(rx_presets, function(p) tags$button(type = "button", class = "btn btn-light-c btn-sm",
           onclick = sprintf("caringAction('%s', '%s', 'preset', event)", ns("rx_preset"), p$id), p$label))),
       div(class = "row",
-        div(class = "col-md-6", textInput(ns("rx_pat"), "Buscar", placeholder = "^P([0-9]+)", width = "100%")),
-        div(class = "col-md-6", textInput(ns("rx_rep"), "Sustituir por", placeholder = "pregunta_$1", width = "100%"))),
+        div(class = "col-md-6", textInput(ns("rx_pat"), t_("Buscar"), placeholder = "^P([0-9]+)", width = "100%")),
+        div(class = "col-md-6", textInput(ns("rx_rep"), t_("Sustituir por"), placeholder = t_("pregunta_$1"), width = "100%"))),
       div(class = "d-flex flex-wrap gap-3",
-        checkboxInput(ns("rx_all"), "Todas las coincidencias de cada nombre", TRUE),
-        checkboxInput(ns("rx_case"), "Sin distinguir mayúsculas y minúsculas", FALSE)),
-      radioButtons(ns("rx_scope"), "Aplicar a", choices = scopes, selected = if (scope %in% scopes) scope else "all", inline = TRUE),
-      if (length(g)) conditionalPanel("input.rx_scope == 'group'", ns = ns, selectInput(ns("rx_group"), "Grupo", names(g))),
+        checkboxInput(ns("rx_all"), t_("Todas las coincidencias de cada nombre"), TRUE),
+        checkboxInput(ns("rx_case"), t_("Sin distinguir mayúsculas y minúsculas"), FALSE)),
+      radioButtons(ns("rx_scope"), t_("Aplicar a"), choices = scopes, selected = if (scope %in% scopes) scope else "all", inline = TRUE),
+      if (length(g)) conditionalPanel("input.rx_scope == 'group'", ns = ns, selectInput(ns("rx_group"), t_("Grupo"), names(g))),
       uiOutput(ns("rx_preview")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("rx_apply"), "Renombrar", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rx_apply"), t_("Renombrar"), class = "btn-primary"))))
   }
 
   observeEvent(input$rx_preset, {
@@ -551,35 +557,35 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
 
   output$rx_preview <- renderUI({
     r <- rx_result()
-    if (r$state == "empty") return(p(class = "c-hint", "Escribe una expresión para ver los cambios.",
-      if (identical(input$rx_scope, "sel")) paste0(" Se aplicará a: ", paste(rx_targets(), collapse = ", "), ".")))
-    if (r$state == "bad") return(div(class = "c-msg-error", "La expresión no es válida."))
-    if (!length(r$map)) return(p(class = "c-hint", "Ningún nombre cambia con esta expresión."))
+    if (r$state == "empty") return(p(class = "c-hint", t_("Escribe una expresión para ver los cambios."),
+      if (identical(input$rx_scope, "sel")) paste0(t_(" Se aplicará a: "), paste(rx_targets(), collapse = ", "), ".")))
+    if (r$state == "bad") return(div(class = "c-msg-error", t_("La expresión no es válida.")))
+    if (!length(r$map)) return(p(class = "c-hint", t_("Ningún nombre cambia con esta expresión.")))
     n <- length(r$map); mal <- sum(nzchar(r$problems))
     filas <- utils::head(seq_len(n), 200)
     tagList(
       div(class = if (mal) "c-msg-error mb-2" else "c-stats mb-2",
-          n, if (n == 1) " variable cambia de nombre" else " variables cambian de nombre",
-          if (mal) paste0(" · ", mal, if (mal == 1) " nombre no sirve" else " nombres no sirven", ": corrígelos antes de aplicar")),
+          n, if (n == 1) t_(" variable cambia de nombre") else t_(" variables cambian de nombre"),
+          if (mal) paste0(" · ", mal, if (mal == 1) t_(" nombre no sirve") else t_(" nombres no sirven"), t_(": corrígelos antes de aplicar"))),
       div(class = "c-rx-list", tags$table(class = "c-rx-table",
-        tags$thead(tags$tr(tags$th("Ahora"), tags$th(""), tags$th("Quedará"))),
+        tags$thead(tags$tr(tags$th(t_("Ahora")), tags$th(""), tags$th(t_("Quedará")))),
         tags$tbody(lapply(filas, function(i) tags$tr(class = if (nzchar(r$problems[i])) "bad",
           tags$td(tags$code(names(r$map)[i])), tags$td("→"),
           tags$td(tags$code(r$map[[i]]), if (nzchar(r$problems[i])) span(class = "c-rx-why", r$problems[i]))))))),
-      if (n > 200) p(class = "c-hint", "Se muestran los 200 primeros."))
+      if (n > 200) p(class = "c-hint", t_("Se muestran los 200 primeros.")))
   })
 
   observeEvent(input$rx_apply, {
     r <- rx_result()
-    if (r$state != "ok" || !length(r$map)) return(showNotification("No hay ningún nombre que cambiar.", type = "error"))
-    if (any(nzchar(r$problems))) return(showNotification("Hay nombres que no sirven: corrígelos antes de aplicar.", type = "error"))
+    if (r$state != "ok" || !length(r$map)) return(showNotification(t_("No hay ningún nombre que cambiar."), type = "error"))
+    if (any(nzchar(r$problems))) return(showNotification(t_("Hay nombres que no sirven: corrígelos antes de aplicar."), type = "error"))
     actual <- sel()
     ok <- ctx$add_step(list(op = "rename_many", map = as.list(r$map),
                             pattern = input$rx_pat, replacement = input$rx_rep %||% ""))
     if (ok) {
       removeModal()
       if (isTRUE(actual %in% names(r$map))) sel(r$map[[actual]])
-      showNotification(paste(length(r$map), if (length(r$map) == 1) "variable renombrada." else "variables renombradas."), type = "message")
+      showNotification(paste(length(r$map), if (length(r$map) == 1) t_("variable renombrada.") else t_("variables renombradas.")), type = "message")
     }
   })
 
@@ -596,27 +602,27 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
     n <- length(s)
     ord_sel <<- s; ord_todo <<- names(d)
     ord(NULL); ord(if (n >= 2) s else names(d)); ord_how("a mano")
-    showModal(modalDialog(title = "Ordenar las variables", size = "l", easyClose = TRUE,
-      p(class = "c-hint", "Arrastra las variables a su sitio o usa un orden rápido. Es el orden de las listas de variables ",
-        "y el de los datos al exportarlos."),
-      if (n >= 2) radioButtons(ns("ord_scope"), "Ordenar", selected = "sel", inline = TRUE,
-        choices = stats::setNames(c("sel", "all"), c(paste0("Las seleccionadas (", n, ") entre sí; las demás no se mueven"), "Todas"))),
+    showModal(modalDialog(title = t_("Ordenar las variables"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Arrastra las variables a su sitio o usa un orden rápido. Es el orden de las listas de variables "),
+        t_("y el de los datos al exportarlos.")),
+      if (n >= 2) radioButtons(ns("ord_scope"), t_("Ordenar"), selected = "sel", inline = TRUE,
+        choices = stats::setNames(c("sel", "all"), c(t_("Las seleccionadas (%s) entre sí; las demás no se mueven", n), t_("Todas")))),
       div(class = "d-flex flex-wrap gap-2 mb-3",
         actionButton(ns("ord_az"), "A → Z", class = "btn-light-c btn-sm"),
         actionButton(ns("ord_za"), "Z → A", class = "btn-light-c btn-sm"),
-        actionButton(ns("ord_orig"), "Orden del archivo", class = "btn-light-c btn-sm"),
-        if (length(vgroups(d))) actionButton(ns("ord_groups"), "Por grupos", class = "btn-light-c btn-sm")),
+        actionButton(ns("ord_orig"), t_("Orden del archivo"), class = "btn-light-c btn-sm"),
+        if (length(vgroups(d))) actionButton(ns("ord_groups"), t_("Por grupos"), class = "btn-light-c btn-sm")),
       div(class = "d-flex flex-wrap gap-2 align-items-end mb-2",
         div(style = "flex:1; min-width:240px", textInput(ns("ord_rx"),
-          if (!n) "Mover las que coinciden con estas expresiones (separadas por comas, en ese orden)"
-          else paste0("Llevar al principio o al final ", if (n == 1) "la seleccionada" else paste("las", n, "seleccionadas"),
-                      ", o las que coincidan con estas expresiones (separadas por comas)"),
-          placeholder = if (n) "vacío: las seleccionadas" else "^P1, ^P2, _r$", width = "100%")),
+          if (!n) t_("Mover las que coinciden con estas expresiones (separadas por comas, en ese orden)")
+          else paste0(t_("Llevar al principio o al final "), if (n == 1) t_("la seleccionada") else t_("las %s seleccionadas", n),
+                      t_(", o las que coincidan con estas expresiones (separadas por comas)")),
+          placeholder = if (n) t_("vacío: las seleccionadas") else "^P1, ^P2, _r$", width = "100%")),
         div(class = "mb-3 d-flex gap-2",
-          actionButton(ns("ord_rx_top"), "Al principio", class = "btn-light-c btn-sm"),
-          actionButton(ns("ord_rx_bottom"), "Al final", class = "btn-light-c btn-sm"))),
+          actionButton(ns("ord_rx_top"), t_("Al principio"), class = "btn-light-c btn-sm"),
+          actionButton(ns("ord_rx_bottom"), t_("Al final"), class = "btn-light-c btn-sm"))),
       uiOutput(ns("ord_list")),
-      footer = tagList(modalButton("Cancelar"), actionButton(ns("ord_save"), "Guardar el orden", class = "btn-primary"))))
+      footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ord_save"), t_("Guardar el orden"), class = "btn-primary"))))
   })
 
   output$ord_list <- renderUI({
@@ -666,9 +672,9 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
   observeEvent(input$ord_save, {
     d <- data()
     o <- intersect(ord_entero(), names(d))
-    if (identical(o, names(d))) { removeModal(); return(showNotification("El orden no ha cambiado.", type = "message")) }
+    if (identical(o, names(d))) { removeModal(); return(showNotification(t_("El orden no ha cambiado."), type = "message")) }
     how <- if (identical(ord_current(), ord())) ord_how() else "a mano"
-    if (length(ord()) < length(o) && !startsWith(how, "seleccionadas")) how <- paste0(how, ", entre ", length(ord()), " seleccionadas")
+    if (length(ord()) < length(o) && !startsWith(how, "seleccionadas")) how <- paste0(how, ", entre ", length(ord()), " seleccionadas")  # en español: se traduce al mostrarlo
     if (ctx$add_step(list(op = "order", vars = o, how = how))) removeModal()
   })
 

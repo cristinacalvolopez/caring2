@@ -150,33 +150,33 @@ txt <- function(x, y, w, h, text, role, size, bold = FALSE, align = "left") {
 }
 
 # Plantillas de página (contenido); el aspecto lo pone el estilo.
-page_template <- function(template, type = "slides", title = "Título", theme = "clasico") {
+page_template <- function(template, type = "slides", title = t_("Título"), theme = "clasico") {
   if (type == "report") {
     kind <- if (template %in% c("portada", "blanca")) template else "apartado"
     els <- switch(kind,
       portada = list(
         txt(50, 110, 495, 70, title, "title", 30, TRUE),
-        txt(50, 190, 495, 40, "Subtítulo o autoría", "subtitle", 15),
-        txt(50, 290, 495, 60, "Escribe aquí la introducción del informe.", "body", 12)),
+        txt(50, 190, 495, 40, t_("Subtítulo o autoría"), "subtitle", 15),
+        txt(50, 290, 495, 60, t_("Escribe aquí la introducción del informe."), "body", 12)),
       blanca = list(),
-      list(txt(50, 50, 495, 40, "Apartado", "heading", 20, TRUE),
-           txt(50, 105, 495, 60, "Escribe aquí el texto del apartado.", "body", 12)))
+      list(txt(50, 50, 495, 40, t_("Apartado"), "heading", 20, TRUE),
+           txt(50, 105, 495, 60, t_("Escribe aquí el texto del apartado."), "body", 12)))
   } else {
     kind <- if (template %in% c("portada", "dos_columnas", "seccion", "blanca")) template else "contenido"
     ty <- if (theme == "divertido") 22 else 18
     els <- switch(kind,
       portada = list(
         txt(70, 170, 820, 110, title, "title", 48, TRUE),
-        txt(70, 305, 820, 50, "Subtítulo · autoría · fecha", "subtitle", 22)),       # la marca de caring2 va aparte (fija)
+        txt(70, 305, 820, 50, t_("Subtítulo · autoría · fecha"), "subtitle", 22)),       # la marca de caring2 va aparte (fija)
       dos_columnas = list(
-        txt(48, ty, 864, 56, "Título de la diapositiva", "title", 30, TRUE),
-        txt(48, 120, 420, 370, "Texto de la columna izquierda.", "body", 18),
-        txt(492, 120, 420, 370, "Texto de la columna derecha.", "body", 18)),
+        txt(48, ty, 864, 56, t_("Título de la diapositiva"), "title", 30, TRUE),
+        txt(48, 120, 420, 370, t_("Texto de la columna izquierda."), "body", 18),
+        txt(492, 120, 420, 370, t_("Texto de la columna derecha."), "body", 18)),
       blanca = list(),
-      seccion = list(txt(70, 220, 820, 90, "Sección", "title", 44, TRUE)),
+      seccion = list(txt(70, 220, 820, 90, t_("Sección"), "title", 44, TRUE)),
       list(
-        txt(48, ty, 864, 56, "Título de la diapositiva", "title", 30, TRUE),
-        txt(48, 110, 864, 50, "Escribe aquí el contenido.", "body", 20)))
+        txt(48, ty, 864, 56, t_("Título de la diapositiva"), "title", 30, TRUE),
+        txt(48, 110, 864, 50, t_("Escribe aquí el contenido."), "body", 20)))
   }
   page <- list(id = substr(gsub("-", "", new_id()), 1, 10), kind = kind, elements = els)
   theme_page(page, theme, type)
@@ -211,7 +211,7 @@ theme_page <- function(page, theme, type = "slides") {
 }
 
 apply_theme <- function(doc, theme) {
-  if (is.null(caring_themes[[theme]])) stop("Estilo desconocido: ", theme)
+  if (is.null(caring_themes[[theme]])) stop(t_("Estilo desconocido: %s", theme))
   doc$theme <- theme
   doc$pages <- lapply(doc$pages, theme_page, theme = theme, type = doc$type)
   doc
@@ -259,9 +259,9 @@ theme_preview_html <- function(theme, type = "slides") {
   th <- theme_get(theme)
   sz <- page_size(type)
   pages <- if (type == "report") {
-    list(page_template("portada", "report", "Informe de ejemplo", theme), page_template("apartado", "report", theme = theme))
+    list(page_template("portada", "report", t_("Informe de ejemplo"), theme), page_template("apartado", "report", theme = theme))
   } else {
-    list(page_template("portada", "slides", "Encuesta 2026", theme), page_template("contenido", "slides", theme = theme))
+    list(page_template("portada", "slides", t_("Encuesta 2026"), theme), page_template("contenido", "slides", theme = theme))
   }
   # Un gráfico de ejemplo en la página de contenido, con el estilo de los resultados
   bx <- if (type == "report") c(50, 180, 495, 300) else c(300, 170, 600, 320)

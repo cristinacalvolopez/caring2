@@ -23,8 +23,7 @@ formatos_proyecto <- setdiff(names(formatos_admitidos), formatos_r)
 datos_r_a_sav <- function(path, destino) {
   d <- read_any_app(path)                       # en el servidor no se abren archivos de R
   tryCatch(haven::write_sav(datos_a_haven(d, ascii = FALSE), destino),
-           error = function(e) stop("No se pueden exportar los datos de este proyecto, que están en formato R: ", conditionMessage(e),
-                                    " Conviértelos a .sav o .csv.", call. = FALSE))
+           error = function(e) stop(t_("No se pueden exportar los datos de este proyecto, que están en formato R: %s Conviértelos a .sav o .csv.", conditionMessage(e)), call. = FALSE))
   invisible(destino)
 }
 
@@ -36,7 +35,7 @@ from_json_data <- function(txt) {
   check <- function(node) {
     if (is.list(node)) {
       if (!is.null(node$type) && is.character(node$type) && !node$type %in% tipos_ok) {
-        stop("El archivo contiene un tipo de dato no permitido (", node$type, ").")
+        stop(t_("El archivo contiene un tipo de dato no permitido (%s).", node$type))
       }
       for (k in node) check(k)
     }
@@ -135,35 +134,35 @@ recipe_sin_antiguas <- function(d, recipe, dir) {
 import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_config()$storage) {
   fail <- function(msg) list(ok = FALSE, error = msg)
   lst <- tryCatch(zip::zip_list(zip_path), error = function(e) NULL)
-  if (is.null(lst) || !nrow(lst)) return(fail("El archivo no es un proyecto de caring2 (.caring)."))
+  if (is.null(lst) || !nrow(lst)) return(fail(t_("El archivo no es un proyecto de caring2 (.caring).")))
   lst <- data.frame(Name = lst$filename, Length = lst$uncompressed_size, stringsAsFactors = FALSE)
   lst <- lst[!grepl("/$", lst$Name), , drop = FALSE]                   # carpetas
   en_r <- lst$Name[grepl("^(original|anexos/[^/]+)\\.(rds|rdata|rda)$", lst$Name, ignore.case = TRUE)]
-  if (length(en_r)) return(fail(paste0("Este proyecto lleva datos en formato R (", paste(utils::head(en_r, 3), collapse = ", "), "). ",
-    "Por seguridad no se importan los archivos .rds, .RData ni .rda. Vuelve a exportar el proyecto con una versión actualizada ",
-    "de caring2, o convierte esos datos a .sav o .csv.")))
+  if (length(en_r)) return(fail(paste0(t_("Este proyecto lleva datos en formato R (%s). ", paste(utils::head(en_r, 3), collapse = ", ")),
+    t_("Por seguridad no se importan los archivos .rds, .RData ni .rda. Vuelve a exportar el proyecto con una versión actualizada "),
+    t_("de caring2, o convierte esos datos a .sav o .csv."))))
   bad <- lst$Name[!vapply(lst$Name, function(n) any(vapply(import_patterns, grepl, logical(1), n, perl = TRUE)), logical(1))]
-  if (length(bad)) return(fail(paste0("El proyecto contiene archivos no admitidos: ", paste(utils::head(bad, 3), collapse = ", "), ".")))
-  if (!"proyecto.json" %in% lst$Name || !any(grepl("^original\\.", lst$Name))) return(fail("Al proyecto le faltan los datos originales."))
+  if (length(bad)) return(fail(t_("El proyecto contiene archivos no admitidos: %s.", paste(utils::head(bad, 3), collapse = ", "))))
+  if (!"proyecto.json" %in% lst$Name || !any(grepl("^original\\.", lst$Name))) return(fail(t_("Al proyecto le faltan los datos originales.")))
   total <- sum(lst$Length)
   max_total <- as.numeric(get_setting(con, "max_mb")) * 1024^2 * 4
-  if (total > max_total) return(fail(paste0("El proyecto ocupa ", fmt_bytes(total), " descomprimido: es demasiado grande.")))
+  if (total > max_total) return(fail(t_("El proyecto ocupa %s descomprimido: es demasiado grande.", fmt_bytes(total))))
   if (user_bytes(con, user$id) + total > user_quota_mb(con, user) * 1024^2) {
-    return(fail("No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota."))
+    return(fail(t_("No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota.")))
   }
   tmp <- tempfile("imp-"); dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE))
   zip::unzip(zip_path, files = lst$Name, exdir = tmp)
   meta <- tryCatch(jsonlite::fromJSON(file.path(tmp, "proyecto.json")), error = function(e) NULL)
-  if (!identical(meta$formato, project_format)) return(fail("El archivo no es un proyecto de caring2."))
+  if (!identical(meta$formato, project_format)) return(fail(t_("El archivo no es un proyecto de caring2.")))
   orig <- list.files(tmp, pattern = "^original\\.", full.names = TRUE)[1]
   d <- tryCatch(read_any(orig), error = function(e) e)
-  if (inherits(d, "error")) return(fail(paste("No se han podido leer los datos del proyecto:", error_es(d))))
+  if (inherits(d, "error")) return(fail(t_("No se han podido leer los datos del proyecto: %s", error_es(d))))
   recipe <- list()
   if (file.exists(file.path(tmp, "receta.json"))) {
     recipe <- tryCatch(from_json_data(paste(readLines(file.path(tmp, "receta.json"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")),
                        error = function(e) e)
-    if (inherits(recipe, "error") || !is.list(recipe)) return(fail("El historial de cambios del proyecto no es válido."))
+    if (inherits(recipe, "error") || !is.list(recipe)) return(fail(t_("El historial de cambios del proyecto no es válido.")))
   }
 
   id <- new_id()
@@ -181,12 +180,12 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   nota <- NULL
   if (inherits(chk, "error")) {
     arreglo <- recipe_sin_antiguas(d, recipe, dir)
-    if (is.null(arreglo)) return(fail(paste("El historial de cambios no se puede aplicar a los datos:", error_es(chk))))
+    if (is.null(arreglo)) return(fail(t_("El historial de cambios no se puede aplicar a los datos: %s", error_es(chk))))
     recipe <- arreglo$recipe
     chk <- arreglo$datos
-    nota <- paste0("El proyecto usaba las variables «laboral» o «profesional», que ahora se reúnen en «actividad». ",
-                   "No se han aplicado estos cambios: ", paste(arreglo$quitados, collapse = "; "), ". ",
-                   "Vuelve a hacerlos con «actividad» y revisa los análisis e informes que dependieran de ellos.")
+    nota <- paste0(t_("El proyecto usaba las variables «laboral» o «profesional», que ahora se reúnen en «actividad». "),
+                   t_("No se han aplicado estos cambios: "), paste(arreglo$quitados, collapse = "; "), ". ",
+                   t_("Vuelve a hacerlos con «actividad» y revisa los análisis e informes que dependieran de ellos."))
   }
   write_recipe(dir, recipe)
 
@@ -218,7 +217,7 @@ import_project <- function(con, user, zip_path, nombre = NULL, storage = caring_
   if (length(imgs)) file.copy(imgs, file.path(dir, "informes", "img"))
 
   nombre <- trimws(nombre %||% meta$nombre %||% tools::file_path_sans_ext(basename(zip_path)))
-  if (!nzchar(nombre)) nombre <- "Proyecto importado"
+  if (!nzchar(nombre)) nombre <- t_("Proyecto importado")
   db_run(con, "INSERT INTO projects (id, owner_id, nombre, archivo, n_casos, n_vars, bytes, creado, modificado)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
          list(id, user$id, nombre, as.character(meta$archivo %||% basename(orig)), nrow(chk), ncol(chk),

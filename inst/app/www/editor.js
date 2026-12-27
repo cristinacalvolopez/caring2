@@ -5,8 +5,8 @@
   "use strict";
 
   var SWATCHES = ["#000000", "#FFFFFF", "#236CDB", "#1257C2", "#CBDEFB", "#6B6B6B", "#F5F5F5", "#B3261E", "#1E6B34", "#FF7F0E"];
-  var TEMPLATES_SLIDES = [["portada", "Portada"], ["contenido", "Título y contenido"], ["dos_columnas", "Dos columnas"], ["seccion", "Sección"], ["blanca", "En blanco"]];
-  var TEMPLATES_REPORT = [["portada", "Portada"], ["apartado", "Apartado"], ["blanca", "En blanco"]];
+  var TEMPLATES_SLIDES = [["portada", t_("Portada")], ["contenido", t_("Título y contenido")], ["dos_columnas", t_("Dos columnas")], ["seccion", t_("Sección")], ["blanca", t_("En blanco")]];
+  var TEMPLATES_REPORT = [["portada", t_("Portada")], ["apartado", t_("Apartado")], ["blanca", t_("En blanco")]];
 
   var E = null; // estado del editor activo
 
@@ -43,10 +43,10 @@
     }
     E.last = JSON.stringify(E.doc);
     clearTimeout(E.saveTimer);
-    setStatus("Guardando…");
+    setStatus(t_("Guardando…"));
     E.saveTimer = setTimeout(function () {
       Shiny.setInputValue(E.inputId, E.last, { priority: "event" });
-      setStatus("Guardado");
+      setStatus(t_("Guardado"));
     }, 500);
   }
   function undo() {
@@ -168,13 +168,13 @@
     var title = kind === "title", t = E.theme;
     var slot = freeSlot(title ? 700 : 420, title ? 60 : 120);
     addElement({ id: uid(), kind: "text", role: title ? "heading" : "body", x: slot.x, y: slot.y, w: slot.w, h: slot.h,
-      text: title ? "Título" : "Escribe aquí tu texto",
+      text: title ? t_("Título") : t_("Escribe aquí tu texto"),
       style: { size: title ? (E.doc.type === "report" ? 20 : 32) : (E.doc.type === "report" ? 12 : 18), bold: title,
                color: title ? t.heading : t.text, align: "left" } });
   }
   // Formas: [clave, nombre]; las poligonales usan clip-path (los mismos vértices que en R)
-  var SHAPES = [["rect", "Rectángulo"], ["elipse", "Círculo o elipse"], ["triangulo", "Triángulo"], ["rombo", "Rombo"],
-                ["hexagono", "Hexágono"], ["estrella", "Estrella"], ["flecha", "Flecha"]];
+  var SHAPES = [["rect", t_("Rectángulo")], ["elipse", t_("Círculo o elipse")], ["triangulo", t_("Triángulo")], ["rombo", t_("Rombo")],
+                ["hexagono", t_("Hexágono")], ["estrella", t_("Estrella")], ["flecha", t_("Flecha")]];
   var SHAPE_POINTS = {
     triangulo: [0.5, 0, 1, 1, 0, 1], rombo: [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
     hexagono: [0.25, 0, 0.75, 0, 1, 0.5, 0.75, 1, 0.25, 1, 0, 0.5],
@@ -366,8 +366,8 @@
   // El título de una diapositiva: las variables de filas que enseña
   function tituloDe(r, vars) {
     var n = vars.map(function (v) { return nombreDe(r.bloques, v); });
-    var t = n.length > 1 ? n.slice(0, -1).join(", ") + " y " + n[n.length - 1] : n[0];
-    return t.length <= 90 ? t : (r.columnas ? "Cruce de " : "Resumen de ") + vars.length + " variables";
+    var t = n.length > 1 ? n.slice(0, -1).join(", ") + t_(" y ") + n[n.length - 1] : n[0];
+    return t.length <= 90 ? t : t_(r.columnas ? "Cruce de %s variables" : "Resumen de %s variables", vars.length);
   }
   // Reparte una tabla conjunta o un cruce. En diapositivas, una variable de filas en cada una (un cruce que cabe entero
   // va en una sola); en un informe, en cada página las que quepan. Las variables de columna que no caben a lo ancho van
@@ -427,7 +427,7 @@
         });
       });
       trozos.forEach(function (t, i) {
-        var titulo = tituloDe(r, t.vars) + (t.trozo && t.trozo[0] > 1 ? " (cont.)" : "");
+        var titulo = tituloDe(r, t.vars) + (t.trozo && t.trozo[0] > 1 ? t_(" (cont.)") : "");
         if (i === 0 && base) {                             // el primero se queda en su diapositiva
           var huecos = textosDePlantilla(), y = base.y;
           if (paginaLibre({ kind: actual.kind, elements: actual.elements.filter(function (o) { return o !== base; }) })) {
@@ -554,19 +554,19 @@
       n.style.cssText += ";" + shapeCss(e.style && e.style.shape, e.style && e.style.radius);
     } else if (e.kind === "image") {
       var src = E.assets.images[e.src];
-      n.appendChild(src ? h("img", { src: src, alt: "", draggable: "false" }) : h("div", { "class": "ed-missing", text: "Imagen no disponible" }));
+      n.appendChild(src ? h("img", { src: src, alt: "", draggable: "false" }) : h("div", { "class": "ed-missing", text: t_("Imagen no disponible") }));
     } else if (e.kind === "result") {
       if (e.style && e.style.bg) {
         n.style.background = e.style.bg; n.style.borderRadius = (e.style.radius || 0) + "px"; n.style.padding = "8px";
       }
       var r = E.assets.results[e.ref];
-      if (!r) n.appendChild(h("div", { "class": "ed-missing", text: "Resultado borrado" }));
+      if (!r) n.appendChild(h("div", { "class": "ed-missing", text: t_("Resultado borrado") }));
       else if (r.kind === "tabla" && r.html) {
         var tp = E.palettes && E.palettes[(e.style && e.style.palette) || "netcoin"];
         var caja = h("div", { "class": "ed-table", html: r.html,
           style: tp ? "--th:" + tp.head + ";--thc:" + tp.head_text : "" });
         if (!filtrarTabla(caja, r, e))
-          caja = h("div", { "class": "ed-missing", text: "Las variables elegidas ya no están en este resultado" });
+          caja = h("div", { "class": "ed-missing", text: t_("Las variables elegidas ya no están en este resultado") });
         n.appendChild(caja);
       }
       else if (interactive && r.fig && window.Plotly) {
@@ -580,24 +580,25 @@
         var pv = e.style && e.style.palette;
         n.appendChild(h("img", { src: (pv && r.pngs && r.pngs[pv]) || r.png, alt: r.title, draggable: "false" }));
       }
-      else n.appendChild(h("div", { "class": "ed-missing", text: r.title + " (sin imagen: no se pudo crear al añadirlo)" }));
-      if (interactive && r && r.interactive) n.appendChild(h("span", { "class": "ed-badge", text: "Red interactiva" }));
+      else n.appendChild(h("div", { "class": "ed-missing", text: t_("%s (sin imagen: no se pudo crear al añadirlo)", r.title) }));
+      if (interactive && r && r.interactive) n.appendChild(h("span", { "class": "ed-badge", text: t_("Red interactiva") }));
     }
     if (interactive && e.id === E.sel) n.appendChild(h("span", { "class": "ed-handle", "aria-hidden": "true" }));
     return n;
   }
 
   function elementLabel(e) {
-    if (e.kind === "text") return "Texto: " + shortTitle(e.text || "(vacío)", 80);
-    if (e.kind === "shape") return "Forma";
-    if (e.kind === "image") return "Imagen";
+    if (e.kind === "text") return t_("Texto: %s", shortTitle(e.text || t_("(vacío)"), 80));
+    if (e.kind === "shape") return t_("Forma");
+    if (e.kind === "image") return t_("Imagen");
     var r = E.assets.results[e.ref];
-    return (r && r.kind === "tabla" ? "Tabla: " : r && r.kind === "red" ? "Red: " : "Gráfico: ") + (r ? r.title : "resultado borrado");
+    return t_(r && r.kind === "tabla" ? "Tabla: %s" : r && r.kind === "red" ? "Red: %s" : "Gráfico: %s", r ? r.title : t_("resultado borrado"));
   }
 
   // Subrayador: el texto se guarda como trozos { t: texto, m: color de fondo o null } en e.runs
   // (y también como texto plano en e.text, para todo lo demás).
-  var MARKS = [["#FFF176", "Amarillo"], ["#A5D6A7", "Verde"], ["#90CAF9", "Azul"], ["#F48FB1", "Rosa"], ["#FFCC80", "Naranja"]];
+  var MARKS = [["#FFF176", "Amarillo", "Subrayar en amarillo"], ["#A5D6A7", "Verde", "Subrayar en verde"], ["#90CAF9", "Azul", "Subrayar en azul"],
+               ["#F48FB1", "Rosa", "Subrayar en rosa"], ["#FFCC80", "Naranja", "Subrayar en naranja"]];
   function fillRuns(t, e) {
     if (!e.runs || !e.runs.length) return;
     e.runs.forEach(function (r) {
@@ -637,14 +638,14 @@
     return out;
   }
   function markBar(t) {
-    var bar = h("div", { "class": "ed-markbar", role: "toolbar", "aria-label": "Subrayador" }, [h("span", { text: "Subrayar:" })]);
+    var bar = h("div", { "class": "ed-markbar", role: "toolbar", "aria-label": t_("Subrayador") }, [h("span", { text: t_("Subrayar:") })]);
     MARKS.forEach(function (mk) {
-      bar.appendChild(h("button", { type: "button", "class": "ed-mk", title: mk[1], "aria-label": "Subrayar en " + mk[1].toLowerCase(), style: "background:" + mk[0],
+      bar.appendChild(h("button", { type: "button", "class": "ed-mk", title: t_(mk[1]), "aria-label": t_(mk[2]), style: "background:" + mk[0],
         onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () { highlight(mk[0]); } }));
     });
-    bar.appendChild(h("button", { type: "button", "class": "ed-mk none", title: "Quitar subrayado", "aria-label": "Quitar subrayado", text: "✕",
+    bar.appendChild(h("button", { type: "button", "class": "ed-mk none", title: t_("Quitar subrayado"), "aria-label": t_("Quitar subrayado"), text: "✕",
       onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () { highlight("transparent"); } }));
-    bar.appendChild(h("span", { "class": "ed-mk-hint", text: "Selecciona palabras y elige un color" }));
+    bar.appendChild(h("span", { "class": "ed-mk-hint", text: t_("Selecciona palabras y elige un color") }));
     return bar;
   }
   function highlight(color) {
@@ -670,8 +671,8 @@
     // «Elaborado con caring2» en la primera página o diapositiva: no es un elemento, no se puede borrar
     if (p === E.doc.pages[0]) {
       var claro = isLightColor(p.bg);
-      n.appendChild(h("div", { "class": "ed-brand", style: "color:" + (claro ? "#555555" : "#FFFFFF"), title: "Marca de caring2 (fija)" }, [
-        h("span", { text: "Elaborado con" }),
+      n.appendChild(h("div", { "class": "ed-brand", style: "color:" + (claro ? "#555555" : "#FFFFFF"), title: t_("Marca de caring2 (fija)") }, [
+        h("span", { text: t_("Elaborado con") }),
         h("img", { src: "caring/img/" + (claro ? "caring-logo-azul.png" : "caring-logo-blanco.png"), alt: "caring2", draggable: "false" })]));
     }
     return n;
@@ -700,7 +701,7 @@
       var goPage = function () { irA(i); };
       var wrap = h("div", { "class": "ed-thumb" + (i === E.page ? " on" : ""), style: "height:" + Math.round(s.h * sc + 4) + "px",
         tabindex: "0", role: "button", "aria-current": i === E.page ? "true" : "false",
-        "aria-label": (E.doc.type === "report" ? "Ir a la página " : "Ir a la diapositiva ") + (i + 1),
+        "aria-label": t_(E.doc.type === "report" ? "Ir a la página %s" : "Ir a la diapositiva %s", i + 1),
         onclick: goPage,
         onkeydown: function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target === wrap) { ev.preventDefault(); goPage(); } } });
       var pn = pageNode(p, false);
@@ -708,10 +709,10 @@
       wrap.appendChild(h("span", { "class": "ed-num", text: String(i + 1) }));
       wrap.appendChild(pn);
       var tools = h("div", { "class": "ed-thumb-tools" }, [
-        h("button", { type: "button", title: "Subir", "aria-label": "Subir página", text: "↑", onclick: function (ev) { ev.stopPropagation(); movePage(i, -1); } }),
-        h("button", { type: "button", title: "Bajar", "aria-label": "Bajar página", text: "↓", onclick: function (ev) { ev.stopPropagation(); movePage(i, 1); } }),
-        h("button", { type: "button", title: "Duplicar", "aria-label": "Duplicar página", text: "⧉", onclick: function (ev) { ev.stopPropagation(); duplicatePage(i); } }),
-        h("button", { type: "button", title: "Borrar", "aria-label": "Borrar página", text: "✕", onclick: function (ev) { ev.stopPropagation(); deletePage(i); } })
+        h("button", { type: "button", title: t_("Subir"), "aria-label": t_("Subir página"), text: "↑", onclick: function (ev) { ev.stopPropagation(); movePage(i, -1); } }),
+        h("button", { type: "button", title: t_("Bajar"), "aria-label": t_("Bajar página"), text: "↓", onclick: function (ev) { ev.stopPropagation(); movePage(i, 1); } }),
+        h("button", { type: "button", title: t_("Duplicar"), "aria-label": t_("Duplicar página"), text: "⧉", onclick: function (ev) { ev.stopPropagation(); duplicatePage(i); } }),
+        h("button", { type: "button", title: t_("Borrar"), "aria-label": t_("Borrar página"), text: "✕", onclick: function (ev) { ev.stopPropagation(); deletePage(i); } })
       ]);
       wrap.appendChild(tools);
       pages.appendChild(wrap);
@@ -730,17 +731,18 @@
     pn.style.transform = "scale(" + E.scale + ")";
     pn.classList.add("ed-active");
     holder.appendChild(pn);
-    var nombre = E.doc.type === "report" ? "Página" : "Diapositiva";
+    var informe = E.doc.type === "report";
     var flecha = function (d, signo, cual) {
-      var b = h("button", { type: "button", "class": "ed-flecha", text: signo, title: nombre + " " + cual, "aria-label": nombre + " " + cual,
+      var b = h("button", { type: "button", "class": "ed-flecha", text: signo, title: cual, "aria-label": cual,
         onclick: function () { E.flecha = d; irA(E.page + d); } });
       b.dataset.d = d;
       b.disabled = E.page + d < 0 || E.page + d >= E.doc.pages.length;
       return b;
     };
-    stage.appendChild(h("div", { "class": "ed-fila" }, [flecha(-1, "‹", "anterior"), holder, flecha(1, "›", "siguiente")]));
+    stage.appendChild(h("div", { "class": "ed-fila" }, [flecha(-1, "‹", t_(informe ? "Página anterior" : "Diapositiva anterior")), holder,
+                                                    flecha(1, "›", t_(informe ? "Página siguiente" : "Diapositiva siguiente"))]));
     marcarCortadas(pn);
-    stage.appendChild(h("div", { "class": "ed-pageinfo", text: (E.doc.type === "report" ? "Página " : "Diapositiva ") + (E.page + 1) + " de " + E.doc.pages.length }));
+    stage.appendChild(h("div", { "class": "ed-pageinfo", text: t_(E.doc.type === "report" ? "Página %s de %s" : "Diapositiva %s de %s", E.page + 1, E.doc.pages.length) }));
     bindPage(pn);
     drawPlots();
     if (refocus) { var rf = pn.querySelector('[data-id="' + refocus + '"]'); if (rf) rf.focus({ preventScroll: true }); }
@@ -764,8 +766,8 @@
   // Casillas para elegir las variables de fila o de columna que enseña un elemento.
   function selectorVars(side, e, lista, campo, titulo, scroll) {
     var vars = elegidas(e, lista, campo);
-    side.appendChild(h("div", { "class": "ed-label", text: titulo + " (" + vars.length + " de " + lista.length + ")" }));
-    var caja = h("div", { "class": "ed-vars", role: "group", "aria-label": titulo });
+    side.appendChild(h("div", { "class": "ed-label", text: t_("%s (%s de %s)", t_(titulo), vars.length, lista.length) }));
+    var caja = h("div", { "class": "ed-vars", role: "group", "aria-label": t_(titulo) });
     caja.dataset.el = e.id; caja.dataset.campo = campo;
     var foco = null;
     lista.forEach(function (b) {
@@ -784,26 +786,26 @@
     caja.scrollTop = scroll[campo] || 0;
     if (foco) { E.varsFoco = null; if (!foco.disabled) foco.focus({ preventScroll: true }); }
     if (vars.length < lista.length) side.appendChild(h("div", { "class": "ed-actions mb-2" }, [
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Todas", "aria-label": "Todas: " + titulo.toLowerCase(),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Todas"), "aria-label": t_("Todas: %s", t_(titulo).toLowerCase()),
         onclick: function () { delete e[campo]; if (campo === "vars") delete e.trozo; commit(); render(); } })]));
   }
   // Las variables de una tabla conjunta o de un cruce y el botón para repartirlas entre páginas.
   function selectorTabla(side, e, r, scroll, cortada) {
     var cruce = !!r.columnas, informe = E.doc.type === "report";
-    if (r.bloques.length > 1) selectorVars(side, e, r.bloques, "vars", cruce ? "Variables en filas" : "Variables que muestra", scroll);
-    if (cruce && r.columnas.length > 1) selectorVars(side, e, r.columnas, "cols", "Variables en columnas", scroll);
+    if (r.bloques.length > 1) selectorVars(side, e, r.bloques, "vars", cruce ? t_("Variables en filas") : t_("Variables que muestra"), scroll);
+    if (cruce && r.columnas.length > 1) selectorVars(side, e, r.columnas, "cols", t_("Variables en columnas"), scroll);
     var sel = { vars: elegidas(e, r.bloques, "vars"), cols: elegidas(e, r.columnas, "cols") };
     if (e.trozo && sel.vars.length === 1) {
       side.appendChild(h("p", { "class": "ed-hint",
-        text: "Parte " + e.trozo[0] + " de " + e.trozo[1] + " de «" + shortTitle(nombreDe(r.bloques, sel.vars[0]), 60) + "»." }));
+        text: t_("Parte %s de %s de «%s».", e.trozo[0], e.trozo[1], shortTitle(nombreDe(r.bloques, sel.vars[0]), 60)) }));
       side.appendChild(h("div", { "class": "ed-actions mb-2" }, [h("button", { type: "button", "class": "btn btn-light-c btn-sm",
-        text: "Ver la variable entera", onclick: function () { delete e.trozo; commit(); render(); } })]));
+        text: t_("Ver la variable entera"), onclick: function () { delete e.trozo; commit(); render(); } })]));
     } else if (sel.vars.length > 1 || (cortada && sel.cols.length > 1)) side.appendChild(h("div", { "class": "ed-actions mb-2" }, [
       h("button", { type: "button", "class": "btn btn-light-c btn-sm",
-        text: informe ? "Repartir en páginas" : (cruce ? "Repartir en diapositivas" : "Una diapositiva por variable"),
-        title: informe ? "Las que no quepan pasan a páginas nuevas"
-          : (cruce ? "Una variable de filas en cada diapositiva y, a lo ancho, las de columnas que quepan. La primera se queda aquí"
-            : "La primera se queda aquí; las demás, en diapositivas nuevas"),
+        text: informe ? t_("Repartir en páginas") : (cruce ? t_("Repartir en diapositivas") : t_("Una diapositiva por variable")),
+        title: informe ? t_("Las que no quepan pasan a páginas nuevas")
+          : (cruce ? t_("Una variable de filas en cada diapositiva y, a lo ancho, las de columnas que quepan. La primera se queda aquí")
+            : t_("La primera se queda aquí; las demás, en diapositivas nuevas")),
         onclick: function () { repartir(e.ref, sel, e); } })]));
   }
   // Las tablas de la página que no se ven enteras en su caja se señalan: al presentar o exportar se reparten.
@@ -813,7 +815,7 @@
       if (!t) return;
       if (encajarLetra(caja, 8) && t.offsetHeight <= caja.clientHeight + 2) return;
       n.classList.add("cortada");
-      n.appendChild(h("span", { "class": "ed-corte", text: "No se ve entera" }));
+      n.appendChild(h("span", { "class": "ed-corte", text: t_("No se ve entera") }));
     });
   }
 
@@ -824,35 +826,35 @@
     side.innerHTML = "";
     var e = selected();
     if (!e) {
-      side.appendChild(h("p", { "class": "ed-hint", text: "Selecciona un elemento para cambiar su aspecto. Doble clic en un texto para escribir." }));
+      side.appendChild(h("p", { "class": "ed-hint", text: t_("Selecciona un elemento para cambiar su aspecto. Doble clic en un texto para escribir.") }));
       side.appendChild(h("p", { "class": "ed-hint ed-mode-help", text: E.doc.mode === "blocks"
-        ? "Modo «Por bloques»: los elementos se colocan solos en una cuadrícula, uno debajo de otro y alineados. Al arrastrar uno, los demás se recolocan; al cambiar su ancho, se ajusta a las columnas. Cómodo para informes ordenados sin preocuparse de alinear."
-        : "Modo «Lienzo libre»: colocas y cambias de tamaño cada elemento donde quieras, como en PowerPoint o Canva. Las guías te ayudan a centrarlo (mantén Alt para moverlo sin guías)." }));
+        ? t_("Modo «Por bloques»: los elementos se colocan solos en una cuadrícula, uno debajo de otro y alineados. Al arrastrar uno, los demás se recolocan; al cambiar su ancho, se ajusta a las columnas. Cómodo para informes ordenados sin preocuparse de alinear.")
+        : t_("Modo «Lienzo libre»: colocas y cambias de tamaño cada elemento donde quieras, como en PowerPoint o Canva. Las guías te ayudan a centrarlo (mantén Alt para moverlo sin guías).") }));
       var p = page();
-      side.appendChild(h("div", { "class": "ed-label", text: "Fondo de la página" }));
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Fondo de la página") }));
       side.appendChild(swatches(p.bg || "#FFFFFF", function (c) { p.bg = c; commit(); render(); }));
       return;
     }
     if (e.kind === "text") {
       var s = e.style = e.style || {};
-      side.appendChild(h("div", { "class": "ed-label", text: "Texto" }));
-      var sizeIn = h("input", { type: "number", min: "6", max: "160", value: s.size || 18, "aria-label": "Tamaño de letra", "class": "form-control form-control-sm", style: "width:80px" });
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Texto") }));
+      var sizeIn = h("input", { type: "number", min: "6", max: "160", value: s.size || 18, "aria-label": t_("Tamaño de letra"), "class": "form-control form-control-sm", style: "width:80px" });
       sizeIn.addEventListener("change", function () { s.size = Math.max(6, Math.min(160, +sizeIn.value || 18)); commit(); render(); });
-      side.appendChild(h("div", { "class": "ed-row" }, [h("span", { text: "Tamaño" }), sizeIn,
-        toggle("N", "Negrita", s.bold, function () { s.bold = !s.bold; }),
-        toggle("K", "Cursiva", s.italic, function () { s.italic = !s.italic; })]));
+      side.appendChild(h("div", { "class": "ed-row" }, [h("span", { text: t_("Tamaño") }), sizeIn,
+        toggle(t_("N"), t_("Negrita"), s.bold, function () { s.bold = !s.bold; }),
+        toggle(t_("K"), t_("Cursiva"), s.italic, function () { s.italic = !s.italic; })]));
       var al = h("div", { "class": "ed-row" });
       [["left", "Izq."], ["center", "Centro"], ["right", "Der."], ["justify", "Just."]].forEach(function (a) {
-        al.appendChild(toggle(a[1], "Alinear " + a[1], (s.align || "left") === a[0], function () { s.align = a[0]; }));
+        al.appendChild(toggle(t_(a[1]), t_("Alinear %s", t_(a[1])), (s.align || "left") === a[0], function () { s.align = a[0]; }));
       });
       side.appendChild(al);
-      side.appendChild(h("div", { "class": "ed-label", text: "Color del texto" }));
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Color del texto") }));
       side.appendChild(swatches(s.color || "#000000", function (c) { s.color = c; commit(); render(); }));
-      side.appendChild(h("div", { "class": "ed-label", text: "Fondo" }));
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Fondo") }));
       side.appendChild(swatches(s.bg || null, function (c) { s.bg = c; commit(); render(); }, true));
     } else if (e.kind === "shape") {
       e.style = e.style || {};
-      side.appendChild(h("div", { "class": "ed-label", text: "Forma" }));
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Forma") }));
       var fs = h("div", { "class": "ed-shapes" });
       SHAPES.forEach(function (sh) {
         fs.appendChild(h("button", { type: "button", "class": "ed-shape-btn" + ((e.style.shape || "rect") === sh[0] ? " on" : ""), title: sh[1], "aria-label": sh[1],
@@ -860,26 +862,26 @@
           [h("span", { "class": "ed-shape-ico", style: shapeCss(sh[0], 0) })]));
       });
       side.appendChild(fs);
-      side.appendChild(h("div", { "class": "ed-label", text: "Color" }));
+      side.appendChild(h("div", { "class": "ed-label", text: t_("Color") }));
       side.appendChild(swatches(e.style.bg || "#236CDB", function (c) { e.style.bg = c || "#236CDB"; commit(); render(); }));
       if ((e.style.shape || "rect") === "rect") {
-      var rad = h("input", { type: "range", min: "0", max: "60", value: e.style.radius || 0, "aria-label": "Redondeo" });
+      var rad = h("input", { type: "range", min: "0", max: "60", value: e.style.radius || 0, "aria-label": t_("Redondeo") });
       rad.addEventListener("change", function () { e.style.radius = +rad.value; commit(); render(); });
-      side.appendChild(h("div", { "class": "ed-row" }, [h("span", { text: "Redondeo" }), rad]));
+      side.appendChild(h("div", { "class": "ed-row" }, [h("span", { text: t_("Redondeo") }), rad]));
       }
     } else if (e.kind === "result") {
       var r = E.assets.results[e.ref];
-      side.appendChild(h("div", { "class": "ed-label", title: r ? r.title : "", text: r ? shortTitle(r.title, 80) : "Resultado" }));
+      side.appendChild(h("div", { "class": "ed-label", title: r ? r.title : "", text: r ? shortTitle(r.title, 80) : t_("Resultado") }));
       var nodo = E.root.querySelector('.ed-active [data-id="' + e.id + '"]'), cortada = !!nodo && nodo.classList.contains("cortada");
       if (cortada) side.appendChild(h("p", { "class": "ed-hint ed-aviso",
-        text: "Aquí no se ve entera. Al presentar o exportar se reduce la letra o sigue en páginas «(cont.)»." }));
+        text: t_("Aquí no se ve entera. Al presentar o exportar se reduce la letra o sigue en páginas «(cont.)».") }));
       if (r && r.bloques) selectorTabla(side, e, r, scroll, cortada);
       if (r && (r.kind === "grafico" || r.kind === "tabla") && E.palettes) {
         // Colores del gráfico o de la tabla
         e.style = e.style || {};
         var cur = e.style.palette || "netcoin", esTabla = r.kind === "tabla";
-        side.appendChild(h("div", { "class": "ed-label", text: esTabla ? "Colores de la tabla" : "Colores del gráfico" }));
-        var pl = h("div", { "class": "ed-palettes", role: "radiogroup", "aria-label": "Colores del gráfico" });
+        side.appendChild(h("div", { "class": "ed-label", text: esTabla ? t_("Colores de la tabla") : t_("Colores del gráfico") }));
+        var pl = h("div", { "class": "ed-palettes", role: "radiogroup", "aria-label": t_("Colores del gráfico") });
         Object.keys(E.palettes).forEach(function (k) {
           var P = E.palettes[k];
           pl.appendChild(h("button", { type: "button", "class": "ed-pal" + (cur === k ? " on" : ""), role: "radio", "aria-checked": cur === k ? "true" : "false",
@@ -889,7 +891,7 @@
         });
         side.appendChild(pl);
         side.appendChild(h("button", { type: "button", "class": "btn btn-light-c btn-sm mb-2",
-          text: esTabla ? "Usar estos colores en todas las tablas" : "Usar estos colores en todos los gráficos",
+          text: esTabla ? t_("Usar estos colores en todas las tablas") : t_("Usar estos colores en todos los gráficos"),
           onclick: function () {
             E.doc.pages.forEach(function (pg) { pg.elements.forEach(function (x) {
               var rr = x.kind === "result" && E.assets.results[x.ref];
@@ -898,10 +900,10 @@
             commit(); render();
           } }));
       }
-      if (r && r.interactive) side.appendChild(h("p", { "class": "ed-hint", text: "En HTML la red se exporta interactiva; en PowerPoint, Word y PDF, como imagen." }));
-      if (r && r.fig) side.appendChild(h("p", { "class": "ed-hint", text: "Aquí el gráfico es interactivo (pasa el ratón por encima). Al descargar el informe se incluye como imagen." }));
+      if (r && r.interactive) side.appendChild(h("p", { "class": "ed-hint", text: t_("En HTML la red se exporta interactiva; en PowerPoint, Word y PDF, como imagen.") }));
+      if (r && r.fig) side.appendChild(h("p", { "class": "ed-hint", text: t_("Aquí el gráfico es interactivo (pasa el ratón por encima). Al descargar el informe se incluye como imagen.") }));
     }
-    side.appendChild(h("div", { "class": "ed-label", text: "Posición y tamaño" }));
+    side.appendChild(h("div", { "class": "ed-label", text: t_("Posición y tamaño") }));
     var pos = h("div", { "class": "ed-pos" });
     ["x", "y", "w", "h"].forEach(function (k) {
       var inp = h("input", { type: "number", value: Math.round(e[k]), "aria-label": k, "class": "form-control form-control-sm" });
@@ -910,15 +912,15 @@
         if (E.doc.mode === "blocks") pack(page(), e.id);
         commit(); render();
       });
-      pos.appendChild(h("label", null, [h("span", { text: { x: "X", y: "Y", w: "Ancho", h: "Alto" }[k] }), inp]));
+      pos.appendChild(h("label", null, [h("span", { text: { x: "X", y: "Y", w: t_("Ancho"), h: t_("Alto") }[k] }), inp]));
     });
     side.appendChild(pos);
     side.appendChild(h("div", { "class": "ed-actions" }, [
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Al frente", onclick: function () { reorder(e, 1); } }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Al fondo", onclick: function () { reorder(e, -1); } }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Duplicar", onclick: function () {
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Al frente"), onclick: function () { reorder(e, 1); } }),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Al fondo"), onclick: function () { reorder(e, -1); } }),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Duplicar"), onclick: function () {
         var c = clone(e); c.id = uid(); c.x += 16; c.y += 16; addElement(c); } }),
-      h("button", { type: "button", "class": "btn btn-danger-c btn-sm", text: "Eliminar", onclick: removeSelected })
+      h("button", { type: "button", "class": "btn btn-danger-c btn-sm", text: t_("Eliminar"), onclick: removeSelected })
     ]));
   }
 
@@ -928,12 +930,12 @@
   }
   function swatches(current, fn, allowNone) {
     var w = h("div", { "class": "ed-swatches" });
-    if (allowNone) w.appendChild(h("button", { type: "button", "class": "ed-sw none" + (!current ? " on" : ""), title: "Sin color", "aria-label": "Sin color", onclick: function () { fn(null); } }));
+    if (allowNone) w.appendChild(h("button", { type: "button", "class": "ed-sw none" + (!current ? " on" : ""), title: t_("Sin color"), "aria-label": t_("Sin color"), onclick: function () { fn(null); } }));
     SWATCHES.forEach(function (c) {
-      w.appendChild(h("button", { type: "button", "class": "ed-sw" + (current && current.toUpperCase() === c ? " on" : ""), title: c, "aria-label": "Color " + c,
+      w.appendChild(h("button", { type: "button", "class": "ed-sw" + (current && current.toUpperCase() === c ? " on" : ""), title: c, "aria-label": t_("Color %s", c),
         style: "background:" + c, onclick: function () { fn(c); } }));
     });
-    var custom = h("input", { type: "color", value: current || "#000000", title: "Otro color", "aria-label": "Otro color" });
+    var custom = h("input", { type: "color", value: current || "#000000", title: t_("Otro color"), "aria-label": t_("Otro color") });
     custom.addEventListener("change", function () { fn(custom.value.toUpperCase()); });
     w.appendChild(custom);
     return w;
@@ -1066,24 +1068,24 @@
     list.innerHTML = "";
     var ids = Object.keys(E.assets.results || {});
     if (!ids.length) {
-      list.appendChild(h("p", { "class": "ed-hint", text: "Aún no hay resultados. Usa «+ Añadir al informe» en Tablas o en Análisis." }));
+      list.appendChild(h("p", { "class": "ed-hint", text: t_("Aún no hay resultados. Usa «+ Añadir al informe» en Tablas o en Análisis.") }));
       return;
     }
     ids.forEach(function (id) {
       var r = E.assets.results[id];
-      var kind = { red: "RED", grafico: "GRÁF", tabla: "TABLA" }[r.kind] || r.kind;
+      var kind = t_({ red: "RED", grafico: "GRÁF", tabla: "TABLA" }[r.kind] || r.kind);
       var doble = !!r.bloques && E.doc.type !== "report";      // en diapositivas, repartida o en una sola caja
-      var anadir = h("button", { type: "button", "class": "btn btn-primary btn-sm", text: "Añadir", "aria-label": "Añadir " + r.title, onclick: function () { addResult(id); },
-        title: !r.bloques ? "" : E.doc.type === "report" ? "En cada página, las variables que quepan"
-          : r.columnas ? "Si no cabe entera, una diapositiva por variable de filas" : "Una diapositiva por variable" });
+      var anadir = h("button", { type: "button", "class": "btn btn-primary btn-sm", text: t_("Añadir"), "aria-label": t_("Añadir %s", r.title), onclick: function () { addResult(id); },
+        title: !r.bloques ? "" : E.doc.type === "report" ? t_("En cada página, las variables que quepan")
+          : r.columnas ? t_("Si no cabe entera, una diapositiva por variable de filas") : t_("Una diapositiva por variable") });
       list.appendChild(h("div", { "class": "ed-res-item" + (doble ? " doble" : "") }, [
         r.png ? h("img", { src: r.png, alt: "" }) : h("span", { "class": "ed-kind", text: kind }),
         h("div", { "class": "ed-rtext", title: r.title }, [h("strong", { text: shortTitle(r.title, 60) }), h("span", { text: kind + " · " + (r.source || "") })]),
-        doble ? h("div", { "class": "ed-par", role: "group", "aria-label": "Cómo añadir " + r.title }, [anadir,
-          h("button", { type: "button", "class": "btn btn-sm ed-juntas", text: "Todas juntas",
-            title: "Añadir la tabla entera en una sola caja", "aria-label": "Añadir " + r.title + " con todas las variables juntas",
+        doble ? h("div", { "class": "ed-par", role: "group", "aria-label": t_("Cómo añadir %s", r.title) }, [anadir,
+          h("button", { type: "button", "class": "btn btn-sm ed-juntas", text: t_("Todas juntas"),
+            title: t_("Añadir la tabla entera en una sola caja"), "aria-label": t_("Añadir %s con todas las variables juntas", r.title),
             onclick: function () { addResult(id, true); } })]) : anadir,
-        h("button", { type: "button", "class": "btn-link-c ed-del", text: "✕", title: "Borrar resultado", "aria-label": "Borrar " + r.title,
+        h("button", { type: "button", "class": "btn-link-c ed-del", text: "✕", title: t_("Borrar resultado"), "aria-label": t_("Borrar %s", r.title),
           onclick: function () { Shiny.setInputValue(E.deleteResultId, { id: id, t: Date.now() }, { priority: "event" }); } })
       ]));
     });
@@ -1110,44 +1112,44 @@
       return h("li", null, [h("a", { "class": "dropdown-item", href: "#", text: t[1], onclick: function (ev) { ev.preventDefault(); addPage(t[0]); } })]);
     }));
     var toolbar = h("div", { "class": "ed-toolbar" }, [
-      h("div", { "class": "ed-mode", role: "radiogroup", "aria-label": "Modo de edición" }, [
-        h("button", { type: "button", "data-mode": "free", title: "Colocas cada elemento donde quieras, como en PowerPoint o Canva", text: "Lienzo libre",
+      h("div", { "class": "ed-mode", role: "radiogroup", "aria-label": t_("Modo de edición") }, [
+        h("button", { type: "button", "data-mode": "free", title: t_("Colocas cada elemento donde quieras, como en PowerPoint o Canva"), text: t_("Lienzo libre"),
           onclick: function () { E.doc.mode = "free"; commit(); render(); } }),
-        h("button", { type: "button", "data-mode": "blocks", title: "Los elementos se colocan y alinean solos en una cuadrícula, uno debajo de otro", text: "Por bloques",
+        h("button", { type: "button", "data-mode": "blocks", title: t_("Los elementos se colocan y alinean solos en una cuadrícula, uno debajo de otro"), text: t_("Por bloques"),
           onclick: function () { E.doc.mode = "blocks"; packAll(); commit(); render(); } })
       ]),
       h("span", { "class": "ed-sep" }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "T  Texto", onclick: function () { addText("text"); } }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Título", onclick: function () { addText("title"); } }),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "T  " + t_("Texto"), onclick: function () { addText("text"); } }),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Título"), onclick: function () { addText("title"); } }),
       h("div", { "class": "dropdown d-inline-block" }, [
-        h("button", { type: "button", "class": "btn btn-light-c btn-sm dropdown-toggle", "data-bs-toggle": "dropdown", text: "Forma" }),
+        h("button", { type: "button", "class": "btn btn-light-c btn-sm dropdown-toggle", "data-bs-toggle": "dropdown", text: t_("Forma") }),
         h("ul", { "class": "dropdown-menu ed-shape-menu" }, SHAPES.map(function (sh) {
           return h("li", null, [h("a", { "class": "dropdown-item", href: "#", onclick: function (ev) { ev.preventDefault(); addShape(sh[0]); } },
             [h("span", { "class": "ed-shape-ico", style: shapeCss(sh[0], 0) }), h("span", { text: sh[1] })])]);
         }))]),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "Imagen", onclick: function () {
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: t_("Imagen"), onclick: function () {
         var f = document.getElementById(E.imageInput); if (f) f.click(); } }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm ed-pnum-btn", text: "Nº de página", title: "Numerar las páginas automáticamente (no en la portada)",
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm ed-pnum-btn", text: t_("Nº de página"), title: t_("Numerar las páginas automáticamente (no en la portada)"),
         "aria-pressed": "false", onclick: function () { E.doc.page_numbers = !E.doc.page_numbers; commit(); render(); } }),
       h("span", { "class": "ed-sep" }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "↶", title: "Deshacer (Ctrl+Z)", "aria-label": "Deshacer", onclick: undo }),
-      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "↷", title: "Rehacer (Ctrl+Mayús+Z)", "aria-label": "Rehacer", onclick: redo }),
-      h("span", { "class": "ed-status small-2", text: "Guardado" })
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "↶", title: t_("Deshacer (Ctrl+Z)"), "aria-label": t_("Deshacer"), onclick: undo }),
+      h("button", { type: "button", "class": "btn btn-light-c btn-sm", text: "↷", title: t_("Rehacer (Ctrl+Mayús+Z)"), "aria-label": t_("Rehacer"), onclick: redo }),
+      h("span", { "class": "ed-status small-2", text: t_("Guardado") })
     ]);
     var body = h("div", { "class": "ed-body" }, [
-      h("aside", { "class": "ed-pages", "aria-label": "Páginas" }, [
+      h("aside", { "class": "ed-pages", "aria-label": t_("Páginas") }, [
         h("div", { "class": "ed-pages-col" }, [
           h("div", { "class": "ed-pages-list" }),
           h("div", { "class": "dropdown" }, [
             h("button", { type: "button", "class": "btn btn-outline-primary btn-sm w-100", "data-bs-toggle": "dropdown",
-              text: E.doc.type === "report" ? "+ Página" : "+ Diapositiva" }),
+              text: E.doc.type === "report" ? t_("+ Página") : t_("+ Diapositiva") }),
             addMenu])
         ])
       ]),
-      h("div", { "class": "ed-stage", role: "region", "aria-label": "Página que estás editando" }),
+      h("div", { "class": "ed-stage", role: "region", "aria-label": t_("Página que estás editando") }),
       h("aside", { "class": "ed-side" }, [
-        h("section", { "class": "c-card c-card-pad mb-3" }, [h("h2", { text: "Propiedades" }), h("div", { "class": "ed-props" })]),
-        h("section", { "class": "c-card c-card-pad" }, [h("h2", { text: "Resultados del proyecto" }), h("div", { "class": "ed-results" })])
+        h("section", { "class": "c-card c-card-pad mb-3" }, [h("h2", { text: t_("Propiedades") }), h("div", { "class": "ed-props" })]),
+        h("section", { "class": "c-card c-card-pad" }, [h("h2", { text: t_("Resultados del proyecto") }), h("div", { "class": "ed-results" })])
       ])
     ]);
     root.appendChild(toolbar);

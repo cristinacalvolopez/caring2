@@ -161,3 +161,15 @@ test_that("al cambiar los datos el cruce se rehace con todas sus columnas", {
   expect_equal(r$data_hash, "despues")
   expect_equal(columnas_de(r$object$table), vc)
 })
+
+test_that("el título de una página cuenta sus variables tanto si se guardó en español como en inglés", {
+  dir <- withr::local_tempdir()
+  x <- cruce(dir)
+  t <- tabla_elemento(x$r, list(vars = list("satisfaccion"), cols = list("habitat")))
+  en <- x$r
+  en$title <- "Crosstab of 3 variables in rows by 3 variables in columns"
+  for (idioma in c("es", "en")) withr::with_options(list(caring2.idioma = idioma), {    # el de quien lo mira no cambia nada
+    expect_equal(titulo_elemento(x$r, t)$title, "Cruce de 1 variable en filas por 1 variable en columnas")
+    expect_equal(titulo_elemento(en, t)$title, "Crosstab of 1 variable in rows by 1 variable in columns")
+  })
+})

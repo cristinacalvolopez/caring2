@@ -29,21 +29,19 @@ formatos_app <- function() {
   if (formatos_r_permitidos()) formatos_admitidos else formatos_admitidos[!names(formatos_admitidos) %in% formatos_r]
 }
 
-aviso_formatos_r <- paste0(
-  "Por seguridad, en el servidor no se admiten archivos de R (.rds, .RData, .rda). Guarda los datos en SPSS (.sav), ",
-  "Stata (.dta) o CSV y vuelve a subirlos. Desde R, por ejemplo: haven::write_sav(datos, \"datos.sav\").")
+aviso_formatos_r <- "Por seguridad, en el servidor no se admiten archivos de R (.rds, .RData, .rda). Guarda los datos en SPSS (.sav), Stata (.dta) o CSV y vuelve a subirlos. Desde R, por ejemplo: haven::write_sav(datos, \"datos.sav\")."
 
 # Error de formato para un archivo subido a la aplicación; NULL si se admite
 error_formato_app <- function(ext) {
   ext <- tolower(ext)
-  if (ext %in% formatos_r && !formatos_r_permitidos()) return(aviso_formatos_r)
-  if (!ext %in% names(formatos_admitidos)) return(paste0("Formato no admitido (.", ext, ")."))
+  if (ext %in% formatos_r && !formatos_r_permitidos()) return(t_(aviso_formatos_r))
+  if (!ext %in% names(formatos_admitidos)) return(t_("Formato no admitido (.%s).", ext))
   NULL
 }
 
 # read_any() para los archivos que llegan a la aplicación (al subirlos y al volver a abrir el proyecto)
 read_any_app <- function(path, ext = file_ext(path)) {
-  if (tolower(ext) %in% formatos_r && !formatos_r_permitidos()) stop(aviso_formatos_r, call. = FALSE)
+  if (tolower(ext) %in% formatos_r && !formatos_r_permitidos()) stop(t_(aviso_formatos_r), call. = FALSE)
   read_any(path, ext)
 }
 
@@ -54,8 +52,7 @@ read_any_app <- function(path, ext = file_ext(path)) {
 read_any <- function(path, ext = file_ext(path)) {
   ext <- tolower(ext)
   if (!ext %in% names(formatos_admitidos)) {
-    stop("Formato no admitido: .", ext, ". Formatos válidos: ",
-         paste(names(formatos_admitidos), collapse = ", "))
+    stop(t_("Formato no admitido: .%s. Formatos válidos: %s", ext, paste(names(formatos_admitidos), collapse = ", ")))
   }
   d <- switch(ext,
     sav = , zsav = read_sav_safe(path),
@@ -68,7 +65,7 @@ read_any <- function(path, ext = file_ext(path)) {
     tsv = read_text(path, sep = "\t"),
     xlsx = , xls = as.data.frame(readxl::read_excel(path, guess_max = 10000))
   )
-  if (!is.data.frame(d)) stop("El archivo no contiene una tabla de datos.")
+  if (!is.data.frame(d)) stop(t_("El archivo no contiene una tabla de datos."))
   standardize_data(d)
 }
 
@@ -135,7 +132,7 @@ read_rdata <- function(path) {
   env <- new.env()
   nms <- load(path, envir = env)
   dfs <- Filter(function(n) is.data.frame(env[[n]]), nms)
-  if (!length(dfs)) stop("El archivo .RData no contiene ningún data.frame.")
+  if (!length(dfs)) stop(t_("El archivo .RData no contiene ningún data.frame."))
   env[[dfs[1]]]
 }
 
@@ -284,9 +281,12 @@ unlabelled_vars <- function(d) {
 
 # Formato español: coma decimal y punto de miles solo a partir de 10.000 (RAE).
 fmt_num <- function(x, digits = 2) {
-  out <- formatC(x, format = "f", digits = digits, big.mark = ".", decimal.mark = ",")
+  # en español, 1.234,5 (sin separador de miles por debajo de 10.000); en inglés, 1,234.5
+  en <- identical(idioma(), "en")
+  dec <- if (en) "." else ","; mil <- if (en) "," else "."
+  out <- formatC(x, format = "f", digits = digits, big.mark = mil, decimal.mark = dec)
   small <- !is.na(x) & abs(x) < 10000
-  out[small] <- formatC(x[small], format = "f", digits = digits, big.mark = "", decimal.mark = ",")
+  if (!en) out[small] <- formatC(x[small], format = "f", digits = digits, big.mark = "", decimal.mark = dec)
   out[is.na(x)] <- "—"
   out
 }
@@ -308,7 +308,7 @@ var_info <- function(d) {
     valores <- switch(tipo,
       "categórica" = , "ordinal" = {
         lv <- levels(x)
-        if (length(lv) <= 3) paste(lv, collapse = ", ") else paste(length(lv), "categorías")
+        if (length(lv) <= 3) paste(lv, collapse = ", ") else t_("%s categorías", length(lv))
       },
       "numérica" = if (all(is.na(x))) "—" else {
         r <- range(x, na.rm = TRUE)

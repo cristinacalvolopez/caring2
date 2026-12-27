@@ -25,8 +25,8 @@ scat_soluciones <- function(net, spec) {
   planos <- names(net$layouts)
   principal <- if (length(planos)) planos[1] else attr(net, "planeName") %||% paste0(pref, fx, "-", pref, fy)
   out <- list(list(plano = principal, rot = NULL, ejes = paste0(pref, c(fx, fy)),
-                   nombre = paste0(if (l$type == "pca") "Componentes principales" else "Correspondencias múltiples",
-                                   " (", pref, fx, " y ", pref, fy, ")")))
+                   nombre = paste0(if (l$type == "pca") t_("Componentes principales") else t_("Correspondencias múltiples"),
+                                   " (", pref, fx, t_(" y "), pref, fy, ")")))
   for (p in planos[-1]) {
     m <- regmatches(p, regexec("^(varimax|quartimax|equamax)( ([0-9]+)-([0-9]+))?$", p))[[1]]
     if (!length(m)) next
@@ -50,12 +50,12 @@ scat_agrupaciones <- function(net) {
   if (!length(cols)) return(character())
   base <- sub("\\(.*$", "", cols)
   k <- sub("^0+", "", sub("^.*\\((.*)\\)$", "\\1", cols))
-  metodo <- c(Grupos = "K-medias sobre los factores", Groups = "K-medias sobre los factores",
-              kmeans = "K-medias sobre las variables", pam = "PAM (k-medoides)", hclust = "Jerárquico")
+  metodo <- c(Grupos = t_("K-medias sobre los factores"), Groups = t_("K-medias sobre los factores"),
+              kmeans = t_("K-medias sobre las variables"), pam = t_("PAM (k-medoides)"), hclust = t_("Jerárquico"))
   nom <- ifelse(base %in% names(metodo), metodo[base], base)
   principal <- base %in% c("Grupos", "Groups")
   o <- c(rev(which(principal)), which(!principal))
-  stats::setNames(cols[o], paste0(nom, " · ", k, " grupos")[o])
+  stats::setNames(cols[o], paste0(nom, " · ", k, t_(" grupos"))[o])
 }
 
 scat_agrupacion <- function(net, clave = NULL) {
@@ -80,9 +80,9 @@ wmedia <- function(x, w) sum(x * w) / sum(w)
 scat_muestra_nota <- function(d, spec, net) {
   total <- attr(net, "sampledFrom")
   w <- spec$weight %||% ""
-  paste(c(if (nzchar(w) && w %in% names(d)) paste0("Cifras ponderadas por «", var_label(d, w), "»."),
-          if (!is.null(total)) paste0("Calculado con la muestra de ", fmt_int(nrow(net$nodes)), " de los ",
-            fmt_int(total), " casos que se dibuja; sube el «Máximo de puntos» para usarlos todos.")), collapse = " ")
+  paste(c(if (nzchar(w) && w %in% names(d)) paste0(t_("Cifras ponderadas por «"), var_label(d, w), "»."),
+          if (!is.null(total)) paste0(t_("Calculado con la muestra de "), fmt_int(nrow(net$nodes)), t_(" de los "),
+            fmt_int(total), t_(" casos que se dibuja; sube el «Máximo de puntos» para usarlos todos."))), collapse = " ")
 }
 
 # Tabla de texto para informes a partir de la descripción de columnas (id, name, tipo, fmt)
@@ -134,11 +134,11 @@ scat_contrib <- function(d, net, spec, sol = NULL) {
     cuad <- if (pca) m[[e]]^2 else m[[e]]
     tab[[paste0("m", j)]] <- m[[e]]
     tab[[paste0("p", j)]] <- 100 * cuad / sum(cuad)
-    cols <- c(cols, list(col_num(paste0("m", j), paste(if (pca) "Saturación" else "η²", e), "medida", 3),
-                         col_num(paste0("p", j), paste("Contrib. %", e), "contrib", 1, 110)))
+    cols <- c(cols, list(col_num(paste0("m", j), paste(if (pca) t_("Saturación") else "η²", e), "medida", 3),
+                         col_num(paste0("p", j), paste(t_("Contrib. %"), e), "contrib", 1, 110)))
   }
   # La comunalidad suma todos los factores extraídos (no solo los dos representados)
-  if (pca && "h2" %in% names(m)) { tab$h2 <- m$h2; cols <- c(cols, list(col_num("h2", "Comunalidad", "h2", 3, 110))) }
+  if (pca && "h2" %in% names(m)) { tab$h2 <- m$h2; cols <- c(cols, list(col_num("h2", t_("Comunalidad"), "h2", 3, 110))) }
   list(tab = tab, cols = cols)
 }
 
@@ -153,9 +153,9 @@ scat_varianza <- function(net, spec, sol = NULL) {
   if (!is.null(s$rot)) v <- v[v$solution == s$rot, , drop = FALSE]
   v <- v[match(s$ejes, v$factor), , drop = FALSE]
   tab <- data.frame(c1 = s$ejes, c2 = v$eigenvalue, c3 = v$percent, c4 = cumsum(v$percent), stringsAsFactors = FALSE)
-  list(tab = tab, cols = list(col_txt("c1", "Eje", 100), col_num("c2", "Autovalor", "valor", 3),
-    col_num("c3", if (l$type == "pca") "% de varianza" else "% de inercia", "pct", 1, 120),
-    col_num("c4", "% de los dos ejes", "acum", 1, 140)))
+  list(tab = tab, cols = list(col_txt("c1", t_("Eje"), 100), col_num("c2", t_("Autovalor"), "valor", 3),
+    col_num("c3", if (l$type == "pca") t_("% de varianza") else t_("% de inercia"), "pct", 1, 120),
+    col_num("c4", t_("% de los dos ejes"), "acum", 1, 140)))
 }
 
 # Perfil de los grupos -----------------------------------------------------------------------
@@ -179,13 +179,13 @@ scat_perfil <- function(d, net, spec, sol = NULL, grupo = NULL) {
   if (!is.null(m)) {
     peso <- por_columna(function(i) sum(cs$w[i]))[-1]
     m <- m[niveles, , drop = FALSE]
-    for (j in 1:2) fila(paste("Eje", s$ejes[j]), "", "Media", c(wmedia(m[, j], peso), m[, j]))
+    for (j in 1:2) fila(paste(t_("Eje"), s$ejes[j]), "", "Media", c(wmedia(m[, j], peso), m[, j]))
   }
   for (v in cs$vars) {
     x <- cs$nd[[v]]
     lab <- var_label(d, v)
     if (is.numeric(x)) {
-      fila(lab, "", "Media", por_columna(function(i) wmedia(x[i], cs$w[i])))
+      fila(lab, "", t_("Media"), por_columna(function(i) wmedia(x[i], cs$w[i])))
     } else {
       x <- droplevels(factor(x))
       for (cat in levels(x)) fila(lab, cat, "%", por_columna(function(i) 100 * wmedia(x[i] == cat, cs$w[i])))
@@ -198,7 +198,7 @@ scat_perfil <- function(d, net, spec, sol = NULL, grupo = NULL) {
   n <- por_columna(function(i) sum(cs$w[i]))
   # cabecera en tres líneas: nombre, frecuencia y porcentaje
   cab <- paste0(c("Total", scat_grupo_corto(niveles)), "\nn = ", fmt_int(round(n)), "\n", fmt_num(100 * n / n[1], 1), "%")
-  cols <- list(col_txt("c1", "Variable", 200), col_txt("c2", "Categoría", 120), col_txt("c3", "Medida", 70))
+  cols <- list(col_txt("c1", "Variable", 200), col_txt("c2", t_("Categoría"), 120), col_txt("c3", t_("Medida"), 70))
   for (k in seq_along(cab)) {
     id <- paste0("g", k)
     tab[[id]] <- val[, k]
@@ -233,7 +233,7 @@ scat_rasgos <- function(d, net, spec, grupo = NULL) {
       x <- cs$nd[[v]]
       if (is.numeric(x)) {
         tot <- wmedia(x, cs$w)
-        fila(nombre, var_label(d, v), "(media)", wmedia(x[i], cs$w[i]), tot, sqrt(wmedia((x - tot)^2, cs$w) * corr))
+        fila(nombre, var_label(d, v), t_("(media)"), wmedia(x[i], cs$w[i]), tot, sqrt(wmedia((x - tot)^2, cs$w) * corr))
       } else {
         x <- droplevels(factor(x))
         for (cat in levels(x)) {
@@ -249,9 +249,9 @@ scat_rasgos <- function(d, net, spec, grupo = NULL) {
   if (!nrow(tab)) return(NULL)
   tab <- tab[order(tab$c1, -tab$c7), , drop = FALSE]
   rownames(tab) <- NULL
-  list(tab = tab, cols = list(col_txt("c1", "Grupo", 90), col_txt("c2", "Variable", 200), col_txt("c3", "Categoría", 120),
-    col_num("c4", "En el grupo (% o media)", "grupo", 2, 120), col_num("c5", "En el total", "total", 2, 100),
-    col_num("c6", "Diferencia", "dif", 2), col_num("c7", "Valor test", "v", 2),
+  list(tab = tab, cols = list(col_txt("c1", t_("Grupo"), 90), col_txt("c2", "Variable", 200), col_txt("c3", t_("Categoría"), 120),
+    col_num("c4", t_("En el grupo (% o media)"), "grupo", 2, 120), col_num("c5", t_("En el total"), "total", 2, 100),
+    col_num("c6", t_("Diferencia"), "dif", 2), col_num("c7", t_("Valor test"), "v", 2),
     list(id = "c8", name = "p", tipo = "p", minWidth = 80, fmt = function(v) fmt_p_tabla(v))))
 }
 
@@ -270,13 +270,13 @@ scat_categorias <- function(d, net, spec) {
     x <- droplevels(factor(x))
     do.call(rbind, lapply(levels(x), function(cat) {
       i <- which(x == cat)
-      data.frame(c1 = var_label(d, v), c2 = cat, c3 = if (v %in% cs$activas) "Activa" else "Pasiva",
+      data.frame(c1 = var_label(d, v), c2 = cat, c3 = if (v %in% cs$activas) t_("Activa") else t_("Pasiva"),
                  c4 = round(sum(cs$w[i])), c5 = wmedia(cs$nd$fx[i], cs$w[i]), c6 = wmedia(cs$nd$fy[i], cs$w[i]),
                  stringsAsFactors = FALSE)
     }))
   }))
   if (is.null(tab)) return(NULL)
-  list(tab = tab, cols = list(col_txt("c1", "Variable", 200), col_txt("c2", "Categoría", 120), col_txt("c3", "Papel", 70),
+  list(tab = tab, cols = list(col_txt("c1", "Variable", 200), col_txt("c2", t_("Categoría"), 120), col_txt("c3", t_("Papel"), 70),
     col_num("c4", "n", "n", 0, 70), col_num("c5", s$ejes[1], "coord", 3), col_num("c6", s$ejes[2], "coord", 3)))
 }
 # La columna «Papel» se puede ocultar
@@ -308,7 +308,7 @@ scat_cruce <- function(net, spec, grupo = NULL, con = NULL) {
     total <- sum(t[, k])
     cols <- c(cols, list(
       col_num(paste0("n", k), paste0(cab, "\nn = ", fmt_int(round(total)), "\n", fmt_num(100 * total / sum(t), 1), "%"), "n", 0),
-      col_num(paste0("p", k), paste0(cab, "\n", nom, "\n% de fila"), "pct", 1, 110)))
+      col_num(paste0("p", k), paste0(cab, "\n", nom, "\n", t_("% de fila")), "pct", 1, 110)))
   }
   list(tab = tab, cols = cols)
 }
@@ -327,7 +327,7 @@ scat_filtro_opciones <- function(clave, d, net, spec) {
   cs <- scat_casos(net, spec)
   vars <- cs$vars
   if (clave == "scat_categorias") vars <- vars[!vapply(cs$nd[vars], is.numeric, TRUE)]
-  c(if (clave == "scat_perfil") scat_ejes, unique(vapply(vars, function(v) var_label(d, v), "", USE.NAMES = FALSE)))
+  c(if (clave == "scat_perfil") t_(scat_ejes), unique(vapply(vars, function(v) var_label(d, v), "", USE.NAMES = FALSE)))
 }
 
 # Deja solo las filas de las variables elegidas (ninguna = todas)
@@ -336,7 +336,7 @@ scat_filtrar <- function(t, clave, sel) {
   sel <- unlist(sel)
   if (is.null(t) || is.na(col) || !length(sel)) return(t)
   x <- t$tab[[col]]
-  if (clave == "scat_perfil") x[startsWith(x, "Eje ") & t$tab$c2 == ""] <- scat_ejes
+  if (clave == "scat_perfil") x[startsWith(x, paste0(t_("Eje"), " ")) & t$tab$c2 == ""] <- t_(scat_ejes)
   # una selección que no es de este análisis (queda de otro anterior) no filtra
   if (!any(sel %in% x) && clave != "scat_rasgos") return(t)
   t$tab <- t$tab[x %in% sel, , drop = FALSE]
@@ -351,14 +351,14 @@ prov_scat <- function(clave, titulo, tipos, datos, ayuda, vacio, nota = function
   }
   filtrada <- function(d, net, spec) scat_filtrar(datos(d, net, spec), clave, spec$scat_filtro)
   nota_filtro <- function(d, net, spec) paste(c(nota(d, net, spec),
-    if (!is.na(scat_filtro_col[clave]) && length(spec$scat_filtro)) paste0("Solo: ", paste(unlist(spec$scat_filtro), collapse = ", "), ".")),
+    if (!is.na(scat_filtro_col[clave]) && length(spec$scat_filtro)) paste0(t_("Solo: "), paste(unlist(spec$scat_filtro), collapse = ", "), ".")),
     collapse = " ")
   list(
     type = "factorial", titulo = titulo, resultado = titulo, tipos = tipos,
     opts = function(input) c(scat_opts(input), list(filtro = input[[paste0("tabla_filtro_", clave)]])),
     filtro = if (!is.na(scat_filtro_col[clave])) function(d, net, spec) scat_filtro_opciones(clave, d, net, spec),
     ui_extra = function(ns, op) NULL,
-    hint = function(op) paste(ayuda, "Pulsa el título de una columna para ordenar."),
+    hint = function(op) paste(ayuda, t_("Pulsa el título de una columna para ordenar.")),
     build = function(d, net, spec, op, ocultas) {
       spec <- con_op(spec, op)
       r <- scat_reactable(filtrada(d, net, spec), tipos, ocultas)
@@ -375,47 +375,47 @@ prov_scat <- function(clave, titulo, tipos, datos, ayuda, vacio, nota = function
 
 # Solución y agrupación a las que se refiere una tabla guardada
 scat_de <- function(d, net, spec, sol = FALSE, grupo = FALSE) {
-  paste(c(if (sol) paste0("Solución: ", scat_solucion(net, spec, spec$scat_sol)$nombre, "."),
-          if (grupo) paste0("Agrupación: ", scat_agrupacion_nombre(net, scat_agrupacion(net, spec$scat_grupo)), "."),
+  paste(c(if (sol) paste0(t_("Solución: "), scat_solucion(net, spec, spec$scat_sol)$nombre, "."),
+          if (grupo) paste0(t_("Agrupación: "), scat_agrupacion_nombre(net, scat_agrupacion(net, spec$scat_grupo)), "."),
           scat_muestra_nota(d, spec, net)), collapse = " ")
 }
 
 proveedores_scat <- function() list(
-  scat_varianza = prov_scat("scat_varianza", "Varianza explicada", scat_varianza_tipos,
+  scat_varianza = prov_scat("scat_varianza", t_("Varianza explicada"), scat_varianza_tipos,
     function(d, net, spec) scat_varianza(net, spec, spec$scat_sol),
-    "Cuánta información recoge cada eje representado. Los ejes rotados no tienen autovalor.",
-    "No hay varianza que mostrar.",
+    t_("Cuánta información recoge cada eje representado. Los ejes rotados no tienen autovalor."),
+    t_("No hay varianza que mostrar."),
     nota = function(d, net, spec) paste0(
-      "Solución: ", scat_solucion(net, spec, spec$scat_sol)$nombre, ".",
-      if (identical(attr(net, "loadings")$type, "mca")) " Porcentajes de inercia corregidos, como en los ejes del gráfico.")),
-  scat_contrib = prov_scat("scat_contrib", "Contribuciones de las variables", scat_contrib_tipos,
+      t_("Solución: "), scat_solucion(net, spec, spec$scat_sol)$nombre, ".",
+      if (identical(attr(net, "loadings")$type, "mca")) t_(" Porcentajes de inercia corregidos, como en los ejes del gráfico."))),
+  scat_contrib = prov_scat("scat_contrib", t_("Contribuciones de las variables"), scat_contrib_tipos,
     function(d, net, spec) scat_contrib(d, net, spec, spec$scat_sol),
-    paste("Qué variables activas construyen cada eje representado. La saturación es la correlación de la variable con el eje",
-          "(en correspondencias, η²: la parte de la variación del eje que explica la variable). La contribución es el porcentaje",
-          "del eje que se debe a cada variable: las de cada columna suman 100."),
-    "No se han podido preparar las contribuciones.",
-    nota = function(d, net, spec) paste0("Solución: ", scat_solucion(net, spec, spec$scat_sol)$nombre, ".")),
-  scat_categorias = prov_scat("scat_categorias", "Coordenadas de las categorías", scat_categorias_tipos,
+    paste(t_("Qué variables activas construyen cada eje representado. La saturación es la correlación de la variable con el eje"),
+          t_("(en correspondencias, η²: la parte de la variación del eje que explica la variable). La contribución es el porcentaje"),
+          t_("del eje que se debe a cada variable: las de cada columna suman 100.")),
+    t_("No se han podido preparar las contribuciones."),
+    nota = function(d, net, spec) paste0(t_("Solución: "), scat_solucion(net, spec, spec$scat_sol)$nombre, ".")),
+  scat_categorias = prov_scat("scat_categorias", t_("Coordenadas de las categorías"), scat_categorias_tipos,
     function(d, net, spec) scat_categorias_cols(scat_categorias(d, net, spec)),
-    "Posición de cada categoría en el gráfico: el punto medio de los casos que la tienen.",
-    "Solo hay coordenadas de categorías en el análisis de correspondencias.",
+    t_("Posición de cada categoría en el gráfico: el punto medio de los casos que la tienen."),
+    t_("Solo hay coordenadas de categorías en el análisis de correspondencias."),
     nota = function(d, net, spec) scat_muestra_nota(d, spec, net)),
-  scat_perfil = prov_scat("scat_perfil", "Medias de los grupos", scat_perfil_tipos,
+  scat_perfil = prov_scat("scat_perfil", t_("Medias de los grupos"), scat_perfil_tipos,
     function(d, net, spec) scat_perfil(d, net, spec, spec$scat_sol, spec$scat_grupo),
-    paste("Media de cada grupo en los dos ejes (en las unidades del gráfico) y en las variables numéricas; en las cualitativas,",
-          "porcentaje de cada categoría dentro del grupo. En la cabecera, el tamaño de cada grupo."),
-    "No hay grupos que describir.",
+    paste(t_("Media de cada grupo en los dos ejes (en las unidades del gráfico) y en las variables numéricas; en las cualitativas,"),
+          t_("porcentaje de cada categoría dentro del grupo. En la cabecera, el tamaño de cada grupo.")),
+    t_("No hay grupos que describir."),
     nota = function(d, net, spec) scat_de(d, net, spec, sol = TRUE, grupo = TRUE)),
-  scat_rasgos = prov_scat("scat_rasgos", "Rasgos de cada grupo", scat_rasgos_tipos,
+  scat_rasgos = prov_scat("scat_rasgos", t_("Rasgos de cada grupo"), scat_rasgos_tipos,
     function(d, net, spec) scat_rasgos(d, net, spec, spec$scat_grupo),
-    paste("Categorías y medias en las que cada grupo se aparta del total (p < 0,05): sirven para ponerle nombre. Cuanto mayor es el",
-          "valor test, más característico. Como los grupos se forman con las variables activas, en ellas la p es solo orientativa."),
-    "Ningún rasgo distingue a los grupos (o no hay grupos).",
+    paste(t_("Categorías y medias en las que cada grupo se aparta del total (p < 0,05): sirven para ponerle nombre. Cuanto mayor es el"),
+          t_("valor test, más característico. Como los grupos se forman con las variables activas, en ellas la p es solo orientativa.")),
+    t_("Ningún rasgo distingue a los grupos (o no hay grupos)."),
     nota = function(d, net, spec) scat_de(d, net, spec, grupo = TRUE)),
-  scat_cruce = prov_scat("scat_cruce", "Cruce de agrupaciones", scat_cruce_tipos,
+  scat_cruce = prov_scat("scat_cruce", t_("Cruce de agrupaciones"), scat_cruce_tipos,
     function(d, net, spec) scat_cruce(net, spec, spec$scat_grupo, spec$scat_con),
-    "Cómo se reparten los casos de cada grupo de la agrupación elegida entre los de otra: cuánto coinciden.",
-    "Hace falta más de una agrupación: marca otro método de conglomerados.",
+    t_("Cómo se reparten los casos de cada grupo de la agrupación elegida entre los de otra: cuánto coinciden."),
+    t_("Hace falta más de una agrupación: marca otro método de conglomerados."),
     nota = function(d, net, spec) scat_de(d, net, spec, grupo = TRUE)))
 
 # Encima de las tablas: qué tablas se ven (factores o grupos), de qué solución y agrupación,
@@ -425,22 +425,22 @@ scat_controles <- function(ns, net, spec, previo = list()) {
   grupos <- scat_agrupaciones(net)
   elegir <- function(x, ch) if (length(x) == 1 && x %in% ch) x else unname(ch)[1]
   ch_sol <- stats::setNames(names(sols), vapply(sols, `[[`, "", "nombre"))
-  extras <- function(id, claves) if (length(claves)) shiny::checkboxGroupInput(ns(id), "Tablas adicionales", inline = TRUE,
-    choices = stats::setNames(claves, scat_extras[claves]), selected = intersect(previo$extra, claves))
+  extras <- function(id, claves) if (length(claves)) shiny::checkboxGroupInput(ns(id), t_("Tablas adicionales"), inline = TRUE,
+    choices = stats::setNames(claves, t_(unname(scat_extras[claves]))), selected = intersect(previo$extra, claves))
   de_factores <- if (identical(attr(net, "loadings")$type, "mca")) "scat_categorias"
   de_grupos <- c(if (length(grupos)) "scat_rasgos", if (length(grupos) > 1) "scat_cruce")
   vista <- function(v, ...) shiny::conditionalPanel(
     paste0(if (v == "grupos") "input.scat_vista == 'grupos'" else "input.scat_vista != 'grupos'"), ns = ns, ...)
   shiny::div(style = "padding:16px 20px 0; border-top:1px solid #E3E3E3",
     if (length(grupos)) shiny::div(class = "mb-2",
-      seg_radio(ns("scat_vista"), scat_vistas, elegir(previo$vista, scat_vistas), label = "Tablas que se muestran")),
+      seg_radio(ns("scat_vista"), t_n(scat_vistas), elegir(previo$vista, scat_vistas), label = t_("Tablas que se muestran"))),
     shiny::div(class = "d-flex flex-wrap column-gap-4",
-      if (length(sols) > 1) shiny::selectInput(ns("scat_sol"), "Solución (ejes)", ch_sol, elegir(previo$sol, ch_sol), width = "320px"),
+      if (length(sols) > 1) shiny::selectInput(ns("scat_sol"), t_("Solución (ejes)"), ch_sol, elegir(previo$sol, ch_sol), width = "320px"),
       if (length(grupos)) vista("grupos",
-        shiny::selectInput(ns("scat_grupo"), "Agrupación", grupos, elegir(previo$grupo, grupos), width = "320px")),
+        shiny::selectInput(ns("scat_grupo"), t_("Agrupación"), grupos, elegir(previo$grupo, grupos), width = "320px")),
       if (length(grupos) > 1) shiny::conditionalPanel(
         "input.scat_vista == 'grupos' && input.scat_extra_g && input.scat_extra_g.indexOf('scat_cruce') >= 0", ns = ns,
-        shiny::selectInput(ns("scat_con"), "Cruzar con", grupos, elegir(previo$con, grupos[-1]), width = "320px"))),
+        shiny::selectInput(ns("scat_con"), t_("Cruzar con"), grupos, elegir(previo$con, grupos[-1]), width = "320px"))),
     if (length(grupos)) shiny::tagList(vista("factorial", extras("scat_extra_f", de_factores)),
                                        vista("grupos", extras("scat_extra_g", de_grupos)))
     else extras("scat_extra_f", de_factores))

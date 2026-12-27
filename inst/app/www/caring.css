@@ -92,11 +92,32 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-projectbar .pname { font-size: 18px; font-weight: 700; }
 .c-projectactions { margin-left: auto; justify-content: flex-end; }
 
-/* Pasos del proyecto, en la barra azul: la barra se queda fija al desplazarse y no pasa de una línea */
+/* La barra azul se queda fija arriba al desplazarse (en todas las páginas) y no pasa de una línea.
+   Con un proyecto abierto lleva los pasos y, al perder de vista la franja del proyecto, su nombre. */
 :root { --c-topbar-h: 64px; }
+.c-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.c-bar-proj { color: #fff; background: none; border: 0; border-left: 1px solid rgba(255,255,255,.6); padding: 4px 0 4px 12px;
+  font-size: 15px; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; min-height: 44px; }
+.c-bar-proj:hover { text-decoration: underline; }
+.c-bar-proj-wrap { flex: 0 1 auto; min-width: 7em; }
+.c-steps { flex-shrink: 0; }
+/* con el nombre del proyecto en la barra, el aviso de invitado (que sigue en el menú de la cuenta) deja sitio */
+@media (max-width: 1599.98px) { .c-topbar-fixed:has(.c-bar-proj-wrap:not([hidden])) .c-guest-badge { display: none; } }
+.c-bar-proj-wrap[hidden] { display: none; }
+.c-bar-proj.dropdown-toggle { display: flex; align-items: center; gap: 6px; }
+.c-bar-proj-name { overflow: hidden; text-overflow: ellipsis; }
+/* Volver arriba: aparece al bajar bastante en una página larga */
+.c-arriba { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1010;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid #fff; background: var(--c-blue); color: #fff; font-size: 20px;
+  line-height: 1; box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; }
+.c-arriba:hover { background: var(--c-blue-dark); }
+.c-arriba[hidden] { display: none; }
+@media print { .c-topbar-fixed { position: static; } .c-arriba { display: none !important; } }
 .c-topbar-fixed { position: sticky; top: 0; z-index: 1020; flex-wrap: nowrap; height: var(--c-topbar-h); padding-top: 0; padding-bottom: 0; }
 .c-topbar-fixed .c-nav { flex-wrap: nowrap; white-space: nowrap; }
-html:has(.c-topbar-fixed) { scroll-padding-top: var(--c-topbar-h); }
+/* Lo que se enfoca o se enlaza dentro del contenido no queda tapado por la barra. Va en el contenido y no en
+   html (scroll-padding): si no, al enfocar un botón de la propia barra (al abrir un menú) la página salta arriba. */
+.c-topbar-fixed ~ main, .c-topbar-fixed ~ main * { scroll-margin-top: calc(var(--c-topbar-h) + 8px); }
 .c-steps { display: flex; align-items: center; gap: 6px; }
 .c-steps .sep { width: 32px; border-bottom: 1px dashed rgba(255,255,255,.7); }
 .c-step { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 5px; padding: 6px 4px; min-height: 44px; color: #fff; font-size: 16px; white-space: nowrap; cursor: pointer; }
@@ -121,9 +142,11 @@ html:has(.c-topbar-fixed) { scroll-padding-top: var(--c-topbar-h); }
   .c-step .num .l { display: inline; }
   .c-steps .c-step-name { display: list-item; }
 }
-@media (max-width: 991.98px) { .c-topbar-fixed .c-guest-badge { display: none; } }
+@media (max-width: 991.98px) { .c-topbar-fixed:has(.c-steps) .c-guest-badge { display: none; } .c-bar-proj { max-width: 30vw; } }
 /* Móvil: lo demás de la barra pasa al menú del usuario */
 @media (max-width: 799.98px) {
+  :root { --c-topbar-h: 56px; }
+  .c-bar-proj-wrap { display: none !important; }
   .c-topbar.c-topbar-fixed { padding-left: 10px; padding-right: 10px; gap: 6px; }
   .c-topbar.c-topbar-fixed img.logo { width: auto; height: 28px !important; }
   .c-topbar-fixed .c-nav > .c-navlink { display: none; }
@@ -614,3 +637,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, [tabindex]:focus-visi
 .c-offline-caja h2 { font-size: 20px; margin: 0 0 12px; }
 .c-offline-estado:empty { display: none; }
 body:has(.c-offline) #shiny-disconnected-overlay { display: none; }
+
+/* Selector de idioma (R/i18n.R) */
+.c-lang a { text-decoration: underline; }
+.c-lang-white a { color: #fff; }

@@ -36,8 +36,8 @@ vgroup_vars <- function(d, groups) {
 }
 
 valid_group_name <- function(nm) {
-  if (is.null(nm) || !nzchar(trimws(nm))) stop("Falta el nombre del grupo.")
-  if (nchar(nm) > 60) stop("El nombre del grupo es demasiado largo (máximo 60 caracteres).")
+  if (is.null(nm) || !nzchar(trimws(nm))) stop(t_("Falta el nombre del grupo."))
+  if (nchar(nm) > 60) stop(t_("El nombre del grupo es demasiado largo (máximo 60 caracteres)."))
 }
 
 # Paso vgroups: s$groups es una lista de list(name, vars) con todos los grupos.
@@ -47,7 +47,7 @@ vg_set <- function(d, s) {
   for (g in gs) {
     nm <- trimws(g$name %||% "")
     valid_group_name(nm)
-    if (!is.null(out[[nm]])) stop("Hay dos grupos con el nombre «", nm, "».")
+    if (!is.null(out[[nm]])) stop(t_("Hay dos grupos con el nombre «%s».", nm))
     vars <- unique(as.character(unlist(g$vars)))
     # un conjunto que ya no existe (p. ej., se quitó del historial el paso que lo creó) se deja fuera sin más
     vars <- vars[!startsWith(vars, "mr:") | vars %in% vg_claves_mr(d)]
@@ -112,21 +112,21 @@ rename_problems <- function(all_names, map) {
   dup <- nuevo[duplicated(nuevo)]
   vapply(names(map), function(v) {
     n <- map[[v]]
-    if (!nzchar(n)) "queda vacío"
-    else if (!grepl("^[[:alpha:]][[:alnum:]_.]*$", n)) "no es un nombre válido"
-    else if (n %in% dup) "se repite"
+    if (!nzchar(n)) t_("queda vacío")
+    else if (!grepl("^[[:alpha:]][[:alnum:]_.]*$", n)) t_("no es un nombre válido")
+    else if (n %in% dup) t_("se repite")
     else ""
   }, character(1))
 }
 
 rename_many <- function(d, map) {
   map <- unlist(map)
-  if (!length(map)) stop("No hay variables que renombrar.")
+  if (!length(map)) stop(t_("No hay variables que renombrar."))
   for (v in names(map)) need_var(d, v)
   p <- rename_problems(names(d), map)
   if (any(nzchar(p))) {
     i <- which(nzchar(p))[1]
-    stop("El nombre «", map[[i]], "» (", names(map)[i], ") ", p[i], ".")
+    stop(t_("El nombre «%s» (%s) %s.", map[[i]], names(map)[i], p[i]))
   }
   names(d)[match(names(map), names(d))] <- unname(map)
   meta_rename(d, map)
@@ -161,16 +161,16 @@ order_by <- function(d, how, groups = NULL, patterns = NULL, top = TRUE, origina
     regex = {
       pats <- trimws(unlist(strsplit(patterns %||% "", ",")))
       pats <- pats[nzchar(pats)]
-      if (!length(pats)) stop("Escribe al menos una expresión.")
+      if (!length(pats)) stop(t_("Escribe al menos una expresión."))
       hit <- character()
       for (p in pats) {
-        m <- tryCatch(grepl(p, v, perl = TRUE), error = function(e) stop("La expresión «", p, "» no es válida."))
+        m <- tryCatch(grepl(p, v, perl = TRUE), error = function(e) stop(t_("La expresión «%s» no es válida.", p)))
         hit <- c(hit, setdiff(v[m], hit))
       }
-      if (!length(hit)) stop("Ninguna variable coincide con esas expresiones.")
+      if (!length(hit)) stop(t_("Ninguna variable coincide con esas expresiones."))
       if (isTRUE(top)) c(hit, setdiff(v, hit)) else c(setdiff(v, hit), hit)
     },
-    stop("Orden desconocido."))
+    stop(t_("Orden desconocido.")))
 }
 
 # Grupos propuestos ----------------------------------------------------------------------------
@@ -187,9 +187,9 @@ vgroup_suggest <- function(d, recipe = list(), dir = NULL) {
   paso <- Filter(function(s) identical(s$op, "cis"), recipe)
   if (length(paso) && !is.null(dir)) {
     harm <- cis_armonizadas
-    add("Sociodemográficas armonizadas (CIS)", harm)
+    add(t_("Sociodemográficas armonizadas (CIS)"), harm)
     conv <- tryCatch(names(cis_convertido(project_original(dir), paso[[1]]$estudio)$datos), error = function(e) NULL)
-    add("Escalas y Likert convertidas (CIS)", setdiff(conv, c(harm, "orden", "numentr")))
+    add(t_("Escalas y Likert convertidas (CIS)"), setdiff(conv, c(harm, "orden", "numentr")))
   }
   # prefijo: sin el último «_algo» (valoralideres_1), sin la letra final tras un
   # número (P3A → P3) o sin el número final (item12 → item)
@@ -213,7 +213,7 @@ group_adder_ui <- function(id, d) {
   if (!length(g)) return(NULL)
   div(class = "c-group-adder",
     selectInput(id, NULL, width = "100%",
-      choices = c(stats::setNames("", "＋ Añadir las variables de un grupo…"),
+      choices = c(stats::setNames("", t_("＋ Añadir las variables de un grupo…")),
                   stats::setNames(names(g), paste0(names(g), " (", vapply(g, function(x) length(x$vars), 1L), ")")))))
 }
 
@@ -231,6 +231,6 @@ group_adder_server <- function(input, session, adder, target, data, choices) {
     vs <- intersect(miembros, ch)
     updateSelectizeInput(session, target, selected = c(setdiff(input[[target]], vs), vs))
     updateSelectInput(session, adder, selected = "")
-    if (!length(vs)) showNotification("Ninguna variable de ese grupo sirve aquí.", type = "warning")
+    if (!length(vs)) showNotification(t_("Ninguna variable de ese grupo sirve aquí."), type = "warning")
   }, ignoreInit = TRUE)
 }

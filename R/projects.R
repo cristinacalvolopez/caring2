@@ -14,7 +14,7 @@ user_dir <- function(user_id, storage = caring_config()$storage) {
 
 project_path <- function(con, project_id, storage = caring_config()$storage) {
   p <- db_get(con, "SELECT owner_id FROM projects WHERE id = ?", list(project_id))
-  if (!nrow(p)) stop("Proyecto no encontrado")
+  if (!nrow(p)) stop(t_("Proyecto no encontrado"))
   file.path(user_dir(p$owner_id[1], storage), "projects", project_id)
 }
 
@@ -42,16 +42,15 @@ create_project <- function(con, user, file_path, file_name, nombre = NULL,
   if (!is.null(err)) return(list(ok = FALSE, error = err))
   max_mb <- as.numeric(get_setting(con, "max_mb"))
   if (isTRUE(file.size(file_path) > max_mb * 1024^2)) {
-    return(list(ok = FALSE, error = paste0("El archivo pesa ", fmt_bytes(file.size(file_path)),
-                                           " y el máximo permitido es ", fmt_num(max_mb, 0), " MB.")))
+    return(list(ok = FALSE, error = t_("El archivo pesa %s y el máximo permitido es %s MB.", fmt_bytes(file.size(file_path)), fmt_num(max_mb, 0))))
   }
   quota <- user_quota_mb(con, user) * 1024^2
   if (user_bytes(con, user$id) + file.size(file_path) > quota) {
-    return(list(ok = FALSE, error = "No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota."))
+    return(list(ok = FALSE, error = t_("No queda espacio en tu cuenta. Borra algún proyecto o pide más cuota.")))
   }
   d <- tryCatch(read_any_app(file_path, ext), error = function(e) e)
   if (inherits(d, "error")) {
-    return(list(ok = FALSE, error = paste("No se ha podido leer el archivo:", conditionMessage(d))))
+    return(list(ok = FALSE, error = t_("No se ha podido leer el archivo: %s", conditionMessage(d))))
   }
   id <- new_id()
   dir <- file.path(user_dir(user$id, storage), "projects", id)
@@ -65,7 +64,7 @@ create_project <- function(con, user, file_path, file_name, nombre = NULL,
     paso <- cis_step(cis, file_name)
     r <- tryCatch(apply_step(d, paso, dir), error = function(e) e)
     if (inherits(r, "error")) {
-      aviso <- paste("No se han podido armonizar las variables del CIS:", conditionMessage(r))
+      aviso <- t_("No se han podido armonizar las variables del CIS: %s", conditionMessage(r))
     } else {
       d <- r
       receta <- list(paso)
@@ -138,20 +137,20 @@ duplicate_project <- function(con, project_id, user) {
   file.copy(list.files(src, full.names = TRUE), dst, recursive = TRUE)
   db_run(con, "INSERT INTO projects (id, owner_id, nombre, archivo, n_casos, n_vars, bytes, creado, modificado)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-         list(id, user$id, paste(p$nombre, "(copia)"), p$archivo, p$n_casos, p$n_vars,
+         list(id, user$id, paste(p$nombre, t_("(copia)")), p$archivo, p$n_casos, p$n_vars,
               dir_bytes(dst), now_utc(), now_utc()))
   id
 }
 
 share_project <- function(con, project_id, email, permiso = "lector") {
   # el permiso lo manda el cliente: solo dos valores; «propietario» no se concede nunca
-  if (!isTRUE(permiso %in% c("lector", "editor"))) return(list(ok = FALSE, error = "Permiso no válido."))
+  if (!isTRUE(permiso %in% c("lector", "editor"))) return(list(ok = FALSE, error = t_("Permiso no válido.")))
   u <- get_user_by_email(con, email)
   if (is.null(u) || u$rol == "invitado") {
-    return(list(ok = FALSE, error = "No hay ninguna cuenta con ese correo. La persona debe registrarse primero."))
+    return(list(ok = FALSE, error = t_("No hay ninguna cuenta con ese correo. La persona debe registrarse primero.")))
   }
   p <- get_project(con, project_id)
-  if (u$id == p$owner_id) return(list(ok = FALSE, error = "Ese correo es el del propietario."))
+  if (u$id == p$owner_id) return(list(ok = FALSE, error = t_("Ese correo es el del propietario.")))
   db_run(con, "DELETE FROM project_members WHERE project_id = ? AND user_id = ?", list(project_id, u$id))
   db_run(con, "INSERT INTO project_members (project_id, user_id, permiso) VALUES (?, ?, ?)",
          list(project_id, u$id, permiso))
@@ -171,7 +170,7 @@ unshare_project <- function(con, project_id, user_id) {
 
 project_original <- function(dir) {
   f <- list.files(dir, pattern = "^original\\.", full.names = TRUE)
-  if (!length(f)) stop("Falta el archivo original del proyecto")
+  if (!length(f)) stop(t_("Falta el archivo original del proyecto"))
   f[1]
 }
 

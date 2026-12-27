@@ -44,7 +44,7 @@ loglin_ajuste <- function(net) {
   nota <- gsub("<[^>]+>", " ", paste(nota, collapse = " "))
   m <- regmatches(nota, regexec("L2=\\s*([-0-9.e+]+);\\s*d\\.f\\.=\\s*([0-9]+);\\s*p\\(>X\\^2\\)=\\s*([0-9][-0-9.e+]*[0-9]|[0-9])", nota))[[1]]
   if (length(m) < 4) return("")
-  paste0("Ajuste del modelo: L² = ", fmt_num(as.numeric(m[2])), ", gl = ", m[3], ", ", p_txt(as.numeric(m[4])), ".")
+  paste0(t_("Ajuste del modelo: L² = "), fmt_num(as.numeric(m[2])), t_(", gl = "), m[3], ", ", p_txt(as.numeric(m[4])), ".")
 }
 
 # Una fila por enlace: asociación (categorías unidas), orden, efecto, error estándar, z, p y S.
@@ -106,10 +106,10 @@ loglin_reactable <- function(net, ocultas = character()) {
   tab <- data.frame(c1 = pr$aso, c2 = pr$orden, c3 = pr$efecto, c4 = pr$ee, c5 = pr$z, c6 = pr$p,
                     c7 = pr$s, c8 = nchar(stars_p(pr$p)), stringsAsFactors = FALSE)
   defs <- list(
-    list(id = "c1", name = "Asociación", align = "left", minWidth = 260),
-    list(id = "c2", name = "Orden", minWidth = 60, show = any(pr$orden > 2)),
-    list(id = "c3", name = "Efecto (λ)", tipo = "Efecto", cell = function(v) fmt_num(v, 3)),
-    list(id = "c4", name = "Error estándar", tipo = "EE", minWidth = 100, cell = function(v) fmt_num(v, 3)),
+    list(id = "c1", name = t_("Asociación"), align = "left", minWidth = 260),
+    list(id = "c2", name = t_("Orden"), minWidth = 60, show = any(pr$orden > 2)),
+    list(id = "c3", name = t_("Efecto (λ)"), tipo = "Efecto", cell = function(v) fmt_num(v, 3)),
+    list(id = "c4", name = t_("Error estándar"), tipo = "EE", minWidth = 100, cell = function(v) fmt_num(v, 3)),
     list(id = "c5", name = "z", tipo = "z", minWidth = 60, cell = function(v) fmt_num(v, 2)),
     list(id = "c6", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
     list(id = "c7", name = "S", tipo = "S", minWidth = 60, cell = function(v) fmt_num(v, 1)),
@@ -180,7 +180,7 @@ coef_nota <- function(d, net, spec) {
   trozos <- vapply(seq_len(nrow(eqs)), function(e) {
     obj <- net$coeffs[[e]]
     fam <- as.character(eqs$family[e])
-    nom <- if (!is.null(obj) && nrow(obj)) unique(reg_dep_label(d, spec, obj$Target, fam))[1] else paste("Modelo", e)
+    nom <- if (!is.null(obj) && nrow(obj)) unique(reg_dep_label(d, spec, obj$Target, fam))[1] else paste(t_("Modelo"), e)
     r2 <- if (fam == "gaussian") v(eqs$r2[e]) else v(eqs$r2.nagelkerke[e]) %||% v(eqs$r2[e])
     paste0(nom, ": n = ", fmt_int(eqs$n_obs[e]),
            if (!is.null(r2)) paste0(", R²", if (fam != "gaussian") " (Nagelkerke)", " = ", r2),
@@ -214,16 +214,16 @@ coef_reactable <- function(d, net, spec, ocultas = character()) {
   tab <- data.frame(c1 = pr$explicada, c2 = pr$variable, c3 = pr$b, c4 = pr$ee, c5 = pr$est, c6 = pr$p, c7 = pr$s,
                     c8 = pr$lo, c9 = pr$hi, c10 = pr$or, c11 = nchar(stars_p(pr$p)), stringsAsFactors = FALSE)
   defs <- list(
-    list(id = "c1", name = "Variable explicada", align = "left", minWidth = 150, show = length(unique(pr$explicada)) > 1),
+    list(id = "c1", name = t_("Variable explicada"), align = "left", minWidth = 150, show = length(unique(pr$explicada)) > 1),
     list(id = "c2", name = "Variable", align = "left", minWidth = 200),
     list(id = "c3", name = "b", tipo = "b", minWidth = 70, cell = function(v) fmt_num(v, 3)),
-    list(id = "c4", name = "Error estándar", tipo = "EE", minWidth = 100, cell = function(v) fmt_num(v, 3)),
+    list(id = "c4", name = t_("Error estándar"), tipo = "EE", minWidth = 100, cell = function(v) fmt_num(v, 3)),
     list(id = "c5", name = "t / z", tipo = "est", minWidth = 60, cell = function(v) fmt_num(v, 2)),
     list(id = "c6", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
     list(id = "c7", name = "S", tipo = "S", minWidth = 60, cell = function(v) fmt_num(v, 1)),
-    list(id = "c8", name = "IC 95% inf.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
-    list(id = "c9", name = "IC 95% sup.", tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
-    list(id = "c10", name = "Odds ratio", tipo = "OR", minWidth = 90, show = any(!is.na(pr$or)),
+    list(id = "c8", name = t_("IC 95% inf."), tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
+    list(id = "c9", name = t_("IC 95% sup."), tipo = "IC", minWidth = 90, cell = function(v) fmt_num(v, 3)),
+    list(id = "c10", name = t_("Odds ratio"), tipo = "OR", minWidth = 90, show = any(!is.na(pr$or)),
          cell = function(v) if (is.na(v)) "" else fmt_num(v, 3)),
     list(id = "c11", name = "Sig.", tipo = "Sig.", minWidth = 60, cell = function(v) strrep("*", v)))
   tabla_medidas(tab, defs, coef_tipos, ocultas)
@@ -272,7 +272,7 @@ medida_columna <- function(m) ifelse(m == "relative", "Russell", m)
 nombre_medida <- function(m) {
   if (identical(m, "Haberman")) return("Haberman")
   n <- names(similarity_measures)[similarity_measures == m][1]
-  if (is.na(n)) m else n
+  if (is.na(n)) m else t_(n)
 }
 
 # Estadísticos que la red calculó y que están de verdad en los enlaces (los informes antiguos, con una sola medida)
@@ -285,8 +285,8 @@ rel_medidas <- function(spec, links = NULL) {
 # Medidas que se pueden mostrar u ocultar: los estadísticos de esta red y después p, S y la significación
 rel_tipos <- function(spec) {
   m <- net_procedures(spec)
-  c(stats::setNames(vapply(m, function(x) if (x == "Haberman") "Haberman (residuo ajustado)" else nombre_medida(x), ""), m),
-    p = "p (unilateral)", S = "Valor S (−log₂ p)", `Sig.` = "Significación")
+  c(stats::setNames(vapply(m, function(x) if (x == "Haberman") t_("Haberman (residuo ajustado)") else nombre_medida(x), ""), m),
+    p = t_("p (unilateral)"), S = t_("Valor S (−log₂ p)"), `Sig.` = t_("Significación"))
 }
 
 # Decimales de cada estadístico: las coincidencias son casos (con decimales solo si hay pesos)
@@ -327,8 +327,8 @@ rel_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character(
   if (is.null(pr)) return(NULL)
   m <- attr(pr, "medidas")
   tab <- data.frame(c1 = pr$a, c2 = pr$b, stringsAsFactors = FALSE)
-  defs <- list(list(id = "c1", name = "Categoría 1", align = "left", minWidth = 200),
-               list(id = "c2", name = "Categoría 2", align = "left", minWidth = 200))
+  defs <- list(list(id = "c1", name = t_("Categoría 1"), align = "left", minWidth = 200),
+               list(id = "c2", name = t_("Categoría 2"), align = "left", minWidth = 200))
   for (k in seq_along(m)) {
     id <- paste0("m", k); tab[[id]] <- pr[[m[k]]]
     defs[[length(defs) + 1]] <- local({
@@ -347,9 +347,9 @@ rel_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character(
 rel_nota <- function(d, net, spec) {
   pr <- rel_parts(d, net, spec)
   if (is.null(pr)) return("")
-  paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de categorías que coinciden más de lo esperado",
-         if (net_pmax(spec) >= 1) " (sin filtrar por significación)" else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
-         if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ".")
+  paste0(nrow(pr), if (nrow(pr) == 1) t_(" pareja") else t_(" parejas"), t_(" de categorías que coinciden más de lo esperado"),
+         if (net_pmax(spec) >= 1) t_(" (sin filtrar por significación)") else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
+         if (isTRUE(spec$bonferroni)) t_(", con la corrección de Bonferroni"), ".")
 }
 
 frec_tipos <- c(n = "Frecuencia", pct = "Porcentaje")
@@ -364,12 +364,12 @@ frec_parts <- function(d, net, spec, nombres = "etiqueta") {
              n = nd$n, pct = nd$pct, stringsAsFactors = FALSE)
 }
 
-frec_cab <- function(spec) if (identical(spec$type, "multiple")) c("Conjunto o variable", "Opción") else c("Variable", "Categoría")
+frec_cab <- function(spec) if (identical(spec$type, "multiple")) c(t_("Conjunto o variable"), t_("Opción")) else c("Variable", t_("Categoría"))
 
 frec_nota <- function(d, net, spec) {
   w <- spec$weight %||% ""
-  paste0("Porcentaje sobre el total de casos",
-         if (nzchar(w) && w %in% names(d)) paste0("; frecuencias ponderadas por «", var_label(d, w), "»"), ".")
+  paste0(t_("Porcentaje sobre el total de casos"),
+         if (nzchar(w) && w %in% names(d)) paste0(t_("; frecuencias ponderadas por «"), var_label(d, w), "»"), ".")
 }
 
 frec_df <- function(d, net, spec, tipos = NULL) {
@@ -394,7 +394,7 @@ frec_reactable <- function(d, net, spec, nombres = "etiqueta", ocultas = charact
   defs <- list(
     list(id = "c1", name = cab[1], align = "left", minWidth = 150, show = any(nzchar(pr$grupo))),
     list(id = "c2", name = cab[2], align = "left", minWidth = 200),
-    list(id = "c3", name = "Casos", tipo = "n", minWidth = 80, cell = function(v) fmt_num(v, dg)),
+    list(id = "c3", name = t_("Casos"), tipo = "n", minWidth = 80, cell = function(v) fmt_num(v, dg)),
     list(id = "c4", name = "%", tipo = "pct", minWidth = 70, cell = function(v) fmt_num(v, 1)))
   tabla_medidas(tab, defs, frec_tipos, ocultas)
 }
@@ -417,20 +417,20 @@ cor_casos <- function(d, spec) {
 cor_casos_texto <- function(d, spec) {
   pc <- cor_casos(d, spec)
   if (isTRUE(spec$pairwise) && !identical(cor_metodos_spec(spec)[1], "partial"))
-    paste0("Cada correlación usa los casos con datos en sus dos variables (entre ", fmt_int(pc$pares[1]), " y ",
-           fmt_int(pc$pares[2]), " de ", fmt_int(pc$total), ").")
-  else if (pc$completos == pc$total) paste0("Se han usado los ", fmt_int(pc$total), " casos.")
-  else paste0("Se han usado ", fmt_int(pc$completos), " de ", fmt_int(pc$total), " casos: los que tienen datos en todas las variables.")
+    paste0(t_("Cada correlación usa los casos con datos en sus dos variables (entre "), fmt_int(pc$pares[1]), t_(" y "),
+           fmt_int(pc$pares[2]), t_(" de "), fmt_int(pc$total), ").")
+  else if (pc$completos == pc$total) paste0(t_("Se han usado los "), fmt_int(pc$total), t_(" casos."))
+  else paste0(t_("Se han usado "), fmt_int(pc$completos), t_(" de "), fmt_int(pc$total), t_(" casos: los que tienen datos en todas las variables."))
 }
 
 # Medidas que se pueden mostrar u ocultar: la correlación del método principal, sus z, p, S y significación,
 # el n de cada pareja (solo «por pares») y, por cada método añadido, su correlación y su p
 cor_tipos <- function(spec) {
   m <- cor_metodos_spec(spec)
-  c(r = paste0("Correlación (", cor_metodo_nombre(m[1]), ")"),
-    if (isTRUE(spec$pairwise)) c(n = "Casos (n)"),
-    z = "z", p = "p", S = "Valor S (−log₂ p)", `Sig.` = "Significación",
-    if (length(m) > 1) stats::setNames(paste0(vapply(m[-1], cor_metodo_nombre, ""), " (correlación y p)"), m[-1]))
+  c(r = paste0(t_("Correlación ("), cor_metodo_nombre(m[1]), ")"),
+    if (isTRUE(spec$pairwise)) c(n = t_("Casos (n)")),
+    z = "z", p = "p", S = t_("Valor S (−log₂ p)"), `Sig.` = t_("Significación"),
+    if (length(m) > 1) stats::setNames(paste0(vapply(m[-1], cor_metodo_nombre, ""), t_(" (correlación y p)")), m[-1]))
 }
 
 cor_nombre_var <- function(d, x, nombres) {
@@ -479,9 +479,9 @@ cor_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character(
   tab <- data.frame(c1 = pr$a, c2 = pr$b, cr = pr$r, cn = pr$n, cz = pr$z, cp = pr$p, cs = pr$s,
                     cg = nchar(stars_p(pr$p)), stringsAsFactors = FALSE)
   defs <- list(
-    list(id = "c1", name = "Variable 1", align = "left", minWidth = 180),
-    list(id = "c2", name = "Variable 2", align = "left", minWidth = 180),
-    list(id = "cr", name = "Correlación", tipo = "r", minWidth = 100, cell = function(v) fmt_num(v, 3)),
+    list(id = "c1", name = t_("Variable 1"), align = "left", minWidth = 180),
+    list(id = "c2", name = t_("Variable 2"), align = "left", minWidth = 180),
+    list(id = "cr", name = t_("Correlación"), tipo = "r", minWidth = 100, cell = function(v) fmt_num(v, 3)),
     list(id = "cn", name = "n", tipo = "n", minWidth = 60, show = any(!is.na(pr$n)), cell = function(v) fmt_int(v)),
     list(id = "cz", name = "z", tipo = "z", minWidth = 60, cell = function(v) fmt_num(v, 2)),
     list(id = "cp", name = "p", tipo = "p", minWidth = 70, cell = function(v) fmt_p_tabla(v)),
@@ -500,10 +500,10 @@ cor_reactable <- function(d, net, spec, nombres = "nombre", ocultas = character(
 cor_nota <- function(d, net, spec) {
   pr <- cor_parts(d, net, spec)
   if (is.null(pr)) return("")
-  paste0(nrow(pr), if (nrow(pr) == 1) " pareja" else " parejas", " de variables correlacionadas",
-         if (net_pmax(spec) >= 1) " (sin filtrar por significación)" else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
-         if (isTRUE(spec$bonferroni)) ", con la corrección de Bonferroni", ". ",
-         "Los enlaces salen de la correlación de ", cor_metodo_nombre(attr(pr, "metodos")[1]), ". ", cor_casos_texto(d, spec))
+  paste0(nrow(pr), if (nrow(pr) == 1) t_(" pareja") else t_(" parejas"), t_(" de variables correlacionadas"),
+         if (net_pmax(spec) >= 1) t_(" (sin filtrar por significación)") else paste0(" (p < ", pmax_txt(net_pmax(spec)), ")"),
+         if (isTRUE(spec$bonferroni)) t_(", con la corrección de Bonferroni"), ". ",
+         t_("Los enlaces salen de la correlación de "), cor_metodo_nombre(attr(pr, "metodos")[1]), ". ", cor_casos_texto(d, spec))
 }
 
 desc_tipos <- c(n = "Casos (n)", media = "Media", sd = "Desviación típica", min = "Mínimo", max = "Máximo")
@@ -521,7 +521,7 @@ desc_parts <- function(d, net, spec, nombres = "etiqueta") {
 
 desc_nota <- function(d, net, spec) {
   w <- spec$weight %||% ""
-  paste0(if (nzchar(w) && w %in% names(d)) paste0("Medias y desviaciones típicas ponderadas por «", var_label(d, w), "». "),
+  paste0(if (nzchar(w) && w %in% names(d)) paste0(t_("Medias y desviaciones típicas ponderadas por «"), var_label(d, w), "». "),
          cor_casos_texto(d, spec))
 }
 
@@ -546,10 +546,10 @@ desc_reactable <- function(d, net, spec, nombres = "etiqueta", ocultas = charact
   defs <- list(
     list(id = "c1", name = "Variable", align = "left", minWidth = 220),
     list(id = "c2", name = "n", tipo = "n", minWidth = 70, cell = function(v) fmt_num(v, dg)),
-    list(id = "c3", name = "Media", tipo = "media", minWidth = 80, cell = function(v) fmt_num(v, 2)),
-    list(id = "c4", name = "Desv. típica", tipo = "sd", minWidth = 90, cell = function(v) fmt_num(v, 2)),
-    list(id = "c5", name = "Mínimo", tipo = "min", minWidth = 80, cell = function(v) fmt_num(v, 2)),
-    list(id = "c6", name = "Máximo", tipo = "max", minWidth = 80, cell = function(v) fmt_num(v, 2)))
+    list(id = "c3", name = t_("Media"), tipo = "media", minWidth = 80, cell = function(v) fmt_num(v, 2)),
+    list(id = "c4", name = t_("Desv. típica"), tipo = "sd", minWidth = 90, cell = function(v) fmt_num(v, 2)),
+    list(id = "c5", name = t_("Mínimo"), tipo = "min", minWidth = 80, cell = function(v) fmt_num(v, 2)),
+    list(id = "c6", name = t_("Máximo"), tipo = "max", minWidth = 80, cell = function(v) fmt_num(v, 2)))
   tabla_medidas(tab, defs, desc_tipos, ocultas)
 }
 
@@ -592,36 +592,36 @@ tabla_proveedor <- function(type, clave = NULL) {
 
 prov_margenes <- function() list(
   type = "regresion",
-  titulo = "Efectos marginales", resultado = "Efectos marginales", tipos = margins_tipos,
+  titulo = t_("Efectos marginales"), resultado = t_("Efectos marginales"), tipos = margins_tipos,
   opts = function(input) list(contrast = input$margins_contrast %||% "gw", vs = !isFALSE(input$margins_vs)),
   ui_extra = function(ns, op) shiny::tagList(
-    shiny::radioButtons(ns("margins_contrast"), "Efectos respecto a", inline = TRUE,
-      choices = c("La media (ponderada)" = "gw", "La primera categoría" = "base"), selected = op$contrast),
+    shiny::radioButtons(ns("margins_contrast"), t_("Efectos respecto a"), inline = TRUE,
+      choices = t_n(c("La media (ponderada)" = "gw", "La primera categoría" = "base")), selected = op$contrast),
     shiny::conditionalPanel("input.margins_contrast == 'base'", ns = ns,
-      shiny::checkboxInput(ns("margins_vs"), "Indicar la categoría base («vs.»)", value = op$vs))),
+      shiny::checkboxInput(ns("margins_vs"), t_("Indicar la categoría base («vs.»)"), value = op$vs))),
   hint = function(op) paste0(
     if (identical(op$contrast, "base"))
-      "Diferencia de cada categoría con la primera de su variable («vs.»); en las numéricas, el cambio por cada unidad. "
-    else "Cambio medio en la variable explicada al pasar de la media (ponderada, si hay pesos) a cada categoría (o por cada unidad de una numérica). ",
-    "Pulsa el título de una columna para ordenar de menor a mayor, y otra vez para el sentido contrario. * p < 0,05, ** p < 0,01, *** p < 0,001."),
+      t_("Diferencia de cada categoría con la primera de su variable («vs.»); en las numéricas, el cambio por cada unidad. ")
+    else t_("Cambio medio en la variable explicada al pasar de la media (ponderada, si hay pesos) a cada categoría (o por cada unidad de una numérica). "),
+    t_("Pulsa el título de una columna para ordenar de menor a mayor, y otra vez para el sentido contrario. * p < 0,05, ** p < 0,01, *** p < 0,001.")),
   build = function(d, net, spec, op, ocultas) margins_reactable(d, net, spec, contrast = op$contrast, ocultas = ocultas, vs = op$vs),
   df = function(d, net, spec, tipos) margins_df(d, net, spec, tipos = tipos, contrast = spec$margins_contrast %||% "gw",
                                                 vs = !isFALSE(spec$margins_vs)),
   nota = function(d, net, spec) margins_note(margins_parts(d, net, spec, spec$margins_contrast %||% "gw")) %||% "",
   spec_extra = function(op, tipos) list(tabla = "margenes", margins_cols = tipos, margins_contrast = op$contrast, margins_vs = op$vs),
   tipos_spec = function(spec) spec$margins_cols,
-  vacio = "No se ha podido preparar la tabla.")
+  vacio = t_("No se ha podido preparar la tabla."))
 
 prov_coeficientes <- function() list(
   type = "regresion",
-  titulo = "Coeficientes de los modelos", resultado = "Coeficientes", tipos = coef_tipos,
+  titulo = t_("Coeficientes de los modelos"), resultado = t_("Coeficientes"), tipos = coef_tipos,
   opts = function(input) list(),
   ui_extra = function(ns, op) NULL,
   hint = function(op) paste0(
-    "Coeficiente b de cada variable en la regresión (lineal para las numéricas, logística para las dicotómicas), sin la constante. ",
-    "Con el modelo logístico, e^b es la odds ratio. El valor S es −log₂(p): cuántos «caras seguidas» sorprenderían tanto como ",
-    "ese resultado si no hubiera efecto (p = 0,05 equivale a S ≈ 4,3; p = 0,001, a S ≈ 10). ",
-    "Pulsa el título de una columna para ordenar. * p < 0,05, ** p < 0,01, *** p < 0,001."),
+    t_("Coeficiente b de cada variable en la regresión (lineal para las numéricas, logística para las dicotómicas), sin la constante. "),
+    t_("Con el modelo logístico, e^b es la odds ratio. El valor S es −log₂(p): cuántos «caras seguidas» sorprenderían tanto como "),
+    t_("ese resultado si no hubiera efecto (p = 0,05 equivale a S ≈ 4,3; p = 0,001, a S ≈ 10). "),
+    t_("Pulsa el título de una columna para ordenar. * p < 0,05, ** p < 0,01, *** p < 0,001.")),
   build = function(d, net, spec, op, ocultas) {
     r <- coef_reactable(d, net, spec, ocultas = ocultas)
     if (!is.null(r)) r$note <- coef_nota(d, net, spec)
@@ -631,21 +631,21 @@ prov_coeficientes <- function() list(
   nota = function(d, net, spec) coef_nota(d, net, spec),
   spec_extra = function(op, tipos) list(tabla = "coeficientes", tabla_cols = tipos),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No se han podido preparar los coeficientes: hace falta una versión más reciente de netCoin.")
+  vacio = t_("No se han podido preparar los coeficientes: hace falta una versión más reciente de netCoin."))
 
 # Opciones comunes de las tablas de categorías o variables: nombres de las variables o etiquetas
-nombres_ui <- function(id, ns, op, label = "Nombres de las categorías") shiny::radioButtons(ns(id), label, inline = TRUE,
-  choices = c("Nombres de las variables" = "nombre", "Etiquetas" = "etiqueta"), selected = op$nombres)
+nombres_ui <- function(id, ns, op, label = t_("Nombres de las categorías")) shiny::radioButtons(ns(id), label, inline = TRUE,
+  choices = t_n(c("Nombres de las variables" = "nombre", "Etiquetas" = "etiqueta")), selected = op$nombres)
 
 prov_correlaciones <- function() list(
   type = "correlaciones",
-  titulo = "Relaciones entre variables", resultado = "Relaciones", tipos = cor_tipos,
+  titulo = t_("Relaciones entre variables"), resultado = t_("Relaciones"), tipos = cor_tipos,
   opts = function(input) list(nombres = input$tabla_nombres_correlaciones %||% "nombre"),
-  ui_extra = function(ns, op) nombres_ui("tabla_nombres_correlaciones", ns, op, "Nombres de las variables"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_correlaciones", ns, op, t_("Nombres de las variables")),
   hint = function(op) paste0(
-    "Cada fila es un enlace de la red: la correlación entre dos variables, de mayor a menor en valor absoluto. ",
-    "La p es la probabilidad de encontrar una correlación así de grande por azar si no hubiera relación, y S = −log₂(p): ",
-    "p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. ",
+    t_("Cada fila es un enlace de la red: la correlación entre dos variables, de mayor a menor en valor absoluto. "),
+    t_("La p es la probabilidad de encontrar una correlación así de grande por azar si no hubiera relación, y S = −log₂(p): "),
+    t_("p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. "),
     "* p < 0,05, ** p < 0,01, *** p < 0,001."),
   build = function(d, net, spec, op, ocultas) {
     r <- cor_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
@@ -656,16 +656,16 @@ prov_correlaciones <- function() list(
   nota = function(d, net, spec) cor_nota(d, net, spec),
   spec_extra = function(op, tipos) list(tabla = "correlaciones", tabla_cols = tipos, tabla_nombres = op$nombres),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No hay correlaciones que mostrar: la red no tiene enlaces.")
+  vacio = t_("No hay correlaciones que mostrar: la red no tiene enlaces."))
 
 prov_descriptivos <- function() list(
   type = "correlaciones",
-  titulo = "Descriptivos de las variables", resultado = "Descriptivos", tipos = desc_tipos,
+  titulo = t_("Descriptivos de las variables"), resultado = t_("Descriptivos"), tipos = desc_tipos,
   opts = function(input) list(nombres = input$tabla_nombres_descriptivos %||% "etiqueta"),
-  ui_extra = function(ns, op) nombres_ui("tabla_nombres_descriptivos", ns, op, "Nombres de las variables"),
+  ui_extra = function(ns, op) nombres_ui("tabla_nombres_descriptivos", ns, op, t_("Nombres de las variables")),
   hint = function(op) paste0(
-    "Casos, media, desviación típica, mínimo y máximo de cada variable, tal como entran en las correlaciones ",
-    "(con pesos, medias y desviaciones ponderadas). Pulsa el título de una columna para ordenar."),
+    t_("Casos, media, desviación típica, mínimo y máximo de cada variable, tal como entran en las correlaciones "),
+    t_("(con pesos, medias y desviaciones ponderadas). Pulsa el título de una columna para ordenar.")),
   build = function(d, net, spec, op, ocultas) {
     r <- desc_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
     if (!is.null(r)) r$note <- desc_nota(d, net, spec)
@@ -675,18 +675,18 @@ prov_descriptivos <- function() list(
   nota = function(d, net, spec) desc_nota(d, net, spec),
   spec_extra = function(op, tipos) list(tabla = "descriptivos", tabla_cols = tipos, tabla_nombres = op$nombres),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No hay descriptivos que mostrar.")
+  vacio = t_("No hay descriptivos que mostrar."))
 
 prov_relaciones <- function() list(
   type = c("coincidencias", "multiple"),
-  titulo = "Relaciones entre categorías", resultado = "Relaciones", tipos = rel_tipos,
+  titulo = t_("Relaciones entre categorías"), resultado = t_("Relaciones"), tipos = rel_tipos,
   opts = function(input) list(nombres = input$tabla_nombres_relaciones %||% "nombre"),
   ui_extra = function(ns, op) nombres_ui("tabla_nombres_relaciones", ns, op),
   hint = function(op) paste0(
-    "Cada fila es un enlace de la red: dos categorías (u opciones) que aparecen juntas más de lo esperado si fueran independientes. ",
-    "Haberman es el residuo tipificado ajustado: cuanto mayor, más coinciden de lo esperado. La p es la probabilidad ",
-    "(unilateral) de que coincidan tanto o más solo por azar, y S = −log₂(p): p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. ",
-    "Pulsa el título de una columna para ordenar. * p < 0,05, ** p < 0,01, *** p < 0,001."),
+    t_("Cada fila es un enlace de la red: dos categorías (u opciones) que aparecen juntas más de lo esperado si fueran independientes. "),
+    t_("Haberman es el residuo tipificado ajustado: cuanto mayor, más coinciden de lo esperado. La p es la probabilidad "),
+    t_("(unilateral) de que coincidan tanto o más solo por azar, y S = −log₂(p): p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. "),
+    t_("Pulsa el título de una columna para ordenar. * p < 0,05, ** p < 0,01, *** p < 0,001.")),
   build = function(d, net, spec, op, ocultas) {
     r <- rel_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
     if (!is.null(r)) r$note <- rel_nota(d, net, spec)
@@ -696,16 +696,16 @@ prov_relaciones <- function() list(
   nota = function(d, net, spec) rel_nota(d, net, spec),
   spec_extra = function(op, tipos) list(tabla = "relaciones", tabla_cols = tipos, tabla_nombres = op$nombres),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No hay relaciones que mostrar: la red no tiene enlaces.")
+  vacio = t_("No hay relaciones que mostrar: la red no tiene enlaces."))
 
 prov_frecuencias <- function() list(
   type = c("coincidencias", "multiple"),
-  titulo = "Frecuencias", resultado = "Frecuencias", tipos = frec_tipos,
+  titulo = t_("Frecuencias"), resultado = t_("Frecuencias"), tipos = frec_tipos,
   opts = function(input) list(nombres = input$tabla_nombres_frecuencias %||% "etiqueta"),
   ui_extra = function(ns, op) nombres_ui("tabla_nombres_frecuencias", ns, op),
   hint = function(op) paste0(
-    "Cuántos casos tienen cada categoría (o marcan cada opción) y qué porcentaje del total son. ",
-    "Con pesos, las frecuencias son ponderadas. Pulsa el título de una columna para ordenar."),
+    t_("Cuántos casos tienen cada categoría (o marcan cada opción) y qué porcentaje del total son. "),
+    t_("Con pesos, las frecuencias son ponderadas. Pulsa el título de una columna para ordenar.")),
   build = function(d, net, spec, op, ocultas) {
     r <- frec_reactable(d, net, spec, nombres = op$nombres, ocultas = ocultas)
     if (!is.null(r)) r$note <- frec_nota(d, net, spec)
@@ -715,18 +715,18 @@ prov_frecuencias <- function() list(
   nota = function(d, net, spec) frec_nota(d, net, spec),
   spec_extra = function(op, tipos) list(tabla = "frecuencias", tabla_cols = tipos, tabla_nombres = op$nombres),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No hay frecuencias que mostrar.")
+  vacio = t_("No hay frecuencias que mostrar."))
 
 prov_loglineal <- function() list(
   type = "loglineal",
-  titulo = "Asociaciones del modelo", resultado = "Asociaciones", tipos = loglin_tipos,
+  titulo = t_("Asociaciones del modelo"), resultado = t_("Asociaciones"), tipos = loglin_tipos,
   opts = function(input) list(),
   ui_extra = function(ns, op) NULL,
   hint = function(op) paste0(
-    "Cada fila es un enlace de la red: cuánto más frecuentes son juntas las categorías de lo que se espera ",
-    "teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal; negativo si se dan menos de lo esperado, ",
-    "algo que solo sale si se piden también las asociaciones negativas). El valor S es −log₂(p): ",
-    "p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. ",
+    t_("Cada fila es un enlace de la red: cuánto más frecuentes son juntas las categorías de lo que se espera "),
+    t_("teniendo en cuenta el resto de variables (efecto λ del modelo log-lineal; negativo si se dan menos de lo esperado, "),
+    t_("algo que solo sale si se piden también las asociaciones negativas). El valor S es −log₂(p): "),
+    t_("p = 0,05 equivale a S ≈ 4,3 y p = 0,001, a S ≈ 10. Pulsa el título de una columna para ordenar. "),
     "* p < 0,05, ** p < 0,01, *** p < 0,001."),
   build = function(d, net, spec, op, ocultas) {
     r <- loglin_reactable(net, ocultas = ocultas)
@@ -737,4 +737,4 @@ prov_loglineal <- function() list(
   nota = function(d, net, spec) loglin_ajuste(net),
   spec_extra = function(op, tipos) list(tabla = "asociaciones", tabla_cols = tipos),
   tipos_spec = function(spec) spec$tabla_cols,
-  vacio = "No hay asociaciones que mostrar: la red no tiene enlaces.")
+  vacio = t_("No hay asociaciones que mostrar: la red no tiene enlaces."))

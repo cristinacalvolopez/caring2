@@ -25,15 +25,15 @@ meta_ops <- list(
   hidden  = c("hidden", "drop", "rename", "rename_many"))
 
 need_var <- function(d, v) {
-  if (is.null(v) || !v %in% names(d)) stop("La variable '", v, "' no existe.")
+  if (is.null(v) || !v %in% names(d)) stop(t_("La variable '%s' no existe.", v))
 }
 
 valid_new_name <- function(d, to, allow = NULL) {
-  if (is.null(to) || !nzchar(to)) stop("Falta el nombre de la variable.")
+  if (is.null(to) || !nzchar(to)) stop(t_("Falta el nombre de la variable."))
   if (!grepl("^[[:alpha:]][[:alnum:]_.]*$", to)) {
-    stop("El nombre '", to, "' no es válido: usa letras, números, _ o . y empieza por una letra.")
+    stop(t_("El nombre '%s' no es válido: usa letras, números, _ o . y empieza por una letra.", to))
   }
-  if (to %in% setdiff(names(d), allow)) stop("Ya existe una variable llamada '", to, "'.")
+  if (to %in% setdiff(names(d), allow)) stop(t_("Ya existe una variable llamada '%s'.", to))
 }
 
 keep_label <- function(new, old, label = NULL) {
@@ -66,7 +66,7 @@ apply_step <- function(d, s, dir = NULL) {
     },
     index = {
       valid_new_name(d, s$to)
-      if (length(s$vars) < 2) stop("Un índice necesita al menos dos variables.")
+      if (length(s$vars) < 2) stop(t_("Un índice necesita al menos dos variables."))
       x <- build_index(d, s$vars, s$method %||% "mean", s$min_valid)
       attr(x, "label") <- if (nzchar(s$label %||% "")) s$label else paste("Índice:", paste(s$vars, collapse = ", "))
       d[[s$to]] <- x
@@ -96,7 +96,7 @@ apply_step <- function(d, s, dir = NULL) {
     mrset_opciones = mr_set_opciones(d, s),
     mrset_drop = {
       sets <- mrsets(d)
-      if (is.null(sets[[s$name]])) stop("No existe el conjunto «", s$name, "».")
+      if (is.null(sets[[s$name]])) stop(t_("No existe el conjunto «%s».", s$name))
       sets[[s$name]] <- NULL
       attr(d, "mrsets") <- if (length(sets)) sets
       d
@@ -116,11 +116,11 @@ apply_step <- function(d, s, dir = NULL) {
     catlabels = {
       need_var(d, s$var)
       x <- d[[s$var]]
-      if (!is.factor(x)) stop("Solo se pueden cambiar las etiquetas de categorías en variables categóricas.")
+      if (!is.factor(x)) stop(t_("Solo se pueden cambiar las etiquetas de categorías en variables categóricas."))
       map <- unlist(s$map)
-      if (!length(map) || !all(names(map) %in% levels(x))) stop("Alguna categoría no existe en ", s$var, ".")
+      if (!length(map) || !all(names(map) %in% levels(x))) stop(t_("Alguna categoría no existe en %s.", s$var))
       map <- trimws(map)
-      if (any(!nzchar(map))) stop("Las etiquetas de categoría no pueden quedar vacías.")
+      if (any(!nzchar(map))) stop(t_("Las etiquetas de categoría no pueden quedar vacías."))
       lab <- attr(x, "label", exact = TRUE); codes <- attr(x, "codes", exact = TRUE)
       lv <- levels(x)
       lv[match(names(map), lv)] <- map
@@ -150,7 +150,7 @@ apply_step <- function(d, s, dir = NULL) {
     cut = {
       need_var(d, s$var); valid_new_name(d, s$to)
       x <- d[[s$var]]
-      if (!is.numeric(x)) stop("Solo se pueden agrupar en tramos variables numéricas.")
+      if (!is.numeric(x)) stop(t_("Solo se pueden agrupar en tramos variables numéricas."))
       br <- sort(unique(c(-Inf, as.numeric(s$breaks), Inf)))
       labs <- s$labels
       if (is.null(labs) || length(labs) != length(br) - 1) labs <- tramo_labels(br)
@@ -185,9 +185,9 @@ apply_step <- function(d, s, dir = NULL) {
       # así que el resultado no es ordinal.
       need_var(d, s$var)
       x <- d[[s$var]]
-      if (!is.factor(x)) stop("Solo se puede dar nombre a los perdidos de variables categóricas: cambia antes el tipo de «", s$var, "».")
+      if (!is.factor(x)) stop(t_("Solo se puede dar nombre a los perdidos de variables categóricas: cambia antes el tipo de «%s».", s$var))
       nombre <- trimws(as.character(s$label %||% ""))
-      if (!nzchar(nombre)) stop("Falta el nombre de la categoría para los perdidos.")
+      if (!nzchar(nombre)) stop(t_("Falta el nombre de la categoría para los perdidos."))
       if (!anyNA(x)) return(d)             # sin perdidos no se crea una categoría vacía
       lab <- attr(x, "label", exact = TRUE); codes <- attr(x, "codes", exact = TRUE)
       ch <- as.character(x); ch[is.na(ch)] <- nombre
@@ -223,7 +223,7 @@ apply_step <- function(d, s, dir = NULL) {
     type_many = {
       # el mismo tipo para varias variables a la vez (como el paso type en cada una)
       vars <- unique(as.character(unlist(s$vars)))
-      if (!length(vars)) stop("Elige al menos una variable.")
+      if (!length(vars)) stop(t_("Elige al menos una variable."))
       for (v in vars) need_var(d, v)
       for (v in vars) d <- apply_step(d, list(op = "type", var = v, type = s$type))
       d
@@ -231,8 +231,8 @@ apply_step <- function(d, s, dir = NULL) {
     levels = {
       need_var(d, s$var)
       x <- d[[s$var]]
-      if (!is.factor(x)) stop("Solo se puede ordenar categorías en variables categóricas.")
-      if (!setequal(s$levels, levels(x))) stop("La lista de categorías no coincide.")
+      if (!is.factor(x)) stop(t_("Solo se puede ordenar categorías en variables categóricas."))
+      if (!setequal(s$levels, levels(x))) stop(t_("La lista de categorías no coincide."))
       d[[s$var]] <- keep_label(factor(as.character(x), levels = s$levels, ordered = is.ordered(x)), x)
       d
     },
@@ -240,7 +240,7 @@ apply_step <- function(d, s, dir = NULL) {
       valid_new_name(d, s$to)
       val <- eval_safe(s$expr, d)
       if (length(val) == 1) val <- rep(val, nrow(d))
-      if (length(val) != nrow(d)) stop("La fórmula no devuelve un valor por caso.")
+      if (length(val) != nrow(d)) stop(t_("La fórmula no devuelve un valor por caso."))
       if (is.logical(val)) val <- factor(val, levels = c(FALSE, TRUE), labels = c("No", "Sí"))
       if (is.character(val)) val <- factor(val)
       attr(val, "label") <- NULL          # no hereda la etiqueta de la variable de origen
@@ -251,7 +251,7 @@ apply_step <- function(d, s, dir = NULL) {
     },
     filter = {
       keep <- eval_safe(s$expr, d)
-      if (!is.logical(keep) || length(keep) != nrow(d)) stop("El filtro debe ser una condición (verdadero/falso) por caso.")
+      if (!is.logical(keep) || length(keep) != nrow(d)) stop(t_("El filtro debe ser una condición (verdadero/falso) por caso."))
       keep[is.na(keep)] <- FALSE
       subset_rows(d, keep)
     },
@@ -263,10 +263,10 @@ apply_step <- function(d, s, dir = NULL) {
       meta_drop(out, s$vars)
     },
     cis = {
-      if (is.null(dir)) stop("Para armonizar las variables del CIS hace falta el archivo original del proyecto.")
+      if (is.null(dir)) stop(t_("Para armonizar las variables del CIS hace falta el archivo original del proyecto."))
       cis_armonizar(d, project_original(dir), s$estudio)
     },
-    stop("Operación desconocida: ", s$op)
+    stop(t_("Operación desconocida: %s", s$op))
   )
 }
 
@@ -308,7 +308,7 @@ convert_type <- function(x, type) {
       } else suppressWarnings(as.numeric(x))
     },
     "texto" = as.character(x),
-    stop("Tipo desconocido: ", type)
+    stop(t_("Tipo desconocido: %s", type))
   )
 }
 
@@ -370,20 +370,20 @@ check_expr <- function(e, vars) {
   if (is.call(e)) {
     fn <- e[[1]]
     if (!is.name(fn) || !as.character(fn) %in% allowed_functions) {
-      stop("Función no permitida en la fórmula: ", deparse(fn)[1])
+      stop(t_("Función no permitida en la fórmula: %s", deparse(fn)[1]))
     }
     for (a in as.list(e)[-1]) if (!missing(a)) check_expr(a, vars)
   } else if (is.name(e)) {
     nm <- as.character(e)
-    if (!nm %in% c(vars, "TRUE", "FALSE", "NA", "T", "F")) stop("No existe la variable '", nm, "'.")
+    if (!nm %in% c(vars, "TRUE", "FALSE", "NA", "T", "F")) stop(t_("No existe la variable '%s'.", nm))
   } else if (!is.atomic(e)) {
-    stop("Expresión no permitida.")
+    stop(t_("Expresión no permitida."))
   }
   invisible(TRUE)
 }
 
 eval_safe <- function(expr, d) {
-  e <- tryCatch(str2lang(expr), error = function(err) stop("La fórmula no se entiende: revisa paréntesis y comillas."))
+  e <- tryCatch(str2lang(expr), error = function(err) stop(t_("La fórmula no se entiende: revisa paréntesis y comillas.")))
   check_expr(e, names(d))
   env <- list2env(lapply(d, function(x) if (is.factor(x)) as.character(x) else x),
                   parent = baseenv())
@@ -454,68 +454,69 @@ missing_restore <- function(recipe, var, values, es_factor) {
 
 # Descripción y código ---------------------------------------------------------------
 
+# Cómo se ordenaron las variables (se guarda en español en la receta)
+how_txt <- function(h) {
+  m <- regmatches(h, regexec("^(.*), entre (\\d+) seleccionadas$", h))[[1]]
+  if (length(m)) paste0(t_(m[2]), t_(", entre %s seleccionadas", m[3])) else t_(h)
+}
+
 step_label <- function(s) {
+  nv <- function(n) t_(if (n == 1) "%s variable" else "%s variables", n)
+  lista <- function(v, k = 4) paste0(paste(utils::head(unlist(v), k), collapse = ", "), if (length(unlist(v)) > k) ", …")
   switch(s$op,
-    rename = paste0("Renombrar ", s$var, " → ", s$to),
-    label = paste0("Etiquetar ", s$var, ": «", s$label, "»"),
-    dedupe = if (length(s$by)) paste0("Quitar casos con ", paste(s$by, collapse = ", "), " repetido") else "Quitar casos repetidos",
-    reverse = paste0("Invertir ", paste(s$vars, collapse = ", "), if (isTRUE(s$replace)) "" else paste0(" → ", paste0(s$vars, s$suffix %||% "_inv", collapse = ", "))),
-    recode_many = paste0("Recodificar ", length(s$vars), " variables (", length(s$groups), " grupos) → ", paste0(s$vars, s$suffix %||% "_r", collapse = ", ")),
-    index = paste0("Crear índice ", s$to, " (", if (identical(s$method, "sum")) "suma" else "media", " de ", length(s$vars), " variables)"),
-    append = paste0("Añadir casos de ", s$source %||% "otro archivo"),
-    join = paste0("Añadir ", length(s$vars), if (length(s$vars) == 1) " variable de " else " variables de ",
-                  s$source %||% "otro archivo", " (clave ", s$by, ")"),
-    labels = paste0("Poner etiqueta a ", length(s$labels), if (length(s$labels) == 1) " variable" else " variables"),
-    catlabels = paste0("Cambiar etiquetas de categorías de ", s$var, " (", length(s$map), ")"),
-    recode = paste0("Recodificar ", s$var, " → ", s$to, " (", length(s$groups), " grupos)"),
-    cut = paste0("Agrupar ", s$var, " en tramos → ", s$to),
-    missing = paste0("Marcar como perdido en ", s$var, ": ", paste(s$values, collapse = ", ")),
-    missing_many = paste0("Marcar como perdido en ", length(s$vars), " variables (", paste(utils::head(unlist(s$vars), 4), collapse = ", "),
-                          if (length(s$vars) > 4) ", …", "): ", paste(c(unlist(s$levels), unlist(s$codes)), collapse = ", ")),
-    na_label = paste0("Perdidos de ", s$var, " → categoría «", s$label, "»"),
-    na_label_many = paste0("Perdidos de ", length(s$vars), if (length(s$vars) == 1) " variable" else " variables", " (",
-                           paste(utils::head(unlist(s$vars), 4), collapse = ", "), if (length(s$vars) > 4) ", …",
-                           ") → categoría «", s$label, "»"),
-    type = paste0("Cambiar ", s$var, " a ", s$type),
-    type_many = paste0("Cambiar ", length(unlist(s$vars)), if (length(unlist(s$vars)) == 1) " variable" else " variables",
-                       " a ", s$type, " (", paste(utils::head(unlist(s$vars), 4), collapse = ", "),
-                       if (length(unlist(s$vars)) > 4) ", …", ")"),
-    levels = paste0("Reordenar categorías de ", s$var),
-    compute = paste0("Crear ", s$to, " = ", s$expr),
-    filter = paste0("Filtrar casos: ", s$expr),
-    drop = paste0("Eliminar ", paste(s$vars, collapse = ", ")),
-    mrset = paste0("Conjunto de respuesta múltiple «", s$name, "» (",
-                   switch(s$type, dicotomias = "dicotomías", categorias = "categorías", "texto"), ", ",
-                   length(unlist(s$vars)), if (length(unlist(s$vars)) == 1) " variable" else " variables",
+    rename = t_("Renombrar %s → %s", s$var, s$to),
+    label = t_("Etiquetar %s: «%s»", s$var, s$label),
+    dedupe = if (length(s$by)) t_("Quitar casos con %s repetido", paste(s$by, collapse = ", ")) else t_("Quitar casos repetidos"),
+    reverse = paste0(t_("Invertir %s", paste(s$vars, collapse = ", ")), if (isTRUE(s$replace)) "" else paste0(" → ", paste0(s$vars, s$suffix %||% "_inv", collapse = ", "))),
+    recode_many = t_("Recodificar %s (%s grupos) → %s", nv(length(s$vars)), length(s$groups), paste0(s$vars, s$suffix %||% "_r", collapse = ", ")),
+    index = t_("Crear índice %s (%s de %s)", s$to, if (identical(s$method, "sum")) t_("suma") else t_("media"), nv(length(s$vars))),
+    append = t_("Añadir casos de %s", s$source %||% t_("otro archivo")),
+    join = t_("Añadir %s de %s (clave %s)", nv(length(s$vars)), s$source %||% t_("otro archivo"), paste(s$by, collapse = ", ")),
+    labels = t_("Poner etiqueta a %s", nv(length(s$labels))),
+    catlabels = t_("Cambiar etiquetas de categorías de %s (%s)", s$var, length(s$map)),
+    recode = t_("Recodificar %s → %s (%s grupos)", s$var, s$to, length(s$groups)),
+    cut = t_("Agrupar %s en tramos → %s", s$var, s$to),
+    missing = t_("Marcar como perdido en %s: %s", s$var, paste(s$values, collapse = ", ")),
+    missing_many = t_("Marcar como perdido en %s (%s): %s", nv(length(s$vars)), lista(s$vars),
+                      paste(c(unlist(s$levels), unlist(s$codes)), collapse = ", ")),
+    na_label = t_("Perdidos de %s → categoría «%s»", s$var, s$label),
+    na_label_many = t_("Perdidos de %s (%s) → categoría «%s»", nv(length(s$vars)), lista(s$vars), s$label),
+    type = t_("Cambiar %s a %s", s$var, t_(s$type)),
+    type_many = t_("Cambiar %s a %s (%s)", nv(length(unlist(s$vars))), t_(s$type), lista(s$vars)),
+    levels = t_("Reordenar categorías de %s", s$var),
+    compute = t_("Crear %s = %s", s$to, s$expr),
+    filter = t_("Filtrar casos: %s", s$expr),
+    drop = t_("Eliminar %s", paste(s$vars, collapse = ", ")),
+    mrset = paste0(t_("Conjunto de respuesta múltiple «%s» (%s, %s", s$name,
+                      switch(s$type, dicotomias = t_("dicotomías"), categorias = t_("categorías"), t_("texto")),
+                      nv(length(unlist(s$vars)))),
                    if (s$type == "dicotomias") paste0(", ", mr_cuenta_txt(s$value)), ")",
                    if (length(mr_opciones_txt(s))) paste0(": ", paste(mr_opciones_txt(s), collapse = ", "))),
-    mrset_opciones = paste0("Opciones del conjunto «", s$name, "»: ",
-                            paste(c(if (!is.null(s$value)) mr_cuenta_txt(s$value),
-                                    if (length(mr_opciones_txt(s))) mr_opciones_txt(s)
-                                    else "sin «Ninguno» ni «NS/NC», % sobre quienes contestan el conjunto"), collapse = ", ")),
-    mrset_drop = paste0("Quitar el conjunto «", s$name, "»"),
-    mrset_merge = if (!length(s$merge)) paste0("Deshacer las opciones juntadas del conjunto «", s$name, "»") else
-      paste0("Juntar opciones del conjunto «", s$name, "»: ",
-             paste(utils::head(vapply(s$merge, function(g) paste0("«", g$name, "» (", length(unlist(g$from)), ")"), ""), 4), collapse = ", "),
-             if (length(s$merge) > 4) ", …"),
-    mrset_edit = paste0("Editar el conjunto «", s$name, "»: ",
-      paste(c(if (nzchar(s$label %||% "")) paste0("etiqueta «", s$label, "»"),
-              if (length(s$relabel)) paste0(length(s$relabel), if (length(s$relabel) == 1) " opción renombrada" else " opciones renombradas"),
-              if (length(s$order)) "orden de las opciones"), collapse = ", ")),
-    mrset_hide = paste0(if (isTRUE(s$hidden)) "Ocultar" else "Mostrar", " el conjunto «", s$name, "»"),
-    cis = paste0("Armonizar las variables sociodemográficas del CIS (estudio ", s$estudio, ")"),
-    rename_many = paste0("Renombrar ", length(s$map), if (length(s$map) == 1) " variable" else " variables",
+    mrset_opciones = t_("Opciones del conjunto «%s»: %s", s$name,
+                        paste(c(if (!is.null(s$value)) mr_cuenta_txt(s$value),
+                                if (length(mr_opciones_txt(s))) mr_opciones_txt(s)
+                                else t_("sin «Ninguno» ni «NS/NC», % sobre quienes contestan el conjunto")), collapse = ", ")),
+    mrset_drop = t_("Quitar el conjunto «%s»", s$name),
+    mrset_merge = if (!length(s$merge)) t_("Deshacer las opciones juntadas del conjunto «%s»", s$name) else
+      t_("Juntar opciones del conjunto «%s»: %s", s$name,
+         lista(vapply(s$merge, function(g) paste0("«", g$name, "» (", length(unlist(g$from)), ")"), ""))),
+    mrset_edit = t_("Editar el conjunto «%s»: %s", s$name,
+      paste(c(if (nzchar(s$label %||% "")) t_("etiqueta «%s»", s$label),
+              if (length(s$relabel)) t_(if (length(s$relabel) == 1) "%s opción renombrada" else "%s opciones renombradas", length(s$relabel)),
+              if (length(s$order)) t_("orden de las opciones")), collapse = ", ")),
+    mrset_hide = t_(if (isTRUE(s$hidden)) "Ocultar el conjunto «%s»" else "Mostrar el conjunto «%s»", s$name),
+    cis = t_("Armonizar las variables sociodemográficas del CIS (estudio %s)", s$estudio),
+    rename_many = paste0(t_("Renombrar %s", nv(length(s$map))),
                          if (nzchar(s$pattern %||% "")) paste0(" («", s$pattern, "» → «", s$replacement %||% "", "»)")),
-    order = paste0("Ordenar las variables", if (nzchar(s$how %||% "")) paste0(" (", s$how, ")")),
-    vgroups = if (!length(s$groups)) "Grupos de variables: ninguno" else
-      paste0("Grupos de variables: ", paste(utils::head(vapply(s$groups, function(g) paste0(g$name, " (", length(unlist(g$vars)), ")"), ""), 4),
-                                            collapse = ", "), if (length(s$groups) > 4) ", …"),
-    hidden = if (!length(s$vars)) "Variables ocultas: ninguna" else
-      paste0("Variables ocultas (", length(s$vars), "): ", paste(utils::head(unlist(s$vars), 5), collapse = ", "),
-             if (length(s$vars) > 5) ", …"),
+    order = paste0(t_("Ordenar las variables"), if (nzchar(s$how %||% "")) paste0(" (", how_txt(s$how), ")")),
+    vgroups = if (!length(s$groups)) t_("Grupos de variables: ninguno") else
+      t_("Grupos de variables: %s", lista(vapply(s$groups, function(g) paste0(g$name, " (", length(unlist(g$vars)), ")"), ""))),
+    hidden = if (!length(s$vars)) t_("Variables ocultas: ninguna") else
+      t_("Variables ocultas (%s): %s", length(s$vars), lista(s$vars, 5)),
     s$op
   )
 }
+
 
 q <- function(x) paste0('"', gsub('"', '\\\\"', x), '"')
 qv <- function(x) paste0("c(", paste(vapply(x, q, ""), collapse = ", "), ")")
@@ -531,7 +532,7 @@ type_code <- function(type, destino, sangria = "") {
     "numérica" = c("n <- if (is.factor(x)) suppressWarnings(as.numeric(as.character(x)))",
                    paste0(destino, " <- if (!is.factor(x)) suppressWarnings(as.numeric(x)) else if (all(is.na(n) == is.na(x))) n else as.numeric(x)")),
     "texto" = paste0(destino, " <- as.character(x)"),
-    stop("Tipo desconocido: ", type)))
+    stop(t_("Tipo desconocido: %s", type))))
 }
 
 step_code <- function(s) {
@@ -659,8 +660,8 @@ step_code <- function(s) {
 
 # Las opciones de un conjunto de dicotomías, en palabras (para el historial)
 mr_opciones_txt <- function(s) {
-  c(if (isTRUE(s$ninguno)) "con «Ninguno»", if (isTRUE(s$fila_nsnc)) "con «NS/NC»",
-    if (identical(s$base, "opcion")) "% sobre quienes contestan cada pregunta")
+  c(if (isTRUE(s$ninguno)) t_("con «Ninguno»"), if (isTRUE(s$fila_nsnc)) t_("con «NS/NC»"),
+    if (identical(s$base, "opcion")) t_("% sobre quienes contestan cada pregunta"))
 }
 
 # La línea del script que calcula la tabla 0/1 de un conjunto, con las opciones que lleve `s`

@@ -20,30 +20,30 @@ mod_explorar_ui <- function(id) {
   ns <- NS(id)
   div(class = "c-main",
     div(class = "c-page-title",
-      div(tags$h1("Tablas"),
-          div(class = "text-2", c2("Elige las variables: caring2 propone el gráfico, la tabla y la prueba adecuados."))),
-      seg_radio(ns("mode"), label = "Número de variables", explorar_modos, selected = "one")
+      div(tags$h1(t_("Tablas")),
+          div(class = "text-2", c2(t_("Elige las variables: caring2 propone el gráfico, la tabla y la prueba adecuados.")))),
+      seg_radio(ns("mode"), label = t_("Número de variables"), t_n(explorar_modos), selected = "one")
     ),
     div(class = "row g-4",
       div(class = "col-lg-3",
         div(class = "c-card c-card-pad",
           # Una variable: una sola se explora como siempre; con varias, una tabla conjunta (sin gráfico)
           conditionalPanel("input.mode == 'one'", ns = ns,
-            selector_ordenado(ns("vs"), "Variable o variables", "Una, o varias para una tabla conjunta"),
+            selector_ordenado(ns("vs"), t_("Variable o variables"), t_("Una, o varias para una tabla conjunta")),
             uiOutput(ns("vs_grp_ui"))),
           # Dos y tres variables: un selector por lado, con una o varias variables; con varias en algún lado (y siempre
           # con tres), tabla amplia
           conditionalPanel("input.mode != 'one'", ns = ns,
-            selector_ordenado(ns("fs"), "Variables en filas", "Una, o varias para una tabla amplia"),
+            selector_ordenado(ns("fs"), t_("Variables en filas"), t_("Una, o varias para una tabla amplia")),
             uiOutput(ns("fs_grp_ui")),
-            selector_ordenado(ns("cs"), "Variables en columnas", "Una, o varias para una tabla amplia"),
+            selector_ordenado(ns("cs"), t_("Variables en columnas"), t_("Una, o varias para una tabla amplia")),
             uiOutput(ns("cs_grp_ui")),
-            actionButton(ns("swap"), HTML("&#8646; Intercambiar filas y columnas"), class = "btn-light-c w-100 mb-3")),
+            actionButton(ns("swap"), HTML(t_("&#8646; Intercambiar filas y columnas")), class = "btn-light-c w-100 mb-3")),
           conditionalPanel("input.mode == 'three'", ns = ns,
-            selectInput(ns("v3"), "Variable de control (abarca a las columnas)", choices = NULL)),
+            selectInput(ns("v3"), t_("Variable de control (abarca a las columnas)"), choices = NULL)),
           uiOutput(ns("options")),
-          selectInput(ns("weight"), "Ponderar por", choices = c("Sin ponderar" = "")),
-          selectInput(ns("nombres"), "Nombres de las variables", choices = nombres_choices, selected = "etiqueta"))
+          selectInput(ns("weight"), t_("Ponderar por"), choices = t_n(c("Sin ponderar" = ""))),
+          selectInput(ns("nombres"), t_("Nombres de las variables"), choices = t_n(nombres_choices), selected = "etiqueta"))
       ),
       div(class = "col-lg-9",
         # con varias variables a la vez (tabla conjunta o amplia) no hay gráfico
@@ -53,31 +53,31 @@ mod_explorar_ui <- function(id) {
               div(tags$h2(textOutput(ns("title"), inline = TRUE)),
                   div(class = "small-2", textOutput(ns("subtitle"), inline = TRUE))),
               div(class = "d-flex gap-2 align-items-center flex-wrap",
-                div(class = "c-seg c-seg-sm", radioButtons(ns("view_mode"), "Tipo de gráfico", inline = TRUE,
-                  c("Interactivo" = "interactivo", "Estático" = "estatico"), selected = "interactivo")),
-                actionButton(ns("about"), "Sobre tus datos", class = "btn-light-c c-about-btn"),
+                div(class = "c-seg c-seg-sm", radioButtons(ns("view_mode"), t_("Tipo de gráfico"), inline = TRUE,
+                  t_n(c("Interactivo" = "interactivo", "Estático" = "estatico")), selected = "interactivo")),
+                actionButton(ns("about"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn"),
                 downloadButton(ns("dl_png"), "PNG", class = "btn-light-c", icon = NULL),
-                downloadButton(ns("dl_html"), "HTML interactivo", class = "btn-light-c", icon = NULL),
-                actionButton(ns("add_plot"), "+ Añadir al informe", class = "btn-primary"))),
+                downloadButton(ns("dl_html"), t_("HTML interactivo"), class = "btn-light-c", icon = NULL),
+                actionButton(ns("add_plot"), t_("+ Añadir al informe"), class = "btn-primary"))),
             div(role = "figure", `aria-labelledby` = ns("title"), `aria-describedby` = ns("chart_desc"),
               conditionalPanel("input.view_mode == 'estatico'", ns = ns, plotOutput(ns("plot"), height = "460px")),
               conditionalPanel("input.view_mode != 'estatico'", ns = ns, plotly::plotlyOutput(ns("plotly"), height = "460px")),
               p(id = ns("chart_desc"), class = "visually-hidden",
-                "Los mismos datos del gráfico están en la tabla de abajo. «Sobre tus datos» explica cómo leerlo.")))),
+                t_("Los mismos datos del gráfico están en la tabla de abajo. «Sobre tus datos» explica cómo leerlo."))))),
         div(class = "c-card c-card-pad",
           div(class = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2",
             uiOutput(ns("tabla_head")),
             div(class = "d-flex gap-2 flex-wrap",
               # sin gráfico no está su tarjeta, que es la que lleva «Sobre tus datos»: va con los botones de la tabla
               conditionalPanel("output.sin_grafico == 'si'", ns = ns,
-                actionButton(ns("about_tabla"), "Sobre tus datos", class = "btn-light-c c-about-btn")),
+                actionButton(ns("about_tabla"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn")),
               downloadButton(ns("dl_csv"), "CSV", class = "btn-light-c", icon = NULL),
               conditionalPanel("output.es_super == 'si' || output.es_cruces == 'si'", ns = ns,
                 downloadButton(ns("dl_xlsx"), "Excel", class = "btn-light-c", icon = NULL)),
-              actionButton(ns("add_table"), "+ Añadir al informe", class = "btn-light-c"))),
+              actionButton(ns("add_table"), t_("+ Añadir al informe"), class = "btn-light-c"))),
           # tabla amplia: qué variables de columna se ven (las que caben en la pantalla; el Excel y el CSV las llevan todas)
           conditionalPanel("output.elegir_cols == 'si'", ns = ns,
-            div(class = "c-seg mb-3", checkboxGroupInput(ns("cols_vis"), "Variables de columna que se muestran", choices = NULL, inline = TRUE))),
+            div(class = "c-seg mb-3", checkboxGroupInput(ns("cols_vis"), t_("Variables de columna que se muestran"), choices = NULL, inline = TRUE))),
           uiOutput(ns("stats")),
           uiOutput(ns("table")))
       )
@@ -178,7 +178,7 @@ mod_explorar_server <- function(id, ctx) {
         if (identical(input$mode, "three") && target != "vs") claves <- setdiff(claves, input$v3)
         updateSelectizeInput(session, target, selected = c(setdiff(input[[target]], claves), claves))
         updateSelectInput(session, adder, selected = "")
-        if (!length(claves)) showNotification("Ninguna variable de ese grupo sirve aquí.", type = "warning")
+        if (!length(claves)) showNotification(t_("Ninguna variable de ese grupo sirve aquí."), type = "warning")
       }, ignoreInit = TRUE)
     }
     anadir_grupo("vs_grp", "vs")
@@ -248,9 +248,9 @@ mod_explorar_server <- function(id, ctx) {
       sel <- vars[vars %in% input$cols_vis]
       if (!length(sel) || cruces_caben(ncat_cols(sel))) return(cols_prev(sel))
       # no cabe: se vuelve a lo anterior
-      showNotification(paste0("En la pantalla caben como mucho ", cruces_max_columnas, " columnas de categorías a la vez. ",
-                              "Para cambiar una variable por otra, desmarca antes la primera. ",
-                              "El Excel y el CSV llevan todas las variables."), type = "warning")
+      showNotification(paste0(t_("En la pantalla caben como mucho %s columnas de categorías a la vez. ", cruces_max_columnas),
+                              t_("Para cambiar una variable por otra, desmarca antes la primera. "),
+                              t_("El Excel y el CSV llevan todas las variables.")), type = "warning")
       updateCheckboxGroupInput(session, "cols_vis", selected = cols_prev())
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
 
@@ -274,8 +274,8 @@ mod_explorar_server <- function(id, ctx) {
 
     # Marcar las casillas que difieren: con qué se comparan y, si se marcan, con asteriscos o en cursiva
     casilla_ast <- function(cuando) conditionalPanel(cuando, ns = ns,
-      checkboxInput(ns("cr_est_ast"), "Significación (***)", value = !isFALSE(isolate(input$cr_est_ast))))
-    radio_ast <- function(opciones = cruces_asteriscos) radioButtons(ns("cr_ast"), "Marcar las casillas que difieren", opciones,
+      checkboxInput(ns("cr_est_ast"), t_("Significación (***)"), value = !isFALSE(isolate(input$cr_est_ast))))
+    radio_ast <- function(opciones = cruces_asteriscos) radioButtons(ns("cr_ast"), t_("Marcar las casillas que difieren"), t_n(opciones),
                                                                      selected = isolate(input$cr_ast) %||% "resto")
 
     output$options <- renderUI({
@@ -288,75 +288,75 @@ mod_explorar_server <- function(id, ctx) {
       en_uso <- intersect(en_uso, names(d))
       con_ordinal <- length(en_uso) > 0 && any(vapply(d[en_uso], is.ordered, logical(1)))
       tagList(
-        if (length(ch)) selectInput(ns("chart"), "Tipo de gráfico", ch,
+        if (length(ch)) selectInput(ns("chart"), t_("Tipo de gráfico"), t_n(ch),
                                     selected = if (isTRUE(isolate(input$chart) %in% ch)) isolate(input$chart) else ch[1]),
         # el orden por frecuencia solo tiene sentido si hay categorías que ordenar
         if (k %in% c("cat", "mr", "super", "cruces", "catcat", "numcat", "mrcat", "mrmr", "mrnum")) tagList(
-          selectInput(ns("orden"), "Orden de las categorías", orden_choices,
+          selectInput(ns("orden"), t_("Orden de las categorías"), t_n(orden_choices),
                       selected = isolate(input$orden) %||% "original"),
           conditionalPanel("input.orden == 'desc' || input.orden == 'asc'", ns = ns,
-            checkboxInput(ns("finales"), "Dejar al final «NS/NC», «Otros» y similares",
+            checkboxInput(ns("finales"), t_("Dejar al final «NS/NC», «Otros» y similares"),
                           value = !isFALSE(isolate(input$finales))),
-            if (con_ordinal) checkboxInput(ns("ordinales"), "Incluir también las variables ordinales",
+            if (con_ordinal) checkboxInput(ns("ordinales"), t_("Incluir también las variables ordinales"),
                                            value = isTRUE(isolate(input$ordinales)))),
           p(class = "c-hint", style = "margin-top:-8px",
-            "Solo cambia la vista; los datos no se tocan. ",
-            if (con_ordinal) "Las variables ordinales conservan el orden de su escala salvo que marques la casilla."
-            else "Las variables ordinales conservan siempre el orden de su escala.")),
+            t_("Solo cambia la vista; los datos no se tocan. "),
+            if (con_ordinal) t_("Las variables ordinales conservan el orden de su escala salvo que marques la casilla.")
+            else t_("Las variables ordinales conservan siempre el orden de su escala."))),
         if (identical(k, "super")) tagList(
-          checkboxInput(ns("perdidos"), "Mostrar la fila de perdidos de cada variable",
+          checkboxInput(ns("perdidos"), t_("Mostrar la fila de perdidos de cada variable"),
                         value = !isFALSE(isolate(input$perdidos))),
-          checkboxInput(ns("totales"), "Mostrar el total de cada variable", value = isTRUE(isolate(input$totales))),
-          checkboxInput(ns("listwise"), "Usar solo los casos con datos en todas las variables",
+          checkboxInput(ns("totales"), t_("Mostrar el total de cada variable"), value = isTRUE(isolate(input$totales))),
+          checkboxInput(ns("listwise"), t_("Usar solo los casos con datos en todas las variables"),
                         value = isTRUE(isolate(input$listwise))),
           p(class = "c-hint", style = "margin-top:-8px",
-            "Con esta casilla todas las variables se calculan sobre los mismos casos (los que no tienen ningún dato perdido) y no hay filas de perdidos.")),
+            t_("Con esta casilla todas las variables se calculan sobre los mismos casos (los que no tienen ningún dato perdido) y no hay filas de perdidos."))),
         if (identical(k, "cruces")) tagList(
           if (identical(input$mode, "three")) tagList(
-            radioButtons(ns("cr_todos"), "Bloque «Todos» (sin la variable de control)",
-                         c("No" = "no", "A la izquierda" = "izq", "A la derecha" = "der"), inline = TRUE,
+            radioButtons(ns("cr_todos"), t_("Bloque «Todos» (sin la variable de control)"),
+                         t_n(c("No" = "no", "A la izquierda" = "izq", "A la derecha" = "der")), inline = TRUE,
                          selected = isolate(input$cr_todos) %||% "no"),
             conditionalPanel("input.cr_todos != 'no'", ns = ns,
-              checkboxInput(ns("cr_medio"), "Sumar 0,5 a las casillas vacías antes de la prueba de interacción",
+              checkboxInput(ns("cr_medio"), t_("Sumar 0,5 a las casillas vacías antes de la prueba de interacción"),
                             value = isTRUE(isolate(input$cr_medio))))),
-          radioButtons(ns("cr_est"), "Qué mostrar en las casillas", stats::setNames(names(cruces_estadisticos), unname(cruces_estadisticos)),
+          radioButtons(ns("cr_est"), t_("Qué mostrar en las casillas"), stats::setNames(names(cruces_estadisticos), t_(unname(cruces_estadisticos))),
                        selected = isolate(input$cr_est) %||% "pct_col"),
           # pruebas de la vista de % verticales: cada una se puede quitar por separado
           conditionalPanel("input.cr_est == 'pct_col'", ns = ns,
-            tags$label(class = "control-label", "Pruebas que se muestran"),
-            checkboxInput(ns("cr_chi"), "χ² (F en las numéricas)", value = !isFALSE(isolate(input$cr_chi))),
-            checkboxInput(ns("cr_sig"), "Significación (Sig.)", value = !isFALSE(isolate(input$cr_sig)))),
+            tags$label(class = "control-label", t_("Pruebas que se muestran")),
+            checkboxInput(ns("cr_chi"), t_("χ² (F en las numéricas)"), value = !isFALSE(isolate(input$cr_chi))),
+            checkboxInput(ns("cr_sig"), t_("Significación (Sig.)"), value = !isFALSE(isolate(input$cr_sig)))),
           # asteriscos por casilla: en las vistas de porcentajes; sin ellos, cursiva
           casilla_ast("input.cr_est != 'n' && input.cr_ast != 'no'"),
           conditionalPanel("input.cr_est == 'pct_col'", ns = ns,
-            checkboxInput(ns("cr_v"), "V de Cramér (Eta en las numéricas)", value = !isFALSE(isolate(input$cr_v)))),
+            checkboxInput(ns("cr_v"), t_("V de Cramér (Eta en las numéricas)"), value = !isFALSE(isolate(input$cr_v)))),
           # casillas (% o medias) que difieren de una referencia: con asteriscos o en cursiva
           radio_ast(),
           conditionalPanel("input.weight != ''", ns = ns,
-            radioButtons(ns("cr_pond"), "Datos", c("Ponderados" = "si", "Sin ponderar" = "no"), inline = TRUE,
+            radioButtons(ns("cr_pond"), t_("Datos"), t_n(c("Ponderados" = "si", "Sin ponderar" = "no")), inline = TRUE,
                          selected = isolate(input$cr_pond) %||% "si")),
           # las explicaciones largas, plegadas para que el panel no se llene de texto
           ayuda_detalle("¿Cómo se lee?",
             if (identical(input$mode, "three")) tagList(
-              p("Porcentajes y pruebas se calculan dentro de cada categoría de control. Si no caben todas las columnas en la ",
-                "pantalla, hay una pestaña por categoría. El gráfico solo sale con una variable en filas y otra en columnas."),
-              p("En el bloque «Todos» las pruebas son de interacción (†): si la relación entre filas y columnas es igual en ",
-                "todas las categorías de control."))
-            else p("Con varias variables a la vez no hay gráfico. Usa los botones de arriba de la tabla para elegir qué ",
-                   "variables de columna se ven."),
+              p(t_("Porcentajes y pruebas se calculan dentro de cada categoría de control. Si no caben todas las columnas en la "),
+                t_("pantalla, hay una pestaña por categoría. El gráfico solo sale con una variable en filas y otra en columnas.")),
+              p(t_("En el bloque «Todos» las pruebas son de interacción (†): si la relación entre filas y columnas es igual en "),
+                t_("todas las categorías de control.")))
+            else p(t_("Con varias variables a la vez no hay gráfico. Usa los botones de arriba de la tabla para elegir qué "),
+                   t_("variables de columna se ven.")),
             conditionalPanel("input.cr_ast != 'no'", ns = ns,
-              p("*, ** y *** son p < 0,05, 0,01 y 0,001; en naranja por encima de la referencia y en azul por debajo. ",
-                "Sin asteriscos, las casillas que difieren van en cursiva."),
-              p("Sin ponderar, «con el resto» son los residuos ajustados de Haberman y marca las mismas casillas en todas las ",
-                "vistas. Con el total, los % verticales se comparan con la columna Total y los horizontales con el % de casos de ",
-                "cada columna; «sobre el total» usa siempre Haberman y en las frecuencias no se marca.")))),
-        if (k %in% c("mrcat", "mrmr")) checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts))),
+              p(t_("*, ** y *** son p < 0,05, 0,01 y 0,001; en naranja por encima de la referencia y en azul por debajo. "),
+                t_("Sin asteriscos, las casillas que difieren van en cursiva.")),
+              p(t_("Sin ponderar, «con el resto» son los residuos ajustados de Haberman y marca las mismas casillas en todas las "),
+                t_("vistas. Con el total, los % verticales se comparan con la columna Total y los horizontales con el % de casos de "),
+                t_("cada columna; «sobre el total» usa siempre Haberman y en las frecuencias no se marca."))))),
+        if (k %in% c("mrcat", "mrmr")) checkboxInput(ns("counts"), t_("Mostrar también los recuentos (n) en la tabla"), value = isTRUE(isolate(input$counts))),
         if (identical(k, "catcat")) tagList(
-          radioButtons(ns("pct"), "Porcentajes",
-            c("Verticales (cada columna suma 100%)" = "col", "Horizontales (cada fila suma 100%)" = "row",
-              "Sobre el total" = "total"),
+          radioButtons(ns("pct"), t_("Porcentajes"),
+            t_n(c("Verticales (cada columna suma 100%)" = "col", "Horizontales (cada fila suma 100%)" = "row",
+              "Sobre el total" = "total")),
             selected = isolate(input$pct) %||% "col"),
-          checkboxInput(ns("counts"), "Mostrar también los recuentos (n) en la tabla", value = isTRUE(isolate(input$counts)))),
+          checkboxInput(ns("counts"), t_("Mostrar también los recuentos (n) en la tabla"), value = isTRUE(isolate(input$counts)))),
         # una variable a cada lado: las mismas marcas que en las tablas amplias
         if (k %in% c("catcat", "numcat", "mrmr", "mrcat", "mrnum")) tagList(
           radio_ast(switch(k,
@@ -397,16 +397,16 @@ mod_explorar_server <- function(id, ctx) {
     output$plot <- renderPlot({
       r <- result()
       validate(need(is.null(r$error), r$error))
-      validate(need(!is.null(r$plot), "Esta variable no tiene gráfico."))
+      validate(need(!is.null(r$plot), t_("Esta variable no tiene gráfico.")))
       r$plot
     }, res = 110, alt = function() {
       r <- result()
-      paste0("Gráfico: ", r$title %||% "", ". Los datos están en la tabla de abajo.")
+      paste0(t_("Gráfico: "), r$title %||% "", t_(". Los datos están en la tabla de abajo."))
     })
 
     # «Sobre tus datos»: el botón de la tarjeta del gráfico o, sin gráfico, el de la tabla
     explicar <- function() about_modal(tryCatch(explain_explore(data(), explore_spec(), result()),
-                                                error = function(e) p("No se ha podido preparar la explicación: ", error_es(e))))
+                                                error = function(e) p(t_("No se ha podido preparar la explicación: "), error_es(e))))
     observeEvent(input$about, explicar())
     observeEvent(input$about_tabla, explicar())
 
@@ -414,7 +414,7 @@ mod_explorar_server <- function(id, ctx) {
       req(!identical(input$view_mode, "estatico"))
       r <- result()
       validate(need(is.null(r$error), r$error))
-      validate(need(!is.null(r$plot), "Esta variable no tiene gráfico."))
+      validate(need(!is.null(r$plot), t_("Esta variable no tiene gráfico.")))
       to_plotly(r)
     })
 
@@ -422,7 +422,7 @@ mod_explorar_server <- function(id, ctx) {
       filename = function() paste0(safe_filename(result()$title), ".html"),
       content = function(file) {
         r <- result()
-        if (is.null(r$plot)) stop("Este resultado no tiene gráfico.")
+        if (is.null(r$plot)) stop(t_("Este resultado no tiene gráfico."))
         save_plotly_html(to_plotly(r), file, title = r$title)
       }
     )
@@ -437,7 +437,7 @@ mod_explorar_server <- function(id, ctx) {
     output$tabla_head <- renderUI({
       r <- result()
       if ((length(super_vars()) || (es_cruces() && !hay_grafico3())) && is.null(r$error)) div(tags$h2(r$title), div(class = "small-2", r$subtitle))
-      else tags$h2("Tabla")
+      else tags$h2(t_("Tabla"))
     })
 
     output$table <- renderUI({
@@ -451,14 +451,14 @@ mod_explorar_server <- function(id, ctx) {
         return(div(style = "overflow-x:auto", html_table(r$table)))
       }
       dir_note <- if (input$mode == "two" && identical(kind(), "mrcat")) {
-        "↓ % de casos de cada grupo: las columnas suman más de 100% porque se puede marcar más de una opción."
+        t_("↓ % de casos de cada grupo: las columnas suman más de 100% porque se puede marcar más de una opción.")
       } else if (input$mode == "two" && identical(kind(), "mrmr")) {
-        "→ % de los casos que marcan la opción de cada fila: las filas suman más de 100% porque se puede marcar más de una opción."
+        t_("→ % de los casos que marcan la opción de cada fila: las filas suman más de 100% porque se puede marcar más de una opción.")
       } else if (input$mode == "two" && identical(kind(), "catcat")) {
         switch(input$pct %||% "col",
-          col = "↓ Porcentajes verticales: cada columna suma 100% (fila Total).",
-          row = "→ Porcentajes horizontales: cada fila suma 100% (columna Total).",
-          "Porcentajes sobre el total: todas las casillas juntas suman 100%.")
+          col = t_("↓ Porcentajes verticales: cada columna suma 100% (fila Total)."),
+          row = t_("→ Porcentajes horizontales: cada fila suma 100% (columna Total)."),
+          t_("Porcentajes sobre el total: todas las casillas juntas suman 100%."))
       }
       tagList(
         if (!is.null(dir_note)) div(class = "c-dir-note", dir_note),
@@ -475,7 +475,7 @@ mod_explorar_server <- function(id, ctx) {
       })
       sel <- isolate(input$cr_tab)
       tagList(
-        div(class = "small-2 mb-1", paste0("Variable de control: ", r$cubo$control$label)),
+        div(class = "small-2 mb-1", paste0(t_("Variable de control: "), r$cubo$control$label)),
         do.call(bslib::navset_underline, c(list(id = ns("cr_tab"), selected = if (isTRUE(sel %in% v)) sel else v[[1]]), paneles)))
     }
 
@@ -498,11 +498,11 @@ mod_explorar_server <- function(id, ctx) {
     }
 
     add_result <- function(kind) {
-      if (!ctx$can_edit()) return(showNotification("Proyecto de solo lectura.", type = "error"))
+      if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))
       r <- result()
       if (!is.null(r$error)) return()
       if (kind == "tabla" && es_cruces() && !length(cols_prev())) {
-        return(showNotification("Marca antes una variable de columna.", type = "warning"))
+        return(showNotification(t_("Marca antes una variable de columna."), type = "warning"))
       }
       sp <- explore_spec()
       # con la tabla en pestañas se añade solo la que se está viendo
@@ -514,7 +514,7 @@ mod_explorar_server <- function(id, ctx) {
       png <- tempfile(fileext = ".png")
       on.exit(unlink(png))
       if (kind == "grafico") {
-        if (is.null(r$plot)) return(showNotification("Este resultado no tiene gráfico.", type = "error"))
+        if (is.null(r$plot)) return(showNotification(t_("Este resultado no tiene gráfico."), type = "error"))
         save_plot_png(r$plot, png)
       } else {
         save_table_png(r$table, r$title, png)
@@ -529,10 +529,10 @@ mod_explorar_server <- function(id, ctx) {
       }
       # versión interactiva para verlo así en los informes (las descargas usan la imagen)
       if (kind == "grafico") obj$fig <- tryCatch(plotly_figure_json(to_plotly(r)), error = function(e) "")
-      save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = "Tablas", data_hash = recipe_hash(ctx$proj$recipe))
+      save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = t_("Tablas"), data_hash = recipe_hash(ctx$proj$recipe))
       ctx$results_changed()
-      if (!avisar_sin_imagen(png, if (kind == "grafico") "El gráfico" else "La tabla"))
-        showNotification(paste(if (kind == "grafico") "Gráfico" else "Tabla", "añadido a los resultados del proyecto. Lo encontrarás en Informes."),
+      if (!avisar_sin_imagen(png, if (kind == "grafico") t_("El gráfico") else t_("La tabla")))
+        showNotification(t_(if (kind == "grafico") "Gráfico añadido a los resultados del proyecto. Lo encontrarás en Informes." else "Tabla añadida a los resultados del proyecto. Lo encontrarás en Informes."),
                          type = "message")
     }
     observeEvent(input$add_plot, add_result("grafico"))
@@ -552,7 +552,7 @@ mod_explorar_server <- function(id, ctx) {
           cruces_plana(r$cubo, sp$estadistico %||% "pct_col", !isFALSE(sp$ponderado), mostrar = sp$mostrar,
                        asteriscos = sp$asteriscos %||% "resto", simbolos = sp$simbolos, todos = sp$todos %||% "no")
         } else r$plana %||% r$table
-        utils::write.csv(plana, file, row.names = FALSE, fileEncoding = "UTF-8")
+        utils::write.csv(tabla_traducida(plana), file, row.names = FALSE, fileEncoding = "UTF-8")
       }
     )
     output$dl_xlsx <- downloadHandler(
@@ -564,7 +564,7 @@ mod_explorar_server <- function(id, ctx) {
           return(export_cruces_xlsx(r$cubo, file, mostrar = sp$mostrar, asteriscos = sp$asteriscos %||% "resto",
                                     simbolos = sp$simbolos, todos = sp$todos %||% "no"))
         }
-        if (!identical(r$kind, "super")) stop("Solo la tabla de varias variables se descarga en Excel.")
+        if (!identical(r$kind, "super")) stop(t_("Solo la tabla de varias variables se descarga en Excel."))
         export_super_xlsx(r, file)
       }
     )
