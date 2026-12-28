@@ -97,7 +97,7 @@ test_that("frecuencias de Coincidencias: casos y porcentaje por categoría, con 
   expect_equal(names(b$ids), names(frec_tipos))
 })
 
-test_that("Respuesta múltiple: frecuencias y relaciones con las opciones y las variables cruzadas", {
+test_that("Incidencias: frecuencias y relaciones con las opciones y las variables cruzadas", {
   d <- read_any(demo_sav())
   s <- list(type = "multiple", vars = "aficiones", sep = ";", signif = FALSE, cross = "genero", otros = "Jaccard")
   net <- net_build(d, s)
@@ -117,7 +117,7 @@ test_that("Respuesta múltiple: frecuencias y relaciones con las opciones y las 
   expect_equal(names(rel_df(d, net, s)), c("Categoría 1", "Categoría 2", "Haberman", "Jaccard", "p", "S", "Sig."))
 })
 
-test_that("Respuesta múltiple con varios conjuntos y opciones de dicotomías: el nombre de la variable", {
+test_that("Incidencias con varios conjuntos y opciones de dicotomías: el nombre de la variable", {
   d <- read_any(demo_sav())
   vs <- c("internet", "prensa")
   d <- apply_step(d, list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias", vars = vs, value = "Sí"))
@@ -170,7 +170,7 @@ test_that("las tablas guardadas de Coincidencias se rehacen con los datos nuevos
   expect_equal(names(load_result(dir, ids[[2]])$object$table), c("Variable", "Categoría", "Casos", "%"))
 })
 
-test_that("Respuesta múltiple: el texto de los nodos puede ser la etiqueta o el nombre de la variable, con o sin el conjunto", {
+test_that("Incidencias: el texto de los nodos puede ser la etiqueta o el nombre de la variable, con o sin el conjunto", {
   d <- read_any(demo_sav())
   s <- list(type = "multiple", vars = "aficiones", sep = ";", pmax = 0.5, cross = c("genero", "internet", "prensa"))
   et <- function(estilo) { n <- net_build(d, modifyList(s, list(labels = estilo))); stats::setNames(n$nodes$etiqueta, n$nodes$nombre) }
@@ -197,7 +197,7 @@ test_that("Respuesta múltiple: el texto de los nodos puede ser la etiqueta o el
   expect_equal(v$options$nodeLabel, "nombre")
 })
 
-test_that("Respuesta múltiple ofrece cuatro maneras de escribir los nodos, con la etiqueta por defecto", {
+test_that("Incidencias ofrece cuatro maneras de escribir los nodos, con la etiqueta por defecto", {
   expect_equal(unname(node_label_styles_mr), c("etiqueta", "nombre", "etiqueta_conjunto", "nombre_conjunto"))
   expect_true("labels" %in% net_options("multiple"))
   d <- read_any(demo_sav())

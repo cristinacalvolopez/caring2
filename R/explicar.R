@@ -362,7 +362,7 @@ explain_network <- function(d, spec, net) {
   sm <- net_summary(net)
   pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(t_(" Los cálculos están ponderados por "), ex_var(d, spec$weight), ".") else ""
   vars <- spec$vars %||% character()
-  # Estadísticos de Coincidencias y Respuesta múltiple (el primero decide los enlaces)
+  # Estadísticos de Coincidencias e Incidencias (el primero decide los enlaces)
   proc <- if (spec$type %in% c("coincidencias", "multiple")) net_procedures(spec) else "Haberman"
   nombre_med <- function(m) {
     n <- names(similarity_measures)[similarity_measures == m][1]

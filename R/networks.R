@@ -6,21 +6,21 @@ net_types <- list(
     desc = "Casos en un plano: correspondencias (cualitativas) o factorial (cuantitativas), con conglomerados y variables pasivas (surScat)",
     vars = "categóricas o numéricas", min = 2),
   multiple = list(
-    titulo = "Respuesta múltiple",
+    titulo = "Incidencias",
     desc = "Qué opciones de una o varias preguntas de respuesta múltiple se marcan juntas (allNet)",
     vars = "uno o varios conjuntos de respuesta múltiple", min = 1),
   coincidencias = list(
     titulo = "Coincidencias",
     desc = "Qué categorías aparecen juntas más de lo esperado (surCoin)",
     vars = "categóricas", min = 2),
-  correlaciones = list(
-    titulo = "Correlaciones",
-    desc = "Red entre variables numéricas (netCorr)",
-    vars = "numéricas", min = 2),
   loglineal = list(
     titulo = "Log-lineal",
     desc = "Asociaciones entre categorías controlando las demás (logCoin)",
     vars = "categóricas", min = 2),
+  correlaciones = list(
+    titulo = "Correlaciones",
+    desc = "Red entre variables numéricas (netCorr)",
+    vars = "numéricas", min = 2),
   regresion = list(
     titulo = "Regresión múltiple",
     desc = "Qué variables explican otra (glmCoin)",
@@ -41,7 +41,7 @@ filtros_relaciones <- c("pmax", "bonferroni", "hide_neg", "twotails")
 
 # Tipos cuyos enlaces salen de un contraste unilateral (la asociación es positiva): con p mayor que 0,5 solo
 # habría asociaciones negativas, que no se dibujan, así que 0,5 ya equivale a no filtrar. (El log-lineal
-# puede pasar a dos colas con la casilla «twotails»; Coincidencias y Respuesta múltiple, no.)
+# puede pasar a dos colas con la casilla «twotails»; Coincidencias e Incidencias, no.)
 tipos_unilaterales <- c("coincidencias", "multiple", "loglineal")
 
 # Máximo de p con el que se dibuja una relación. Las recetas nuevas traen spec$pmax (de 0 a 1; 1 = sin filtro).
@@ -82,7 +82,7 @@ similarity_measures <- c(
   "Probabilidad condicional" = "c.conditional"
 )
 
-# Estadísticos que se pueden añadir a los enlaces de Coincidencias y Respuesta múltiple. Haberman (con su
+# Estadísticos que se pueden añadir a los enlaces de Coincidencias e Incidencias. Haberman (con su
 # significación) siempre está: decide qué enlaces se dibujan. Estos son columnas de más en los enlaces.
 # («c.conditional» no se ofrece: es una clasificación en categorías, no un número, y netCoin devuelve
 # en su lugar la razón de ventajas, que ya está.)
@@ -180,7 +180,7 @@ node_label_styles_var <- c(
   "Nombre de la variable · edad" = "original"
 )
 
-# En Respuesta múltiple los nodos son opciones (y categorías de las variables cruzadas): su etiqueta o su
+# En Incidencias los nodos son opciones (y categorías de las variables cruzadas): su etiqueta o su
 # nombre de variable, solos o con el conjunto (o la variable) entre paréntesis
 node_label_styles_mr <- c(
   "Etiqueta · Usa internet" = "etiqueta",
@@ -189,7 +189,7 @@ node_label_styles_mr <- c(
   "Nombre de variable (Conjunto) · internet (medios)" = "nombre_conjunto"
 )
 
-# Cómo se escribe cada nodo de Respuesta múltiple. `mr` es attr(red, "mr_nodos"). Si dos nodos quedaran con el
+# Cómo se escribe cada nodo de Incidencias. `mr` es attr(red, "mr_nodos"). Si dos nodos quedaran con el
 # mismo texto (por ejemplo, «Sí» de dos variables cruzadas), a esos se les añade el conjunto o la variable.
 mr_etiquetas <- function(mr, estilo) {
   nombre <- startsWith(estilo, "nombre")
@@ -472,7 +472,7 @@ net_readable <- function(net, d, style = "legible") {
   net
 }
 
-# Tabla de incidencias para la red de respuesta múltiple: uno o varios conjuntos
+# Tabla de incidencias para la red de Incidencias: uno o varios conjuntos
 # (spec$vars: "mr:nombre" o una variable de texto) y, opcionalmente, otras variables
 # categóricas (spec$cross) cuyas categorías se añaden como nodos de otro grupo.
 mr_network_incidences <- function(d, spec) {

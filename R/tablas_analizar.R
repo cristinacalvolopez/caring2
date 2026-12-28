@@ -229,7 +229,7 @@ coef_reactable <- function(d, net, spec, ocultas = character()) {
   tabla_medidas(tab, defs, coef_tipos, ocultas)
 }
 
-# Relaciones entre categorías y frecuencias (Coincidencias y Respuesta múltiple) -------------------
+# Relaciones entre categorías y frecuencias (Coincidencias e Incidencias) -------------------
 # Las dos tablas salen de la red: los enlaces (parejas de categorías u opciones con sus estadísticos) y
 # los nodos (cuántos casos tiene cada una). Los nombres pueden ser los de las variables o las etiquetas.
 

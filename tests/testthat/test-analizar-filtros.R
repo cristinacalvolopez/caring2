@@ -122,7 +122,7 @@ test_that("«Opciones de texto»: el nombre de los nodos va al final, tras el ta
   })
 })
 
-test_that("Respuesta múltiple admite la corrección de Bonferroni, igual que Coincidencias", {
+test_that("Incidencias admite la corrección de Bonferroni, igual que Coincidencias", {
   expect_true("bonferroni" %in% net_options("multiple"))
   d <- read_any(demo_sav())
   s <- list(type = "multiple", vars = "aficiones", sep = ";", cross = c("genero", "educacion", "internet", "prensa"), pmax = 0.05)

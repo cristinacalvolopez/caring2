@@ -224,7 +224,7 @@ mod_redes_server <- function(id, ctx) {
       tagList(
         if ("method" %in% o) selectInput(ns("method"), t_("Tipo de correlación"), t_n(cor_metodos),
           selected = keep("method", "pearson")),
-        # Coincidencias y Respuesta múltiple: Haberman (con su significación) decide siempre qué enlaces se dibujan;
+        # Coincidencias e Incidencias: Haberman (con su significación) decide siempre qué enlaces se dibujan;
         # los demás estadísticos son columnas de más en los enlaces. En Correlaciones, el método de arriba decide
         # los enlaces y estos son otros métodos. Panel plegado, como las disposiciones.
         if ("otros" %in% o && "method" %in% o) bslib::accordion(open = FALSE, class = "mb-3",

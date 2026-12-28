@@ -40,7 +40,7 @@ Todo ocurre dentro de un proyecto, en cuatro pasos:
    variable de control), con varias variables a la vez en filas y columnas y ponderación
    opcional. Se exportan a CSV y Excel.
 3. **Análisis.** Redes de coincidencias, correlaciones, mapas factoriales y nube de
-   puntos, modelos log-lineales, regresión, respuesta múltiple, evolución temporal y
+   puntos, modelos log-lineales, regresión, incidencias, evolución temporal y
    trayectorias (ecuaciones estructurales), todo con
    [netCoin](https://CRAN.R-project.org/package=netCoin).
 4. **Informes.** Diapositivas o informes con los resultados, en lienzo libre o por
