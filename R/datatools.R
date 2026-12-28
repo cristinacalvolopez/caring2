@@ -135,7 +135,8 @@ dedupe_rows <- function(d, by = NULL) {
 
 reverse_var <- function(x, min = NULL, max = NULL) {
   if (is.factor(x)) {
-    out <- factor(as.character(x), levels = rev(levels(x)), ordered = is.ordered(x))
+    nr <- no_respuesta(levels(x))                  # NS/NC, No procede…: no son parte de la escala, se quedan al final
+    out <- factor(as.character(x), levels = c(rev(levels(x)[!nr]), levels(x)[nr]), ordered = is.ordered(x))
     codes <- attr(x, "codes", exact = TRUE)
     if (length(codes)) attr(out, "codes") <- codes
     return(out)
@@ -147,16 +148,14 @@ reverse_var <- function(x, min = NULL, max = NULL) {
 
 # Índices y alfa de Cronbach -------------------------------------------------------------------
 
-# Matriz numérica de los ítems (las categóricas se puntúan por su posición: 1, 2, 3…).
-items_matrix <- function(d, vars) {
-  for (v in vars) need_var(d, v)
-  m <- vapply(vars, function(v) {
-    x <- d[[v]]
-    if (is.factor(x)) as.numeric(as.integer(x))
-    else if (is.numeric(x)) as.numeric(x)
-    else stop(t_("La variable %s es de texto: no puede formar parte de un índice.", v))
-  }, numeric(nrow(d)))
-  matrix(m, nrow = nrow(d), dimnames = list(NULL, vars))
+# Matriz numérica de los ítems (las categóricas se puntúan por su posición entre las que son respuesta: 1, 2,
+# 3…; NS/NC, No procede… cuentan como perdidos). Ver escala_items() en R/escalas.R.
+items_matrix <- function(d, vars, reversed = character(), rescale = FALSE) {
+  for (v in vars) {
+    need_var(d, v)
+    if (!is.factor(d[[v]]) && !is.numeric(d[[v]])) stop(t_("La variable %s es de texto: no puede formar parte de un índice.", v))
+  }
+  escala_items(d, vars, invertidos = intersect(reversed, vars), igualar = isTRUE(rescale))
 }
 
 cronbach_alpha <- function(m) {
@@ -179,21 +178,92 @@ cronbach_alpha <- function(m) {
   list(alpha = a(m), n = nrow(m), items = items)
 }
 
+# Diagnóstico de una escala (matriz de ítems ya invertidos e igualados, como entran en el índice):
+#   alfa de Cronbach (y tipificado), omega de McDonald (modelo de un factor con lavaan), alfa ordinal
+#   (correlaciones policóricas; solo si todos los ítems tienen pocas categorías) y dimensiones (análisis
+#   paralelo: cuántos componentes superan a los de datos al azar; si son varios, qué ítems van con cada uno).
+escala_diagnostico <- function(m, omega = TRUE, ordinal = FALSE, dims = TRUE) {
+  a <- cronbach_alpha(m)
+  out <- list(alpha = a$alpha, n = a$n, items = a$items, k = ncol(m))
+  mc <- m[stats::complete.cases(m), , drop = FALSE]
+  if (ncol(mc) < 2 || nrow(mc) < 10) return(out)
+  ok <- apply(mc, 2, function(x) stats::var(x) > 0)
+  if (!all(ok)) return(out)
+  r <- stats::cor(mc)
+  rbar <- mean(r[upper.tri(r)])
+  out$alpha_tip <- ncol(mc) * rbar / (1 + (ncol(mc) - 1) * rbar)
+  df <- as.data.frame(mc); names(df) <- paste0("i", seq_len(ncol(mc)))
+  pocas <- all(apply(mc, 2, function(x) length(unique(x)) <= 10))
+  out$ordinal_posible <- pocas
+  rpol <- NULL
+  if (ordinal && pocas) {
+    rpol <- tryCatch(suppressWarnings(lavaan::lavCor(df, ordered = names(df))), error = function(e) NULL)
+    if (!is.null(rpol)) {
+      rpol <- unclass(rpol)
+      rb <- mean(rpol[upper.tri(rpol)])
+      out$alpha_ord <- ncol(mc) * rb / (1 + (ncol(mc) - 1) * rb)
+    }
+  }
+  if (dims && ncol(mc) >= 3) {
+    rr <- rpol %||% r
+    ev <- eigen(rr, symmetric = TRUE, only.values = TRUE)$values
+    semilla <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv())
+    on.exit(if (!is.null(semilla)) assign(".Random.seed", semilla, envir = globalenv()), add = TRUE)
+    set.seed(20261228)                              # el mismo resultado cada vez
+    azar <- replicate(30, eigen(stats::cor(matrix(stats::rnorm(nrow(mc) * ncol(mc)), ncol = ncol(mc))),
+                                symmetric = TRUE, only.values = TRUE)$values)
+    umbral <- apply(azar, 1, stats::quantile, 0.95)
+    nf <- 0
+    while (nf < length(ev) && ev[nf + 1] > umbral[nf + 1]) nf <- nf + 1
+    out$dims <- max(nf, 1)
+    out$var_1 <- ev[1] / sum(ev)
+    if (nf >= 2) {
+      v <- eigen(rr, symmetric = TRUE)$vectors[, seq_len(nf), drop = FALSE]
+      carg <- v %*% diag(sqrt(ev[seq_len(nf)]), nf)
+      rot <- unclass(stats::varimax(carg)$loadings)
+      out$grupos <- split(colnames(m), apply(abs(rot), 1, which.max))
+    }
+  }
+  # con varias dimensiones, un modelo de un factor no describe la escala: no hay omega
+  if (omega && ncol(mc) >= 3 && isTRUE((out$dims %||% 1) < 2)) {
+    modelo <- paste("f =~", paste(names(df), collapse = " + "))
+    fit <- tryCatch(suppressWarnings(lavaan::cfa(modelo, data = df, std.lv = TRUE,
+                                                 ordered = if (!is.null(rpol)) names(df))), error = function(e) NULL)
+    if (!is.null(fit) && isTRUE(lavaan::lavInspect(fit, "converged"))) {
+      est <- lavaan::standardizedSolution(fit)
+      lam <- est$est.std[est$op == "=~"]
+      if (sum(lam) < 0) lam <- -lam                 # el signo del factor es arbitrario
+      out$omega <- sum(lam)^2 / (sum(lam)^2 + sum(1 - lam^2))
+      out$cargas <- stats::setNames(lam, colnames(m))
+    }
+  }
+  out
+}
+
+# Frases para leer el diagnóstico
+escala_lectura <- function(dg) {
+  x <- character()
+  a <- dg$omega %||% dg$alpha
+  if (!is.null(dg$omega) && !is.na(dg$omega)) x <- c(x, t_("El omega de McDonald (%s) es la fiabilidad que hoy se recomienda: no supone, como el alfa, que todos los ítems pesen lo mismo.", fmt_num(dg$omega, 2)))
+  if (!is.na(a %||% NA) && a > 0.95) x <- c(x, t_("Una fiabilidad tan alta (más de 0,95) suele indicar ítems redundantes, que preguntan casi lo mismo."))
+  if (!is.na(dg$alpha %||% NA) && (dg$k %||% 0) >= 10) x <- c(x, t_("Con muchos ítems el alfa sube aunque se relacionen poco entre sí: mírala junto a las correlaciones con el resto."))
+  if (isTRUE((dg$dims %||% 1) >= 2)) x <- c(x, t_("Los ítems parecen medir %s cosas distintas: quizá convenga hacer un índice para cada grupo. Por eso no se calcula el omega, que supone una sola.", dg$dims))
+  else if (!is.na(a %||% NA) && a < 0.5) x <- c(x, t_("Los ítems apenas se relacionan entre sí: así no forman una escala. Revisa si de verdad miden lo mismo o si alguno va en sentido contrario."))
+  else if (!is.null(dg$dims)) x <- c(x, t_("Los ítems parecen medir una sola cosa: el primer componente resume el %s de su variación.", fmt_pct(dg$var_1, 0)))
+  x
+}
+
 alpha_text <- function(a) {
   if (is.na(a)) return(t_("no se puede calcular"))
   paste0(fmt_num(a, 2), " (", t_(if (a >= 0.9) "excelente" else if (a >= 0.8) "buena" else if (a >= 0.7) "aceptable"
          else if (a >= 0.6) "dudosa" else "baja"), ")")
 }
 
-build_index <- function(d, vars, method = "mean", min_valid = NULL) {
-  m <- items_matrix(d, vars)
-  k <- ncol(m)
-  min_valid <- min_valid %||% ceiling(k / 2)
-  validos <- rowSums(!is.na(m))
-  media <- rowMeans(m, na.rm = TRUE)
-  out <- if (method == "sum") media * k else media          # suma prorrateada si falta algún ítem
-  out[validos < min_valid] <- NA
-  out
+# El índice: `method` mean, sum, pomp (de 0 a 100) o z (tipificado); pomp iguala siempre las escalas de los ítems.
+build_index <- function(d, vars, method = "mean", min_valid = NULL, reversed = character(), rescale = FALSE) {
+  method <- if (method %in% c("mean", "sum", "pomp", "z")) method else "mean"
+  m <- items_matrix(d, vars, reversed, rescale || method == "pomp")
+  indice_escala(m, method, min_valid %||% ceiling(ncol(m) / 2))
 }
 
 # Unir archivos --------------------------------------------------------------------------------

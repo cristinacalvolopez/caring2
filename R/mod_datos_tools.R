@@ -17,7 +17,7 @@ datos_tools_menu <- function(ns) {
       tags$li(actionLink(ns("t_missing_many"), t_("Asignar perdidos en variables"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_nalabel_many"), t_("Dar nombre a los perdidos (NS/NC)"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_reverse"), t_("Invertir escalas"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_index"), t_("Crear un índice (alfa de Cronbach)"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_index"), t_("Crear un índice (escala)"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Fusionar"))),
       tags$li(actionLink(ns("t_merge"), t_("Unir otro archivo (casos o variables)"), class = "dropdown-item")),
@@ -393,44 +393,159 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     if (ctx$add_step(list(op = "reverse", vars = vs, replace = isTRUE(input$rev_replace), suffix = "_inv", limits = lim))) removeModal()
   })
 
-  # Índices ------------------------------------------------------------------------------------
+  # Índices (escalas) ----------------------------------------------------------------------------
+  # Una ventana con tres pestañas: los ítems (sentido, escala y categorías que quedan fuera), el diagnóstico
+  # (alfa, omega, alfa ordinal y dimensiones) y el cálculo, con una vista previa del resultado.
   observeEvent(input$t_index, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = t_("Crear un índice"), size = "l", easyClose = TRUE,
-      p(class = "c-hint", t_("Resume varias preguntas sobre lo mismo en una sola puntuación (media o suma). "),
-        t_("El alfa de Cronbach indica si los ítems miden de forma coherente lo mismo (a partir de 0,70 se considera aceptable).")),
-      selector_vars("ix_vars", t_("Ítems del índice"), "scale", t_("Elige dos o más variables")),
-      group_adder_ui(ns("ix_vars_grp"), data()),
-      uiOutput(ns("ix_alpha")),
-      div(class = "row g-2",
-        div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), placeholder = "indice_confianza")),
-        div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), placeholder = t_("Índice de confianza institucional")))),
-      div(class = "row g-2",
-        div(class = "col-md-6", radioButtons(ns("ix_method"), t_("Cálculo"), t_n(c("Media de los ítems" = "mean", "Suma de los ítems" = "sum")), inline = TRUE)),
-        div(class = "col-md-6", numericInput(ns("ix_min"), t_("Ítems respondidos como mínimo"), value = NA, min = 1))),
+    showModal(modalDialog(title = t_("Crear un índice (escala)"), size = "xl", easyClose = TRUE,
+      p(class = "c-hint", t_("Resume varias preguntas sobre lo mismo en una sola puntuación. Elige los ítems, revisa si miden de forma coherente lo mismo y decide cómo se calcula.")),
+      tabsetPanel(id = ns("ix_tab"), type = "pills",
+        tabPanel(t_("1 · Ítems"), value = "items", div(class = "pt-3",
+          selector_vars("ix_vars", t_("Ítems del índice"), "scale", t_("Elige dos o más variables")),
+          group_adder_ui(ns("ix_vars_grp"), data()),
+          uiOutput(ns("ix_items")))),
+        tabPanel(t_("2 · Diagnóstico"), value = "diag", div(class = "pt-3",
+          div(class = "d-flex flex-wrap column-gap-4",
+            checkboxInput(ns("ix_omega"), t_("Omega de McDonald"), TRUE),
+            checkboxInput(ns("ix_dims"), t_("Comprobar si miden una sola cosa (análisis paralelo)"), TRUE),
+            checkboxInput(ns("ix_ordinal"), t_("Alfa ordinal (ítems tipo Likert, correlaciones policóricas)"), FALSE)),
+          uiOutput(ns("ix_diag")))),
+        tabPanel(t_("3 · Cálculo y resultado"), value = "calc", div(class = "pt-3",
+          div(class = "row g-2",
+            div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), placeholder = "indice_confianza")),
+            div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), placeholder = t_("Índice de confianza institucional")))),
+          radioButtons(ns("ix_method"), t_("Cálculo"), inline = TRUE, t_n(c(
+            "Media de los ítems" = "mean", "Suma de los ítems" = "sum", "De 0 a 100" = "pomp", "Tipificado (media 0, desviación 1)" = "z"))),
+          uiOutput(ns("ix_method_hint")),
+          div(class = "row g-2",
+            div(class = "col-md-6", checkboxInput(ns("ix_rescale"), t_("Igualar las escalas de los ítems (cada uno de 0 a 1 antes de combinarlos)"), FALSE)),
+            div(class = "col-md-6", numericInput(ns("ix_min"), t_("Ítems respondidos como mínimo"), value = NA, min = 1))),
+          uiOutput(ns("ix_preview")),
+          plotOutput(ns("ix_hist"), height = "170px")))),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ix_ok"), t_("Crear índice"), class = "btn-primary"))))
   })
-  output$ix_alpha <- renderUI({
-    d <- data(); vs <- intersect(input$ix_vars, names(d))
-    if (length(vs) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems para ver el alfa de Cronbach.")))
-    a <- tryCatch(cronbach_alpha(items_matrix(d, vs)), error = function(e) e)
-    if (inherits(a, "error")) return(div(class = "c-msg-error", error_es(a)))
-    neg <- a$items$item[!is.na(a$items$r_item_total) & a$items$r_item_total < 0]
-    tab <- data.frame(Ítem = vapply(a$items$item, function(v) var_label(d, v), ""),
-                      `Correlación con el resto` = fmt_num(a$items$r_item_total, 2),
-                      `Alfa si se quita` = fmt_num(a$items$alpha_sin, 2), check.names = FALSE)
+  ix_vs <- reactive(intersect(input$ix_vars, names(data())))
+  ix_info <- reactive({                       # escala de cada ítem y categorías que no cuentan
+    d <- data()
+    lapply(stats::setNames(ix_vs(), ix_vs()), function(v) {
+      x <- d[[v]]; it <- puntuar_item(x)
+      list(rango = it$rango, fuera = if (is.factor(x)) levels(x)[no_respuesta(levels(x))] else character(),
+           n_fuera = if (is.factor(x)) sum(no_respuesta(as.character(x)), na.rm = TRUE) else 0L)
+    })
+  })
+  ix_distintas <- reactive({
+    r <- lapply(ix_info(), `[[`, "rango")
+    length(r) >= 2 && length(unique(lapply(r, function(x) round(x, 6)))) > 1
+  })
+  observeEvent(ix_vs(), {
+    updateCheckboxInput(session, "ix_rescale", value = ix_distintas())
+    updateCheckboxGroupInput(session, "ix_rev", selected = intersect(isolate(input$ix_rev), ix_vs()))
+  }, ignoreInit = TRUE)
+  ix_rev <- reactive(intersect(input$ix_rev %||% character(), ix_vs()))
+  ix_rescale <- reactive(isTRUE(input$ix_rescale) || identical(input$ix_method, "pomp"))
+  output$ix_items <- renderUI({
+    d <- data(); vs <- ix_vs()
+    if (length(vs) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems.")))
+    inf <- ix_info()
+    escala <- function(v) {
+      r <- inf[[v]]$rango
+      if (is.factor(d[[v]])) t_("%s categorías (%s … %s)", r[2], levels(d[[v]])[!no_respuesta(levels(d[[v]]))][1],
+                                utils::tail(levels(d[[v]])[!no_respuesta(levels(d[[v]]))], 1))
+      else t_("de %s a %s", fmt_num(r[1], if (all(r == round(r))) 0 else 2), fmt_num(r[2], if (all(r == round(r))) 0 else 2))
+    }
+    tab <- data.frame(check.names = FALSE,
+      `Ítem` = vapply(vs, function(v) var_label(d, v), ""),
+      Escala = vapply(vs, escala, ""),
+      `No cuentan (perdidos)` = vapply(vs, function(v) if (length(inf[[v]]$fuera))
+        paste0(paste(inf[[v]]$fuera, collapse = ", "), " (", fmt_int(inf[[v]]$n_fuera), ")") else "—", ""))
+    names(tab) <- t_(names(tab))
     tagList(
-      div(class = "c-stats mb-2", tags$strong(t_("Alfa de Cronbach: "), alpha_text(a$alpha)), " · ", fmt_int(a$n), t_(" casos con todos los ítems.")),
-      if (length(neg)) div(class = "c-msg-warn mb-2", paste0(t_("Estos ítems van en sentido contrario al resto: "), paste(neg, collapse = ", "),
-                           t_(". Inviértelos antes (Herramientas → Invertir escalas)."))),
-      div(style = "overflow-x:auto", html_table(tab)))
+      div(style = "overflow-x:auto", html_table(tab)),
+      if (any(lengths(lapply(inf, `[[`, "fuera")))) p(class = "c-hint", t_("Las categorías de no respuesta (NS/NC, No sabe, No procede…) no forman parte de la escala: cuentan como perdidos.")),
+      if (ix_distintas()) div(class = "c-msg-warn mb-2", t_("Los ítems no tienen la misma escala: se igualan (cada uno de 0 a 1) para que todos pesen lo mismo. Puedes cambiarlo en «3 · Cálculo y resultado».")),
+      checkboxGroupInput(ns("ix_rev"), t_("Ítems que van en sentido contrario (se invierten dentro del índice)"), inline = TRUE,
+        choiceNames = unname(vapply(vs, function(v) var_label(d, v), "")), choiceValues = vs,
+        selected = intersect(isolate(input$ix_rev), vs)))
+  })
+  ix_m <- reactive({ vs <- ix_vs(); req(length(vs) >= 2); items_matrix(data(), vs, ix_rev(), ix_rescale()) })
+  ix_dg <- reactive(escala_diagnostico(ix_m(), omega = isTRUE(input$ix_omega), ordinal = isTRUE(input$ix_ordinal),
+                                       dims = isTRUE(input$ix_dims)))
+  output$ix_diag <- renderUI({
+    d <- data(); vs <- ix_vs()
+    if (length(vs) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems en «1 · Ítems».")))
+    dg <- tryCatch(ix_dg(), error = function(e) e)
+    if (inherits(dg, "error")) return(div(class = "c-msg-error", error_es(dg)))
+    if (is.null(dg$items)) return(p(class = "c-hint", t_("No hay casos suficientes con todos los ítems para el diagnóstico.")))
+    neg <- dg$items$item[!is.na(dg$items$r_item_total) & dg$items$r_item_total < 0]
+    cifras <- c(t_("Alfa de Cronbach: %s", alpha_text(dg$alpha)),
+                if (!is.null(dg$omega)) t_("Omega de McDonald: %s", alpha_text(dg$omega)),
+                if (!is.null(dg$alpha_ord)) t_("Alfa ordinal: %s", alpha_text(dg$alpha_ord)),
+                t_("%s casos con todos los ítems", fmt_int(dg$n)))
+    tab <- data.frame(check.names = FALSE,
+      `Ítem` = vapply(dg$items$item, function(v) var_label(d, v), ""),
+      `Correlación con el resto` = fmt_num(dg$items$r_item_total, 2),
+      `Alfa si se quita` = fmt_num(dg$items$alpha_sin, 2))
+    if (!is.null(dg$cargas)) tab[[t_("Carga en el factor")]] <- fmt_num(unname(dg$cargas[dg$items$item]), 2)
+    names(tab)[1:3] <- t_(names(tab)[1:3])
+    tagList(
+      div(class = "c-stats mb-2", tags$strong(paste(cifras, collapse = " · "))),
+      if (isTRUE(input$ix_ordinal) && !isTRUE(dg$ordinal_posible))
+        p(class = "c-hint", t_("El alfa ordinal solo se calcula si todos los ítems tienen 10 valores distintos o menos.")),
+      if (length(neg)) div(class = "c-msg-warn mb-2",
+        t_("Estos ítems van en sentido contrario al resto: %s.", paste(vapply(neg, function(v) var_label(d, v), ""), collapse = ", ")), " ",
+        actionLink(ns("ix_auto_rev"), t_("Invertirlos dentro del índice"))),
+      if (length(dg$grupos)) div(class = "c-msg-warn mb-2", t_("Grupos de ítems que van juntos:"),
+        tags$ul(class = "mb-0", lapply(dg$grupos, function(g) tags$li(paste(vapply(g, function(v) var_label(d, v), ""), collapse = ", "))))),
+      tags$ul(class = "small-2", lapply(escala_lectura(dg), tags$li)),
+      div(style = "overflow-x:auto", html_table(tab)),
+      p(class = "c-hint", t_("Fiabilidad: a partir de 0,70 se considera aceptable; 0,80, buena, y 0,90, excelente.")))
+  })
+  observeEvent(input$ix_auto_rev, {
+    dg <- tryCatch(ix_dg(), error = function(e) NULL); req(dg$items)
+    neg <- dg$items$item[!is.na(dg$items$r_item_total) & dg$items$r_item_total < 0]
+    # los que ya estaban invertidos y salen al revés vuelven a su sentido
+    nuevo <- union(setdiff(ix_rev(), neg), setdiff(neg, ix_rev()))
+    updateCheckboxGroupInput(session, "ix_rev", selected = nuevo)
+  })
+  output$ix_method_hint <- renderUI(p(class = "c-hint", t_(switch(input$ix_method %||% "mean",
+    sum = "La suma se prorratea si a un caso le falta algún ítem (media × número de ítems).",
+    pomp = "0 es la puntuación más baja posible y 100 la más alta: cómodo para comparar índices de escalas distintas.",
+    z = "Cada caso, en desviaciones respecto a la media de la muestra (sin ponderar): por encima o por debajo de la media.",
+    "La media conserva la escala de los ítems (por ejemplo, de 1 a 5)."))))
+  ix_valor <- reactive({
+    vs <- ix_vs(); req(length(vs) >= 2)
+    mv <- input$ix_min
+    build_index(data(), vs, input$ix_method %||% "mean", if (!is.null(mv) && !is.na(mv)) as.integer(mv), ix_rev(), ix_rescale())
+  })
+  output$ix_preview <- renderUI({
+    if (length(ix_vs()) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems en «1 · Ítems».")))
+    x <- tryCatch(ix_valor(), error = function(e) e)
+    if (inherits(x, "error")) return(div(class = "c-msg-error", error_es(x)))
+    ok <- !is.na(x)
+    if (!any(ok)) return(div(class = "c-msg-warn", t_("Ningún caso tiene respondidos suficientes ítems.")))
+    div(class = "c-stats", t_("Tendrán índice %s de %s casos (%s). Media %s · desviación %s · de %s a %s.",
+      fmt_int(sum(ok)), fmt_int(length(x)), fmt_pct(mean(ok)), fmt_num(mean(x[ok]), 2), fmt_num(stats::sd(x[ok]), 2),
+      fmt_num(min(x[ok]), 2), fmt_num(max(x[ok]), 2)))
+  })
+  output$ix_hist <- renderPlot({
+    x <- tryCatch(ix_valor(), error = function(e) NULL); req(x, any(!is.na(x)))
+    op <- graphics::par(mar = c(3, 3, 0.5, 0.5), mgp = c(1.8, 0.6, 0), cex = 0.85); on.exit(graphics::par(op))
+    graphics::hist(x, breaks = min(30, max(5, length(unique(stats::na.omit(x))))), main = NULL, col = "#236CDB",
+                   border = "white", xlab = t_("Índice"), ylab = t_("Casos"))
   })
   observeEvent(input$ix_ok, {
     vs <- input$ix_vars
+    if (length(vs) < 2) return(showNotification(t_("Un índice necesita al menos dos variables."), type = "error"))
     nm <- trimws(input$ix_name %||% "")
+    if (!nzchar(nm)) {
+      updateTabsetPanel(session, "ix_tab", selected = "calc")
+      return(showNotification(t_("Escribe el nombre del índice."), type = "error"))
+    }
     mv <- input$ix_min
-    step <- list(op = "index", to = nm, vars = vs, method = input$ix_method %||% "mean",
-                 min_valid = if (!is.null(mv) && !is.na(mv)) as.integer(mv), label = trimws(input$ix_label %||% ""))
+    step <- compact(list(op = "index", to = nm, vars = vs, method = input$ix_method %||% "mean",
+                 min_valid = if (!is.null(mv) && !is.na(mv)) as.integer(mv), label = trimws(input$ix_label %||% ""),
+                 reversed = if (length(ix_rev())) ix_rev(), rescale = if (ix_rescale() && !identical(input$ix_method, "pomp")) TRUE))
     if (ctx$add_step(step)) { removeModal(); sel(nm) }
   })
 

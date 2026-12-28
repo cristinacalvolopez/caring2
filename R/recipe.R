@@ -67,7 +67,7 @@ apply_step <- function(d, s, dir = NULL) {
     index = {
       valid_new_name(d, s$to)
       if (length(s$vars) < 2) stop(t_("Un índice necesita al menos dos variables."))
-      x <- build_index(d, s$vars, s$method %||% "mean", s$min_valid)
+      x <- build_index(d, s$vars, s$method %||% "mean", s$min_valid, unlist(s$reversed), isTRUE(s$rescale))
       attr(x, "label") <- if (nzchar(s$label %||% "")) s$label else paste("Índice:", paste(s$vars, collapse = ", "))
       d[[s$to]] <- x
       d
@@ -469,7 +469,11 @@ step_label <- function(s) {
     dedupe = if (length(s$by)) t_("Quitar casos con %s repetido", paste(s$by, collapse = ", ")) else t_("Quitar casos repetidos"),
     reverse = paste0(t_("Invertir %s", paste(s$vars, collapse = ", ")), if (isTRUE(s$replace)) "" else paste0(" → ", paste0(s$vars, s$suffix %||% "_inv", collapse = ", "))),
     recode_many = t_("Recodificar %s (%s grupos) → %s", nv(length(s$vars)), length(s$groups), paste0(s$vars, s$suffix %||% "_r", collapse = ", ")),
-    index = t_("Crear índice %s (%s de %s)", s$to, if (identical(s$method, "sum")) t_("suma") else t_("media"), nv(length(s$vars))),
+    index = paste0(t_("Crear índice %s (%s de %s)", s$to,
+                      t_(switch(s$method %||% "mean", sum = "suma", pomp = "de 0 a 100", z = "tipificado", "media")),
+                      nv(length(s$vars))),
+                   if (length(unlist(s$reversed))) t_("; invertidos: %s", paste(unlist(s$reversed), collapse = ", ")),
+                   if (isTRUE(s$rescale) && !identical(s$method, "pomp")) t_("; escalas igualadas")),
     append = t_("Añadir casos de %s", s$source %||% t_("otro archivo")),
     join = t_("Añadir %s de %s (clave %s)", nv(length(s$vars)), s$source %||% t_("otro archivo"), paste(s$by, collapse = ", ")),
     labels = t_("Poner etiqueta a %s", nv(length(s$labels))),
@@ -535,24 +539,35 @@ type_code <- function(type, destino, sangria = "") {
     stop(t_("Tipo desconocido: %s", type))))
 }
 
+# Definición de una función de base (R/escalas.R) para copiarla en el script
+codigo_funcion <- function(nombre) paste0(nombre, " <- ", paste(deparse(utils::removeSource(get(nombre))), collapse = "\n"))
+
 step_code <- function(s) {
   switch(s$op,
     rename = paste0("names(datos)[names(datos) == ", q(s$var), "] <- ", q(s$to)),
     label = paste0("attr(", col(s$var), ", \"label\") <- ", q(s$label)),
     dedupe = if (length(s$by)) paste0("datos <- datos[!duplicated(datos[", qv(s$by), "]), ]")
              else "datos <- datos[!duplicated(datos), ]",
-    reverse = vapply(s$vars, function(v) {
-      to <- if (isTRUE(s$replace)) v else paste0(v, s$suffix %||% "_inv")
-      lim <- s$limits[[v]]
-      if (!is.null(lim)) paste0(col(to), " <- (", lim$min, " + ", lim$max, ") - ", col(v))
-      else paste0(col(to), " <- factor(", col(v), ", levels = rev(levels(", col(v), ")))")
-    }, ""),
+    reverse = c(if (length(setdiff(s$vars, names(s$limits %||% list())))) codigo_funcion("no_respuesta"),   # categóricas
+      vapply(s$vars, function(v) {
+        to <- if (isTRUE(s$replace)) v else paste0(v, s$suffix %||% "_inv")
+        lim <- s$limits[[v]]
+        if (!is.null(lim)) paste0(col(to), " <- (", lim$min, " + ", lim$max, ") - ", col(v))
+        else paste0("nr <- no_respuesta(levels(", col(v), "))   # NS/NC, No procede…: al final\n",
+                    col(to), " <- factor(", col(v), ", levels = c(rev(levels(", col(v), ")[!nr]), levels(", col(v), ")[nr]))")
+      }, "", USE.NAMES = FALSE)),
     recode_many = unlist(lapply(s$vars, function(v) step_code(list(op = "recode", var = v, to = paste0(v, s$suffix %||% "_r"),
                                                                     groups = s$groups, others = s$others)))),
-    index = c(paste0("items <- sapply(datos[", qv(s$vars), "], as.numeric)   # categóricas: 1, 2, 3…"),
-              paste0("validos <- rowSums(!is.na(items))"),
-              paste0(col(s$to), " <- ifelse(validos >= ", s$min_valid %||% ceiling(length(s$vars) / 2), ", rowMeans(items, na.rm = TRUE)",
-                     if (identical(s$method, "sum")) paste0(" * ", length(s$vars)) else "", ", NA)")),
+    index = {
+      metodo <- if ((s$method %||% "mean") %in% c("mean", "sum", "pomp", "z")) s$method %||% "mean" else "mean"
+      c(vapply(c("no_respuesta", "puntuar_item", "escala_items", "indice_escala"), codigo_funcion, ""),
+        "# categóricas: 1, 2, 3… según su orden; NS/NC, No procede… cuentan como perdidos",
+        paste0("items <- escala_items(datos, ", qv(s$vars),
+               if (length(unlist(s$reversed))) paste0(", invertidos = ", qv(unlist(s$reversed))),
+               if (isTRUE(s$rescale) || metodo == "pomp") ", igualar = TRUE", ")"),
+        paste0(col(s$to), " <- indice_escala(items, ", q(metodo), ", minimo = ",
+               s$min_valid %||% ceiling(length(s$vars) / 2), ")"))
+    },
     append = c(paste0("otro <- caring2::read_any(", q(s$source %||% s$file), ")"),
                "datos <- as.data.frame(data.table::rbindlist(list(datos, otro), fill = TRUE))"),
     join = c(paste0("otro <- caring2::read_any(", q(s$source %||% s$file), ")"),
