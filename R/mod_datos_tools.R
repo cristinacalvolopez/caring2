@@ -682,7 +682,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     req(b)
     d <- data()
     comunes <- intersect(names(d), names(b))
-    claves <- comunes[vapply(comunes, function(v) !anyDuplicated(stats::na.omit(as.character(b[[v]]))), logical(1))]
+    claves <- comunes[vapply(comunes, function(v) !anyDuplicated(stats::na.omit(clave_union(b[[v]]))), logical(1))]
     tagList(
       div(class = "c-stats mb-2", tags$strong(merge_state$source), ": ", fmt_int(nrow(b)), t_(" casos · "), ncol(b), t_(" variables · "),
           length(comunes), t_(" con el mismo nombre que en este proyecto.")),
@@ -712,7 +712,11 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   output$mg_match <- renderUI({
     b <- merge_state$data; d <- data()
     req(b, input$mg_by %in% names(d), input$mg_by_other %in% names(b))
-    hit <- sum(as.character(d[[input$mg_by]]) %in% as.character(b[[input$mg_by_other]]))
+    kb <- clave_union(b[[input$mg_by_other]])
+    rep_b <- unique(kb[!is.na(kb) & duplicated(kb)])
+    if (length(rep_b)) return(div(class = "c-msg-error", t_("«%s» se repite en el otro archivo (%s…): así no se sabe con qué caso emparejar. Elige otro identificador.",
+                                                             input$mg_by_other, paste(utils::head(rep_b, 3), collapse = ", "))))
+    hit <- sum(clave_union(d[[input$mg_by]]) %in% kb[!is.na(kb)])
     cls <- if (hit == 0) "c-msg-error" else if (hit < nrow(d)) "c-msg-warn" else "c-stats"
     div(class = cls, paste0(fmt_int(hit), t_(" de "), fmt_int(nrow(d)), t_(" casos encuentran pareja en el otro archivo"),
         if (hit < nrow(d) && hit > 0) t_(" (los demás quedarán vacíos en las variables nuevas)"), "."))

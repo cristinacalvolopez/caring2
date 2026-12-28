@@ -66,3 +66,37 @@ indice_escala <- function(items, metodo = "mean", minimo = ceiling(ncol(items) /
   if (metodo == "z") return((media - mean(media, na.rm = TRUE)) / stats::sd(media, na.rm = TRUE))
   media
 }
+
+# Cambiar el tipo -------------------------------------------------------------------------------------------
+# Categórica → numérica: si las etiquetas son números, esos números; si no, los códigos originales del archivo
+# (SPSS, Stata: «NS/NC» = 99 sigue siendo 99); y si no hay códigos, la posición (1, 2, 3…).
+a_numero <- function(x) {
+  if (!is.factor(x)) return(suppressWarnings(as.numeric(x)))
+  n <- suppressWarnings(as.numeric(as.character(x)))
+  if (all(is.na(n) == is.na(x))) return(n)
+  codigos <- attr(x, "codes", exact = TRUE)
+  if (length(codigos)) {
+    n <- suppressWarnings(as.numeric(codigos[as.character(x)]))
+    if (all(is.na(n) == is.na(x))) { attr(n, "codes") <- codigos; return(n) }
+  }
+  as.numeric(x)
+}
+
+# Numérica (o texto) → categórica: una categoría por valor, con la etiqueta de valor si la tiene (1 → «Izquierda»)
+a_categoria <- function(x, ordenada = FALSE) {
+  codigos <- attr(x, "codes", exact = TRUE)
+  if (is.factor(x)) {
+    out <- factor(as.character(x), levels = levels(x), ordered = ordenada)
+  } else {
+    niveles <- sort(unique(x[!is.na(x)]))
+    etiquetas <- as.character(niveles)
+    if (length(codigos) && is.numeric(x)) {
+      m <- match(niveles, suppressWarnings(as.numeric(codigos)))
+      etiquetas[!is.na(m)] <- names(codigos)[m[!is.na(m)]]
+      codigos <- stats::setNames(as.character(niveles), etiquetas)
+    }
+    out <- factor(x, levels = niveles, labels = etiquetas, ordered = ordenada)
+  }
+  if (length(codigos)) attr(out, "codes") <- codigos
+  out
+}

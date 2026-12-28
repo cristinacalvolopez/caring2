@@ -297,23 +297,13 @@ tramo_labels <- function(br) {
 
 convert_type <- function(x, type) {
   switch(type,
-    "categórica" = factor(if (is.factor(x)) as.character(x) else x,
-                          levels = if (is.factor(x)) levels(x) else sort(unique(stats::na.omit(x)))),
-    "ordinal" = factor(if (is.factor(x)) as.character(x) else x,
-                       levels = if (is.factor(x)) levels(x) else sort(unique(stats::na.omit(x))), ordered = TRUE),
-    "numérica" = {
-      if (is.factor(x)) {
-        n <- suppressWarnings(as.numeric(as.character(x)))
-        if (all(is.na(n) == is.na(x))) n else as.numeric(x)
-      } else suppressWarnings(as.numeric(x))
-    },
+    "categórica" = a_categoria(x),
+    "ordinal" = a_categoria(x, ordenada = TRUE),
+    "numérica" = a_numero(x),
     "texto" = as.character(x),
     stop(t_("Tipo desconocido: %s", type))
   )
 }
-
-# Variables que, al pasarlas a `type`, perderían valores (casos que dejan de tener dato).
-# Solo pasa al convertir a numérica algo que no son números; sirve para avisar antes de cambiar el tipo.
 type_losses <- function(d, vars, type) {
   vars[vapply(vars, function(v) {
     new <- tryCatch(convert_type(d[[v]], type), error = function(e) NULL)
@@ -528,14 +518,15 @@ qv <- function(x) paste0("c(", paste(vapply(x, q, ""), collapse = ", "), ")")
 col <- function(v) paste0("datos[[", q(v), "]]")
 
 # Código de R que convierte `x` al tipo pedido y lo guarda en `destino`: hace lo mismo que convert_type().
+# Las funciones que usa el cambio de tipo, para copiarlas una vez al principio del paso
+type_defs <- function(type) switch(type, "categórica" = , "ordinal" = codigo_funcion("a_categoria"),
+                                   "numérica" = codigo_funcion("a_numero"), NULL)
 type_code <- function(type, destino, sangria = "") {
-  niveles <- "niveles <- if (is.factor(x)) levels(x) else sort(unique(na.omit(x)))"
   paste0(sangria, switch(type,
-    "categórica" = c(niveles, paste0(destino, " <- factor(as.character(x), levels = as.character(niveles))")),
-    "ordinal" = c(niveles, paste0(destino, " <- factor(as.character(x), levels = as.character(niveles), ordered = TRUE)")),
-    # una categórica con números en las etiquetas pasa a esos números; si no, a sus códigos (1, 2…)
-    "numérica" = c("n <- if (is.factor(x)) suppressWarnings(as.numeric(as.character(x)))",
-                   paste0(destino, " <- if (!is.factor(x)) suppressWarnings(as.numeric(x)) else if (all(is.na(n) == is.na(x))) n else as.numeric(x)")),
+    "categórica" = paste0(destino, " <- a_categoria(x)"),
+    "ordinal" = paste0(destino, " <- a_categoria(x, ordenada = TRUE)"),
+    # una categórica con números en las etiquetas pasa a esos números; si no, a sus códigos del archivo
+    "numérica" = paste0(destino, " <- a_numero(x)"),
     "texto" = paste0(destino, " <- as.character(x)"),
     stop(t_("Tipo desconocido: %s", type))))
 }
@@ -576,10 +567,23 @@ step_code <- function(s) {
                s$min_valid %||% ceiling(length(s$vars) / 2), ")"))
     },
     append = c(paste0("otro <- caring2::read_any(", q(s$source %||% s$file), ")"),
-               "datos <- as.data.frame(data.table::rbindlist(list(datos, otro), fill = TRUE))"),
-    join = c(paste0("otro <- caring2::read_any(", q(s$source %||% s$file), ")"),
-             paste0("datos <- merge(datos, otro[c(", q(s$by_other %||% s$by), ", ", paste(vapply(s$vars, q, ""), collapse = ", "), ")], by.x = ",
-                    q(s$by), ", by.y = ", q(s$by_other %||% s$by), ", all.x = TRUE, sort = FALSE)")),
+               if (!is.null(s$origin) && nzchar(s$origin))
+                 paste0("origen <- factor(rep(", qv(s$labels %||% c("Original", "Añadido")), ", c(nrow(datos), nrow(otro))), levels = ",
+                        qv(s$labels %||% c("Original", "Añadido")), ")"),
+               "datos <- as.data.frame(data.table::rbindlist(list(datos, otro), fill = TRUE))",
+               if (!is.null(s$origin) && nzchar(s$origin)) paste0(col(s$origin), " <- origen")),
+    join = {
+      nombres <- character()                        # las que ya existen se llaman como en la aplicación: _2
+      for (v in setdiff(unlist(s$vars), s$by_other %||% s$by)) nombres[v] <- v
+      c(codigo_funcion("clave_union"),
+        paste0("otro <- caring2::read_any(", q(s$source %||% s$file), ")"),
+        "# cada caso, con su pareja del otro archivo por el identificador (los que no la tienen quedan vacíos)",
+        paste0("fila <- match(clave_union(", col(s$by), "), clave_union(otro[[", q(s$by_other %||% s$by), "]]))"),
+        paste0("for (v in ", qv(unname(nombres)), ") {"),
+        "  nuevo <- v; while (nuevo %in% names(datos)) nuevo <- paste0(nuevo, \"_2\")",
+        "  datos[[nuevo]] <- otro[[v]][fila]",
+        "}")
+    },
     labels = vapply(names(s$labels), function(v) paste0("attr(", col(v), ", \"label\") <- ", q(s$labels[[v]])), ""),
     catlabels = {
       m <- unlist(s$map)
@@ -619,8 +623,8 @@ step_code <- function(s) {
       paste0("  if (is.factor(datos[[v]])) datos[[v]] <- droplevels(replace(datos[[v]], datos[[v]] %in% ", qv(as.character(unlist(s$levels))), ", NA))"),
       paste0("  else if (is.numeric(datos[[v]])) datos[[v]][datos[[v]] %in% c(", paste(unlist(s$codes), collapse = ", "), ")] <- NA"),
       "}"),
-    type = c(paste0("x <- ", col(s$var)), type_code(s$type, col(s$var))),
-    type_many = c(paste0("for (v in ", qv(unlist(s$vars)), ") {"),
+    type = c(type_defs(s$type), paste0("x <- ", col(s$var)), type_code(s$type, col(s$var))),
+    type_many = c(type_defs(s$type), paste0("for (v in ", qv(unlist(s$vars)), ") {"),
       "  x <- datos[[v]]", type_code(s$type, "datos[[v]]", "  "), "}"),
     levels = paste0(col(s$var), " <- factor(", col(s$var), ", levels = ", qv(s$levels), ")"),
     compute = c(if (grepl("\\bntiles\\s*\\(", s$expr)) paste0("ntiles <- ", paste(deparse(utils::removeSource(ntiles)), collapse = "\n")),

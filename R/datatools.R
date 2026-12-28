@@ -369,14 +369,23 @@ bind_cases <- function(a, b, origin = NULL, origin_labels = c("Original", "Añad
 }
 
 # Añade a `a` variables de `b` emparejando casos por clave (se conservan todos los casos de a).
+# Identificador para emparejar casos (solo base: se copia en el script). Sin espacios a los lados y, si todo son
+# números, como número: «001», « 1 » y 1 son el mismo caso.
+clave_union <- function(x) {
+  s <- trimws(as.character(x)); s[!is.na(s) & s == ""] <- NA
+  n <- suppressWarnings(as.numeric(s))
+  if (all(is.na(s) | !is.na(n))) s[!is.na(n)] <- as.character(n[!is.na(n)])
+  s
+}
+
 join_vars <- function(a, b, by, by_other = by, vars = NULL) {
   need_var(a, by)
   if (!by_other %in% names(b)) stop(t_("La variable clave «%s» no está en el otro archivo.", by_other))
-  kb <- as.character(b[[by_other]])
+  kb <- clave_union(b[[by_other]])
   if (anyDuplicated(kb[!is.na(kb)])) stop(t_("La clave «%s» se repite en el otro archivo: cada caso debe aparecer una sola vez.", by_other))
   vars <- setdiff(vars %||% names(b), by_other)
   if (!length(vars)) stop(t_("Elige al menos una variable para añadir."))
-  idx <- match(as.character(a[[by]]), kb)
+  idx <- match(clave_union(a[[by]]), kb)
   if (all(is.na(idx))) stop(t_("Ningún caso coincide: revisa que las claves sean las mismas en los dos archivos."))
   for (v in vars) {
     nv <- v

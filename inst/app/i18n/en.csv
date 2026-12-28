@@ -2580,6 +2580,7 @@ An account has been created for you on caring2. Choose your password here (it ex
 "«%s» irá a la papelera. Podrás recuperarlo durante %s días desde «Papelera»; después se borrará del todo. Mientras esté allí, nadie podrá abrirlo.","“%s” will go to the trash. You can restore it for %s days from “Trash”; after that it will be permanently deleted. While it is there, no one can open it."
 "«%s» no tiene ningún dato.","“%s” has no data."
 "«%s» pesa %s MB y el máximo permitido es %s MB. Pide al equipo de administración que amplíe el límite.","“%s” is %s MB and the maximum allowed is %s MB. Ask the administration team to raise the limit."
+"«%s» se repite en el otro archivo (%s…): así no se sabe con qué caso emparejar. Elige otro identificador.","“%s” is repeated in the other file (%s…), so it is not clear which case to match. Choose another identifier."
 "«Marg.» es el nivel esperado de la dependiente en esa categoría; «M.Ef.», su diferencia con la base elegida (la media ponderada o la primera categoría de la variable, «vs.»); ","“Marg.” is the expected level of the dependent variable in that category; “M.Ef.”, its difference from the chosen base (the weighted mean or the first category of the variable, “vs.”); "
 "«Ninguno», «NS/NC» y la base por pregunta solo se aplican a los conjuntos de dicotomías.","“None”, “DK/NA” and the per-question base only apply to dichotomy sets."
 "«No procede») no fue preguntado: queda fuera del conjunto.","“Not applicable”) was not asked: they are left out of the set."
