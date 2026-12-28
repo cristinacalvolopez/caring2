@@ -150,13 +150,13 @@ test_that("el p máximo sale en las notas, la explicación y el código", {
 
 test_that("el panel Filtros tiene primero las relaciones y después los nodos, y se rellena según el tipo", {
   expect_equal(filtros_relaciones, c("pmax", "bonferroni", "hide_neg", "twotails"))
-  expect_equal(filtros_nodos, c("min_freq", "degree", "isolated", "maxn"))
+  expect_equal(filtros_nodos, c("min_freq", "degree", "isolated"))
   todos <- unlist(lapply(names(net_types), net_options))
   expect_false("signif" %in% todos)
   expect_true(all(c("pmax") %in% net_options("coincidencias")))
   expect_true(all(c("pmax", "hide_neg", "isolated") %in% net_options("regresion")))
   expect_false(any(c(filtros_relaciones, filtros_nodos) %in% net_options("evolucion")))
-  expect_equal(intersect(net_options("factorial"), c(filtros_relaciones, filtros_nodos)), "maxn")
+  expect_length(intersect(net_options("factorial"), c(filtros_relaciones, filtros_nodos)), 0)
 })
 
 test_that("el control del p máximo existe en la interfaz y llega a la receta", {

@@ -70,3 +70,26 @@ test_that("nube de puntos: las tablas largas se filtran por una o varias variabl
   expect_true(all(c(genero, region) %in% pv$scat_perfil$filtro(x$d, x$net, x$spec)))
   expect_null(pv$scat_contrib$filtro)
 })
+
+test_that("nube de puntos: biplot con etiquetas, solo las pedidas, y ajuste de cada categoría", {
+  sin <- nube("mca")
+  expect_length(sin$net$vectors, 0)                              # informes antiguos: sin biplot
+  x <- nube("mca", biplot_act = TRUE)
+  it <- x$net$vectors[[1]]$items
+  expect_setequal(unique(it$variable), vapply(x$spec$vars, function(v) var_label(x$d, v), "", USE.NAMES = FALSE))
+  todas <- nube("mca", biplot_act = TRUE, biplot_pas = TRUE)$net$vectors[[1]]$items
+  expect_gt(nrow(todas), nrow(it))
+  buenas <- nube("mca", biplot_act = TRUE, biplot_pas = TRUE, biplot_fit = TRUE)$net$vectors[[1]]$items
+  expect_true(all(buenas$fit >= 0.05))
+  expect_lt(nrow(buenas), nrow(todas))
+  # el ajuste de la tabla es el mismo que calcula netCoin para el biplot
+  t <- scat_categorias(x$d, x$net, x$spec)$tab
+  k <- match(paste(it$variable, it$category), paste(t$c1, t$c2))
+  expect_equal(t$c7[k], it$fit, tolerance = 1e-6)
+})
+
+test_that("nube de puntos: se sabe qué paquetes faltan para PAM y jerárquico", {
+  expect_equal(paquetes_que_faltan(c("pam", "hclust"), hay = function(p) p == "cluster"), c("fpc", "dendextend"))
+  expect_length(paquetes_que_faltan("kmeans"), 0)
+  expect_length(paquetes_que_faltan(character()), 0)
+})

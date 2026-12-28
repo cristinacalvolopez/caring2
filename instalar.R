@@ -25,7 +25,7 @@ paquetes <- c(
 )
 # Los usa netCoin en la nube de puntos: otros planos (t-SNE, UMAP, NMF) y conglomerados
 # PAM y jerárquico. Si no se instalan, caring2 funciona igual, sin esas opciones.
-opcionales <- c("Rtsne", "uwot", "NMF", "cluster")
+opcionales <- c("Rtsne", "uwot", "NMF", "cluster", "fpc", "dendextend")
 if (!servidor) {
   # solo para las pruebas automáticas
   paquetes <- c(paquetes, "testthat", "withr", "shinytest2", "writexl", "tibble")

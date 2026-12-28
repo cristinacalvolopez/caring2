@@ -5,6 +5,7 @@
 
 # Variables de los datos `d` que usa un paso (en sus campos, en los nombres de sus listas o en su fórmula)
 vars_paso <- function(s, d) {
+  if (identical(s$op, "scores")) return(intersect(as.character(unlist(c(s$by, s$requiere))), names(d)))   # lo demás son respuestas y valores
   textos <- function(x) {
     if (is.list(x)) c(names(x), unlist(lapply(x, textos), use.names = FALSE))
     else if (is.character(x)) c(x, names(x)) else names(x)

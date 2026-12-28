@@ -47,7 +47,7 @@ keep_label <- function(new, old, label = NULL) {
 ops_receta <- c("aggregate", "append", "catlabels", "cis", "compute", "cut", "dedupe", "drop", "filter", "hidden", "index", "join",
                 "label", "labels", "levels", "levels_copy", "lump", "missing", "missing_many", "mrset", "mrset_drop", "mrset_edit",
                 "mrset_hide", "mrset_merge", "mrset_opciones", "na_label", "na_label_many", "order", "recode", "recode_many",
-                "rename", "rename_many", "reverse", "type", "type_many", "vgroups", "weights")
+                "rename", "rename_many", "reverse", "scores", "type", "type_many", "vgroups", "weights")
 
 # Objetivos de un paso de pesos, comprobados: las variables existen y las categorías están en los datos
 objetivos_pesos <- function(d, objetivos) {
@@ -67,6 +67,7 @@ objetivos_pesos <- function(d, objetivos) {
 apply_step <- function(d, s, dir = NULL) {
   switch(s$op,
     dedupe = dedupe_rows(d, s$by),
+    scores = aplicar_puntuaciones(d, s),
     reverse = {
       for (v in s$vars) {
         need_var(d, v)
@@ -572,6 +573,7 @@ step_label <- function(s) {
               if (length(s$relabel)) t_(if (length(s$relabel) == 1) "%s opción renombrada" else "%s opciones renombradas", length(s$relabel)),
               if (length(s$order)) t_("orden de las opciones")), collapse = ", ")),
     mrset_hide = t_(if (isTRUE(s$hidden)) "Ocultar el conjunto «%s»" else "Mostrar el conjunto «%s»", s$name),
+    scores = t_("Guardar de la nube de puntos: %s", lista(vapply(s$vars, function(v) v$to, ""))),
     cis = t_("Armonizar las variables sociodemográficas del CIS (estudio %s)", s$estudio),
     rename_many = paste0(t_("Renombrar %s", nv(length(s$map))),
                          if (nzchar(s$pattern %||% "")) paste0(" («", s$pattern, "» → «", s$replacement %||% "", "»)")),
@@ -771,6 +773,7 @@ step_code <- function(s) {
                     ")")),
     hidden = c("# Variables ocultas: siguen en los datos, pero no se ofrecen en los análisis",
                paste0("ocultas <- ", if (length(s$vars)) qv(unlist(s$vars)) else "character()")),
+    scores = codigo_puntuaciones(s),
     cis = c("# Añade las armonizadas (genero, generacion, edad, ecivil, ideologia, religion, estudios,",
             "# actividad, ocupacion, ingresos, clase) y las escalas y Likert convertidas. Usa cisConvert() de sortCIS,",
             "# incluida en caring2, sobre el archivo original del estudio.",

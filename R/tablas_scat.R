@@ -255,6 +255,13 @@ scat_rasgos <- function(d, net, spec, grupo = NULL) {
     list(id = "c8", name = "p", tipo = "p", minWidth = 80, fmt = function(v) fmt_p_tabla(v))))
 }
 
+# Qué parte de la variación de `y` recoge el plano (0 a 1): es el «ajuste» del biplot
+ajuste_plano <- function(y, x1, x2, w) {
+  total <- sum(w * (y - wmedia(y, w))^2)
+  if (!is.finite(total) || total <= 0) return(NA_real_)
+  max(0, 1 - sum(w * stats::lm.wfit(cbind(1, x1, x2), y, w)$residuals^2) / total)
+}
+
 # Coordenadas de las categorías (correspondencias) -------------------------------------------
 # Cada categoría, en el punto medio (ponderado) de los casos dibujados que la tienen
 scat_categorias_tipos <- c(n = "Casos (n)", coord = "Coordenadas", papel = "Activa o pasiva")
@@ -272,12 +279,14 @@ scat_categorias <- function(d, net, spec) {
       i <- which(x == cat)
       data.frame(c1 = var_label(d, v), c2 = cat, c3 = if (v %in% cs$activas) t_("Activa") else t_("Pasiva"),
                  c4 = round(sum(cs$w[i])), c5 = wmedia(cs$nd$fx[i], cs$w[i]), c6 = wmedia(cs$nd$fy[i], cs$w[i]),
+ c7 = ajuste_plano(as.numeric(!is.na(x) & x == cat), cs$nd$fx, cs$nd$fy, cs$w),
                  stringsAsFactors = FALSE)
     }))
   }))
   if (is.null(tab)) return(NULL)
   list(tab = tab, cols = list(col_txt("c1", "Variable", 200), col_txt("c2", t_("Categoría"), 120), col_txt("c3", t_("Papel"), 70),
-    col_num("c4", "n", "n", 0, 70), col_num("c5", s$ejes[1], "coord", 3), col_num("c6", s$ejes[2], "coord", 3)))
+    col_num("c4", "n", "n", 0, 70), col_num("c5", s$ejes[1], "coord", 3), col_num("c6", s$ejes[2], "coord", 3),
+    col_num("c7", t_("Ajuste"), "coord", 3)))
 }
 # La columna «Papel» se puede ocultar
 scat_categorias_cols <- function(t) { if (!is.null(t)) t$cols[[3]]$tipo <- "papel"; t }
@@ -397,7 +406,8 @@ proveedores_scat <- function() list(
     nota = function(d, net, spec) paste0(t_("Solución: "), scat_solucion(net, spec, spec$scat_sol)$nombre, ".")),
   scat_categorias = prov_scat("scat_categorias", t_("Coordenadas de las categorías"), scat_categorias_tipos,
     function(d, net, spec) scat_categorias_cols(scat_categorias(d, net, spec)),
-    t_("Posición de cada categoría en el gráfico: el punto medio de los casos que la tienen."),
+    paste(t_("Posición de cada categoría en el gráfico: el punto medio de los casos que la tienen."),
+          t_("El ajuste (0 a 1) dice cuánto de la categoría recoge el plano: cerca de 0, su posición informa poco.")),
     t_("Solo hay coordenadas de categorías en el análisis de correspondencias."),
     nota = function(d, net, spec) scat_muestra_nota(d, spec, net)),
   scat_perfil = prov_scat("scat_perfil", t_("Medias de los grupos"), scat_perfil_tipos,

@@ -59,14 +59,14 @@ net_pmax <- function(spec) {
 
 # El valor de p como se escribe en los textos: 0,05
 pmax_txt <- function(p) format(p, decimal.mark = ",", scientific = FALSE, trim = TRUE)
-filtros_nodos <- c("min_freq", "degree", "isolated", "maxn")
+filtros_nodos <- c("min_freq", "degree", "isolated")
 
 # Opciones que tienen sentido en cada tipo de análisis (las demás no se muestran).
 net_options <- function(type) {
   switch(type,
     coincidencias = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
     correlaciones = c("method", "otros", "pairwise", "pmax", "community", "bonferroni", "degree", "layout", "labels"),
-    factorial = c("axes", "procrustes", "nclusters", "clusters", "maxn"),
+    factorial = c("axes", "procrustes", "nclusters", "clusters", "biplot", "maxn"),
     loglineal = c("order", "pmax", "twotails", "community", "degree", "layout", "labels"),
     regresion = c("pmax", "hide_neg", "isolated", "layout", "labels"),
     multiple = c("otros", "pmax", "community", "bonferroni", "min_freq", "degree", "layout", "labels"),
@@ -330,7 +330,10 @@ net_build <- function(d, spec) {
       nf <- axes_int(spec$nfactors, 2L)
       if (nf != 2L) args$nfactors <- nf
       if (isFALSE(spec$scale_axes)) args$scaleAxes <- FALSE
-      do.call(netCoin::surScat, args)
+      # Biplot: las variables sobre el plano. Sin las opciones (informes antiguos) no se dibujan.
+      bi <- c(if (isTRUE(spec$biplot_act)) vars, if (isTRUE(spec$biplot_pas)) passive)
+      if (length(bi)) args$biplot <- bi
+      biplot_rotulado(do.call(netCoin::surScat, args), d, isTRUE(spec$biplot_fit))
     },
     loglineal = {
       check_types(d, vars, "cat", min_need)
@@ -586,6 +589,26 @@ axes_int <- function(x, default) {
   v <- suppressWarnings(as.numeric(x)[1])
   if (is.na(v) || v < 1 || v != round(v)) stop(t_("Los factores de los ejes deben ser números enteros positivos (1, 2, 3…)."))
   as.integer(v)
+}
+
+# Los vectores del biplot vienen con el nombre de cada variable: se escribe su etiqueta (recortada si es muy
+# larga). Con `solo_buenas`, fuera las que el plano apenas recoge (ajuste menor de 0,05), que se amontonan.
+biplot_rotulado <- function(net, d, solo_buenas = FALSE, umbral = 0.05, largo = 40) {
+  for (i in seq_along(net$vectors)) {
+    it <- net$vectors[[i]]$items
+    if (solo_buenas) it <- it[which(it$fit >= umbral), , drop = FALSE]
+    et <- vapply(as.character(it$variable), function(v) var_label(d, v), "", USE.NAMES = FALSE)
+    it$variable <- ifelse(nchar(et) > largo, paste0(substr(et, 1, largo - 1), "…"), et)
+    net$vectors[[i]]$items <- it
+  }
+  net
+}
+
+# Paquetes que faltan para los conglomerados que no se han calculado (PAM y jerárquico)
+paquetes_que_faltan <- function(metodos, hay = function(p) requireNamespace(p, quietly = TRUE)) {
+  pide <- list(pam = c("fpc", "cluster"), hclust = c("fpc", "dendextend"))
+  p <- unique(unlist(pide[metodos], use.names = FALSE))
+  p[!vapply(p, hay, logical(1))]
 }
 
 # Planos pedidos que surScat no ha llegado a calcular (no hay plano con ese nombre). Lo habitual:

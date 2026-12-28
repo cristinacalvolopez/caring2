@@ -391,6 +391,8 @@ explain_network <- function(d, spec, net) {
                                          t_("Los dos ejes resumen las principales diferencias entre los casos.")),
                if (length(nc) && !identical(nc, 0L)) ex_p(t_("El <strong>color</strong> indica el <strong>conglomerado</strong>: grupos de casos parecidos entre sí"),
                                                          if (is.character(nc)) t_(" (el número de grupos lo elige el propio análisis)") else "", "."),
+               if (isTRUE(spec$biplot_act) || isTRUE(spec$biplot_pas)) ex_p(t_("Las <strong>variables</strong> están dibujadas sobre el plano: cada categoría es un punto, situado en el centro de los casos que la tienen, "),
+                                                                  t_("y cada variable numérica, una flecha que señala hacia dónde crece. Lo que queda cerca del centro informa poco.")),
                pasa),
         ex_sec(t_("Los números"), recuento))
     },

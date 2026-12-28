@@ -300,6 +300,18 @@ mod_redes_server <- function(id, ctx) {
               p(class = "c-hint", style = "margin-top:-8px",
                 t_("El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. "),
                 t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo."))))),
+        # Nube de puntos: qué se dibuja además de los casos y cuántos puntos
+        if ("biplot" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+          bslib::accordion_panel(t_("Qué se dibuja"),
+            checkboxInput(ns("biplot_act"), t_("Dibujar las variables activas"), value = keep("biplot_act", TRUE)),
+            checkboxInput(ns("biplot_pas"), t_("Dibujar las variables pasivas"), value = keep("biplot_pas", FALSE)),
+            conditionalPanel("input.biplot_act || input.biplot_pas", ns = ns,
+              checkboxInput(ns("biplot_fit"), t_("Solo las que se ven bien en el plano"), value = keep("biplot_fit", FALSE))),
+            p(class = "c-hint", style = "margin-top:-8px",
+              t_("Cada categoría sale como un punto y cada variable numérica como una flecha. En el gráfico, el botón «Vectores» las quita y las pone.")),
+            numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
+            p(class = "c-hint", style = "margin-top:-8px",
+              t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")))),
         # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
         # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
         if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
@@ -330,11 +342,7 @@ mod_redes_server <- function(id, ctx) {
                 if ("min_freq" %in% o) numericInput(ns("min_freq"), t_("Frecuencia mínima de una categoría (casos)"),
                                                     value = keep("min_freq", 0), min = 0),
                 if ("degree" %in% o) numericInput(ns("degree"), t_("Ocultar nodos con menos de … enlaces"), value = keep("degree", 0), min = 0),
-                if ("isolated" %in% o) checkboxInput(ns("isolated"), t_("Ocultar los nodos sin ningún enlace"), value = keep("isolated", TRUE)),
-                if ("maxn" %in% o) tagList(
-                  numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
-                  p(class = "c-hint", style = "margin-top:-8px",
-                    t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento)."))))))
+                if ("isolated" %in% o) checkboxInput(ns("isolated"), t_("Ocultar los nodos sin ningún enlace"), value = keep("isolated", TRUE)))))
         },
         # Disposiciones de los nodos, en su propio panel plegado, como los conglomerados. Cada una marcada
         # añade un plano que se elige en el gráfico; sin marcar ninguna se usa la automática (fuerzas).
@@ -412,6 +420,9 @@ mod_redes_server <- function(id, ctx) {
            min_freq = val("min_freq", input$min_freq), degree = val("degree", input$degree),
            nclusters = val("nclusters", input$nclusters), clusters = val("clusters", input$clusters),
            labels = val("labels", input$labels), maxn = val("maxn", input$maxn),
+           biplot_act = if ("biplot" %in% o) isTRUE(input$biplot_act),
+           biplot_pas = if ("biplot" %in% o) isTRUE(input$biplot_pas),
+           biplot_fit = if ("biplot" %in% o) isTRUE(input$biplot_fit),
            force_clusters = if ("clusters" %in% o && isTRUE(input$force_clusters)) TRUE,
            axes = val("axes", c(input$axes, if (identical(input$f_type, "pca")) input$rot)),
            procrustes = if ("axes" %in% o && length(c(input$axes, input$rot)) && isTRUE(input$procrustes)) TRUE,
@@ -451,13 +462,18 @@ mod_redes_server <- function(id, ctx) {
                  t_(". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); "),
                  t_("los demás pueden fallar si hay muy pocos casos o variables.")))
         om <- net_clusters_omitidos(res$net, s)
-        if (length(om)) showNotification(type = "warning", duration = 15,
+        falta <- paquetes_que_faltan(om)
+        if (length(falta)) showNotification(type = "warning", duration = 15,
+          paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
+                 t_(". Faltan paquetes de R: "), paste(falta, collapse = ", "), "."))
+        else if (length(om)) showNotification(type = "warning", duration = 15,
           paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
                  t_(". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias "),
                  t_("entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. "),
                  t_("Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos».")))
       }
       current$net <- res$net; current$html <- res$html; current$spec <- s; current$title <- s$title
+      current$datos <- if (identical(s$type, "factorial")) columnas_nube(d, s)
       copia <- save_html_copy(res$html, s$title)
       if (!is.null(copia)) showNotification(paste(t_("Red guardada también en"), file.path(basename(dirname(copia)), basename(copia))),
                                             type = "message", duration = 4)
@@ -491,6 +507,8 @@ mod_redes_server <- function(id, ctx) {
         actionButton(ns("fullscreen"), t_("Pantalla completa"), class = "btn-light-c"),
         downloadButton(ns("dl_html"), t_("Descargar HTML"), class = "btn-light-c", icon = NULL),
         actionButton(ns("show_code"), t_("Código R"), class = "btn-light-c"),
+        if (identical(current$spec$type, "factorial") && ctx$can_edit())
+          actionButton(ns("guardar"), t_("Guardar en los datos…"), class = "btn-light-c"),
         actionButton(ns("add"), t_("+ Añadir al informe"), class = "btn-primary"))
     })
 
@@ -608,6 +626,44 @@ mod_redes_server <- function(id, ctx) {
         vista = input$scat_vista, sol = input$scat_sol, grupo = input$scat_grupo, con = input$scat_con,
         extra = c(input$scat_extra_f, input$scat_extra_g))))
       tagList(controles, secciones)
+    })
+
+    # Guardar en los datos las puntuaciones y los conglomerados de la nube que se está viendo
+    columnas_nube <- function(d, s) as.data.frame(d)[intersect(unique(c(s$vars, s$passive, s$weight)), names(d))]
+    opciones_guardar <- reactiveVal(NULL)
+    observeEvent(input$guardar, {
+      req(current$net)
+      d <- data()
+      # si las variables de la nube han cambiado desde que se creó, lo guardado no sería lo que se ve
+      if (!identical(columnas_nube(d, current$spec), current$datos))
+        return(showNotification(t_("Los datos han cambiado desde que se creó la nube: pulsa «Crear red» otra vez."), type = "warning"))
+      o <- puntuaciones_opciones(d, current$net, current$spec)
+      req(o)
+      opciones_guardar(o)
+      filas <- function(clases) lapply(which(o$clase %in% clases), function(k) div(class = "row g-2 align-items-center",
+        div(class = "col-7", checkboxInput(ns(paste0("gu_si_", k)), o$etiqueta[k], value = o$marcado[k])),
+        div(class = "col-5", textInput(ns(paste0("gu_nom_", k)), NULL, value = o$nombre[k], width = "100%"))))
+      showModal(modalDialog(title = t_("Guardar en los datos"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Cada marca crea una variable, con el nombre de la derecha. Sirven en Tablas y en Análisis, y el paso se puede quitar del historial.")),
+        tags$h3(style = "font-size:15px", t_("Puntuaciones")), filas(c("factor", "rotado")),
+        if (any(o$clase == "grupo")) tagList(tags$h3(style = "font-size:15px", t_("Conglomerados")), filas("grupo")),
+        p(class = "c-hint", paste0(t_("Se calculan con todos los casos del análisis. Se agrupan en «Puntuaciones» y «Conglomerados»."),
+                                   " ", t_("Si luego añades casos con respuestas que aún no había, quedarán sin valor."))),
+        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("guardar_ok"), t_("Guardar"), class = "btn-primary"))))
+    })
+    observeEvent(input$guardar_ok, {
+      o <- opciones_guardar()
+      req(o, current$net)
+      si <- vapply(seq_len(nrow(o)), function(k) isTRUE(input[[paste0("gu_si_", k)]]), logical(1))
+      o$nombre <- vapply(seq_len(nrow(o)), function(k) input[[paste0("gu_nom_", k)]] %||% o$nombre[k], "")
+      d <- data()
+      paso <- withProgress(message = t_("Guardando en los datos…"), value = 0.4,
+        tryCatch(paso_puntuaciones(d, current$net, current$spec, o[si, , drop = FALSE]), error = function(e) e))
+      if (inherits(paso, "error")) return(showNotification(error_es(paso), type = "error"))
+      if (!ctx$add_step(paso)) return()
+      removeModal()
+      showNotification(t_("Guardadas %s variables. Están en Datos, en los grupos «Puntuaciones» y «Conglomerados».", length(paso$vars)),
+                       type = "message", duration = 8)
     })
 
     observeEvent(input$about, {
@@ -731,6 +787,9 @@ net_code <- function(s) {
            if (length(s$nfactors)) paste0(", nfactors = ", s$nfactors),
            if (isFALSE(s$scale_axes)) ", scale_axes = FALSE",
            if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
+           if (isTRUE(s$biplot_act)) ", biplot_act = TRUE",
+           if (isTRUE(s$biplot_pas)) ", biplot_pas = TRUE",
+           if (isTRUE(s$biplot_fit)) ", biplot_fit = TRUE",
            if (length(s$dep) && any(nzchar(s$dep))) paste0(", dep = c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
            if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
            if (s$type != "factorial") paste0(", pmax = ", as.character(net_pmax(s))),
