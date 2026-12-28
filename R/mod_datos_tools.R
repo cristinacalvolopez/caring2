@@ -245,8 +245,12 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
         lv <- unique(unlist(lapply(fs, function(v) levels(d[[v]]))))
         cnt <- table(unlist(lapply(fs, function(v) as.character(d[[v]]))))
         n <- as.integer(cnt[lv]); n[is.na(n)] <- 0L
-        checkboxGroupInput(ns("pv_levels"), t_("Categorías que son no-respuesta (en las variables categóricas)"),
-                           choiceNames = paste0(lv, " (", n, ")"), choiceValues = lv, selected = isolate(input$pv_levels))
+        nr <- lv[no_respuesta(lv)]
+        tagList(
+          checkboxGroupInput(ns("pv_levels"), t_("Categorías que son no-respuesta (en las variables categóricas)"),
+                             choiceNames = paste0(lv, " (", n, ")"), choiceValues = lv, selected = isolate(input$pv_levels)),
+          if (length(nr)) div(class = "c-stats mb-2", t_("Parecen de no respuesta: "), tags$strong(paste(nr, collapse = ", ")), " · ",
+                              actionLink(ns("pv_nr"), t_("marcarlas"))))
       },
       if (length(nu)) {
         sosp <- sort(unique(unlist(lapply(nu, function(v) suspicious_codes(d[[v]])))))
@@ -254,8 +258,13 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
                               tags$strong(paste(sosp, collapse = ", ")), " · ",
                               tags$a(href = "#", onclick = sprintf(
                                 "event.preventDefault(); var i=document.getElementById('%s'); i.value='%s'; $(i).trigger('change');",
-                                ns("pv_values"), paste(sosp, collapse = ", ")), "usar estos"))
+                                ns("pv_values"), paste(sosp, collapse = ", ")), t_("usar estos")))
       })
+  })
+  observeEvent(input$pv_nr, {
+    d <- data(); fs <- Filter(function(v) is.factor(d[[v]]), intersect(input$pv_vars, names(d)))
+    lv <- unique(unlist(lapply(fs, function(v) levels(d[[v]]))))
+    updateCheckboxGroupInput(session, "pv_levels", selected = union(input$pv_levels, lv[no_respuesta(lv)]))
   })
   # Casos que pasarían a perdidos en cada variable con los valores elegidos
   pv_spec <- reactive({
@@ -365,39 +374,76 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       checkboxInput(ns("rev_replace"), t_("Sustituir las variables originales (si no, se crean nuevas terminadas en _inv)"), FALSE),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rev_ok"), t_("Invertir"), class = "btn-primary"))))
   })
+  # Una fila por variable. Las numéricas llevan su propia escala teórica (mínimo y máximo), propuesta a partir de los
+  # valores observados y de las etiquetas, sin los códigos de no respuesta.
+  rev_num <- function(d, vs) vs[vapply(vs, function(v) is.numeric(d[[v]]), logical(1))]
   output$rev_body <- renderUI({
     d <- data(); vs <- intersect(input$rev_vars, names(d))
     req(length(vs))
-    num <- vs[vapply(vs, function(v) is.numeric(d[[v]]), logical(1))]
+    num <- rev_num(d, vs)
     filas <- lapply(vs, function(v) {
       x <- d[[v]]
-      desc <- if (is.factor(x)) paste(levels(x)[1], "…", utils::tail(levels(x), 1), "→", utils::tail(levels(x), 1), "…", levels(x)[1])
-              else paste0(t_("valores de "), fmt_num(min(x, na.rm = TRUE), 0), t_(" a "), fmt_num(max(x, na.rm = TRUE), 0))
-      tags$li(tags$code(v), " · ", desc)
+      if (is.factor(x)) {
+        nr <- no_respuesta(levels(x)); lv <- levels(x)[!nr]
+        return(tags$tr(tags$td(var_label(d, v)), tags$td(colspan = 3,
+          paste(lv[1], "…", utils::tail(lv, 1), "→", utils::tail(lv, 1), "…", lv[1]),
+          if (any(nr)) span(class = "c-hint", paste0(" · ", t_("%s queda al final", paste(levels(x)[nr], collapse = ", ")))))))
+      }
+      k <- match(v, num); r <- rango_escala(x)
+      tags$tr(tags$td(var_label(d, v)),
+        tags$td(class = "text-end", t_("de %s a %s", fmt_num(min(x, na.rm = TRUE), 0), fmt_num(max(x, na.rm = TRUE), 0))),
+        tags$td(numericInput(ns(paste0("rev_min_", k)), NULL, value = isolate(input[[paste0("rev_min_", k)]]) %||% r[1], width = "90px")),
+        tags$td(numericInput(ns(paste0("rev_max_", k)), NULL, value = isolate(input[[paste0("rev_max_", k)]]) %||% r[2], width = "90px")))
     })
-    tagList(tags$ul(class = "small-2", filas),
-      if (length(num)) div(class = "row g-2",
-        div(class = "col-12 c-hint", t_("Escala teórica de las numéricas (déjalo vacío para usar el mínimo y el máximo observados de cada una):")),
-        div(class = "col-6 col-md-3", numericInput(ns("rev_min"), t_("Mínimo"), value = NA)),
-        div(class = "col-6 col-md-3", numericInput(ns("rev_max"), t_("Máximo"), value = NA))))
+    tagList(
+      tags$table(class = "table table-sm align-middle mb-1",
+        tags$thead(tags$tr(tags$th(t_("Variable")), tags$th(class = "text-end", if (length(num)) t_("Observado")),
+                           tags$th(if (length(num)) t_("Mínimo")), tags$th(if (length(num)) t_("Máximo")))),
+        tags$tbody(filas)),
+      if (length(num)) p(class = "c-hint", t_("En las numéricas, el mínimo y el máximo son los de la escala (por ejemplo, de 1 a 10 aunque nadie haya contestado 1). Los valores que quedan fuera, como 98 o 99, se dejan como están.")),
+      uiOutput(ns("rev_fuera")))
+  })
+  rev_limites <- reactive({
+    d <- data(); num <- rev_num(d, intersect(input$rev_vars, names(d)))
+    lim <- lapply(seq_along(num), function(k) {
+      r <- rango_escala(d[[num[k]]])
+      mn <- input[[paste0("rev_min_", k)]]; mx <- input[[paste0("rev_max_", k)]]
+      list(min = if (is.null(mn) || is.na(mn)) r[1] else mn, max = if (is.null(mx) || is.na(mx)) r[2] else mx)
+    })
+    stats::setNames(lim, num)
+  })
+  output$rev_fuera <- renderUI({
+    d <- data(); lim <- rev_limites(); req(length(lim))
+    avisos <- unlist(lapply(names(lim), function(v) {
+      x <- d[[v]]; l <- lim[[v]]
+      if (anyNA(c(l$min, l$max))) return(NULL)
+      f <- sort(unique(x[!is.na(x) & (x < l$min | x > l$max)]))
+      if (length(f)) t_(if (length(f) == 1) "%s: el valor %s queda fuera de la escala (%s casos) y no se invierte."
+                        else "%s: los valores %s quedan fuera de la escala (%s casos) y no se invierten.", v,
+                        paste(utils::head(f, 5), collapse = ", "), fmt_int(sum(x %in% f)))
+    }))
+    mal <- names(lim)[vapply(lim, function(l) anyNA(c(l$min, l$max)) || l$min >= l$max, logical(1))]
+    tagList(
+      if (length(mal)) div(class = "c-msg-error mb-2", t_("Revisa el mínimo y el máximo de: %s.", paste(mal, collapse = ", "))),
+      if (length(avisos)) div(class = "c-msg-warn mb-2", lapply(avisos, div)))
   })
   observeEvent(input$rev_ok, {
     d <- data(); vs <- intersect(input$rev_vars, names(d))
     if (!length(vs)) return(showNotification(t_("Elige al menos una variable."), type = "error"))
-    lim <- list()
-    for (v in vs) if (is.numeric(d[[v]])) {
-      mn <- if (is.na(input$rev_min %||% NA)) min(d[[v]], na.rm = TRUE) else input$rev_min
-      mx <- if (is.na(input$rev_max %||% NA)) max(d[[v]], na.rm = TRUE) else input$rev_max
-      lim[[v]] <- list(min = mn, max = mx)
-    }
+    lim <- rev_limites()
+    mal <- names(lim)[vapply(lim, function(l) anyNA(c(l$min, l$max)) || l$min >= l$max, logical(1))]
+    if (length(mal)) return(showNotification(t_("Revisa el mínimo y el máximo de: %s.", paste(mal, collapse = ", ")), type = "error"))
     if (ctx$add_step(list(op = "reverse", vars = vs, replace = isTRUE(input$rev_replace), suffix = "_inv", limits = lim))) removeModal()
   })
 
   # Índices (escalas) ----------------------------------------------------------------------------
   # Una ventana con tres pestañas: los ítems (sentido, escala y categorías que quedan fuera), el diagnóstico
   # (alfa, omega, alfa ordinal y dimensiones) y el cálculo, con una vista previa del resultado.
+  ix_propuesta <- proponer_al_elegir(input, session, "ix_vars", "ix_name", "ix_label",
+                                     function(vs) propuesta_nombre_etiqueta(data(), vs))
   observeEvent(input$t_index, {
     if (!ctx$can_edit()) return(ro_msg())
+    d <- data(); pre <- intersect(names(d), marcadas()); p0 <- ix_propuesta(intersect(pre, vars_of(d, "scale", pre)))
     showModal(modalDialog(title = t_("Crear un índice (escala)"), size = "xl", easyClose = TRUE,
       p(class = "c-hint", t_("Resume varias preguntas sobre lo mismo en una sola puntuación. Elige los ítems, revisa si miden de forma coherente lo mismo y decide cómo se calcula.")),
       tabsetPanel(id = ns("ix_tab"), type = "pills",
@@ -413,8 +459,8 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
           uiOutput(ns("ix_diag")))),
         tabPanel(t_("3 · Cálculo y resultado"), value = "calc", div(class = "pt-3",
           div(class = "row g-2",
-            div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), placeholder = "indice_confianza")),
-            div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), placeholder = t_("Índice de confianza institucional")))),
+            div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), value = p0$name, placeholder = "indice_confianza")),
+            div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), value = p0$label, placeholder = t_("Índice de confianza institucional")))),
           radioButtons(ns("ix_method"), t_("Cálculo"), inline = TRUE, t_n(c(
             "Media de los ítems" = "mean", "Suma de los ítems" = "sum", "De 0 a 100" = "pomp", "Tipificado (media 0, desviación 1)" = "z"))),
           uiOutput(ns("ix_method_hint")),
@@ -463,6 +509,11 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     tagList(
       div(style = "overflow-x:auto", html_table(tab)),
       if (any(lengths(lapply(inf, `[[`, "fuera")))) p(class = "c-hint", t_("Las categorías de no respuesta (NS/NC, No sabe, No procede…) no forman parte de la escala: cuentan como perdidos.")),
+      {
+        sosp <- Filter(length, lapply(stats::setNames(vs, vs), function(v) suspicious_codes(d[[v]])))
+        if (length(sosp)) div(class = "c-msg-warn mb-2", t_("Valores que parecen códigos de no respuesta y contarían como puntuaciones: %s. Márcalos antes como perdidos con «Asignar perdidos en variables».",
+          paste(vapply(names(sosp), function(v) paste0(v, " (", paste(sosp[[v]], collapse = ", "), ")"), ""), collapse = "; ")))
+      },
       if (ix_distintas()) div(class = "c-msg-warn mb-2", t_("Los ítems no tienen la misma escala: se igualan (cada uno de 0 a 1) para que todos pesen lo mismo. Puedes cambiarlo en «3 · Cálculo y resultado».")),
       checkboxGroupInput(ns("ix_rev"), t_("Ítems que van en sentido contrario (se invierten dentro del índice)"), inline = TRUE,
         choiceNames = unname(vapply(vs, function(v) var_label(d, v), "")), choiceValues = vs,

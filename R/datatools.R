@@ -142,8 +142,28 @@ reverse_var <- function(x, min = NULL, max = NULL) {
     return(out)
   }
   if (!is.numeric(x)) stop(t_("Solo se pueden invertir variables numéricas o categóricas."))
-  min <- min %||% min(x, na.rm = TRUE); max <- max %||% max(x, na.rm = TRUE)
-  (min + max) - x
+  r <- rango_escala(x)
+  min <- min %||% r[1]; max <- max %||% r[2]
+  dentro <- !is.na(x) & x >= min & x <= max       # fuera de la escala (98, 99…): se deja como está
+  out <- x; out[dentro] <- (min + max) - x[dentro]
+  codes <- attr(x, "codes", exact = TRUE)          # las etiquetas de valor también se dan la vuelta
+  if (length(codes)) {
+    v <- suppressWarnings(as.numeric(codes)); en <- !is.na(v) & v >= min & v <= max
+    codes[en] <- format((min + max) - v[en], trim = TRUE, drop0trailing = TRUE)
+    attr(out, "codes") <- codes
+  }
+  out
+}
+
+# Escala teórica de una variable numérica: los valores observados y los etiquetados (1 = Izquierda, 10 = Derecha),
+# sin los códigos de no respuesta (98, 99, «No sabe»…)
+rango_escala <- function(x) {
+  fuera <- suspicious_codes(x)
+  codes <- attr(x, "codes", exact = TRUE)
+  et <- if (length(codes)) suppressWarnings(as.numeric(codes[!no_respuesta(names(codes))])) else numeric()
+  v <- setdiff(c(stats::na.omit(as.numeric(x)), stats::na.omit(et)), fuera)
+  if (!length(v)) return(c(NA_real_, NA_real_))
+  range(v)
 }
 
 # Índices y alfa de Cronbach -------------------------------------------------------------------

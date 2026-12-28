@@ -552,7 +552,8 @@ step_code <- function(s) {
       vapply(s$vars, function(v) {
         to <- if (isTRUE(s$replace)) v else paste0(v, s$suffix %||% "_inv")
         lim <- s$limits[[v]]
-        if (!is.null(lim)) paste0(col(to), " <- (", lim$min, " + ", lim$max, ") - ", col(v))
+        if (!is.null(lim)) paste0(col(to), " <- ifelse(", col(v), " >= ", lim$min, " & ", col(v), " <= ", lim$max, ", (", lim$min, " + ", lim$max,
+                                  ") - ", col(v), ", ", col(v), ")   # fuera de la escala (98, 99…): igual")
         else paste0("nr <- no_respuesta(levels(", col(v), "))   # NS/NC, No procede…: al final\n",
                     col(to), " <- factor(", col(v), ", levels = c(rev(levels(", col(v), ")[!nr]), levels(", col(v), ")[nr]))")
       }, "", USE.NAMES = FALSE)),

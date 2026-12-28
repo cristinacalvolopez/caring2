@@ -63,3 +63,18 @@ test_that("el diagnóstico distingue una dimensión de dos", {
   expect_setequal(lapply(d2$grupos, sort), list(c("a", "b", "c"), c("x", "y", "z")))
   expect_true(any(grepl("2 cosas distintas", escala_lectura(d2))))
 })
+
+test_that("invertir una numérica respeta su escala: 98/99 no se invierten y las etiquetas se dan la vuelta", {
+  x <- structure(c(1, 4, 10, 98, NA), codes = c(Izquierda = "1", Derecha = "10", `No sabe` = "98"))
+  expect_equal(rango_escala(x), c(1, 10))
+  expect_equal(rango_escala(structure(c(3, 4, 98), codes = c(Nada = "0", Mucho = "10", `No sabe` = "98"))), c(0, 10))
+  r <- reverse_var(x, 1, 10)
+  expect_equal(as.numeric(r), c(10, 7, 1, 98, NA))
+  expect_equal(attr(r, "codes"), c(Izquierda = "10", Derecha = "1", `No sabe` = "98"))
+  expect_equal(as.numeric(reverse_var(x)), c(10, 7, 1, 98, NA))          # sin límites: la escala propuesta
+  d <- data.frame(a = c(1, 4, 10, 98, NA))
+  paso <- list(op = "reverse", vars = "a", limits = list(a = list(min = 1, max = 10)))
+  env <- new.env(); env$datos <- d
+  eval(parse(text = paste(step_code(paso), collapse = "\n"), encoding = "UTF-8"), env)
+  expect_equal(env$datos$a_inv, as.numeric(apply_step(d, paso)$a_inv))
+})

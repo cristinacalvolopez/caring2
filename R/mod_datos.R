@@ -458,8 +458,14 @@ mod_datos_server <- function(id, ctx) {
       )
     })
 
+    mr_propuesta <- proponer_al_elegir(input, session, "mr_vars", "mr_name", "mr_label", function(vs) {
+      d <- data(); propuesta_nombre_etiqueta(d, vs, usados = c(names(d), names(mrsets(d))))
+    })
     mr_modal <- function(pre = list()) {
       d <- data()
+      p0 <- mr_propuesta(pre$vars)                 # lo que traiga la sugerencia manda; si no, la propuesta
+      if (!nzchar(pre$name %||% "")) pre$name <- p0$name
+      if (!nzchar(pre$label %||% "")) pre$label <- p0$label
       showModal(modalDialog(title = t_("Conjunto de respuesta múltiple"), size = "l", easyClose = TRUE,
         p(class = "c-hint", t_("Agrupa las variables de una pregunta en la que se puede marcar más de una opción. "),
           t_("No se modifica ninguna variable: el conjunto queda en el historial y se puede quitar.")),

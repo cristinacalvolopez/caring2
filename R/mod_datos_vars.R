@@ -460,8 +460,14 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       })
   })
 
+  # el nombre de un grupo es para leerlo: se propone lo que comparten las etiquetas y, si no, los nombres
+  vg_propuesta <- proponer_al_elegir(input, session, "vg_vars", "vg_name", NULL, function(vs) {
+    d <- data(); p <- propuesta_nombre_etiqueta(d, vs, usados = names(vgroups(d)))
+    list(name = if (nzchar(p$label)) nombre_libre(p$label, names(vgroups(d))) else p$name)
+  })
   group_modal <- function(name = "", vars = character(), old = NULL) {
     d <- data()
+    if (!nzchar(name)) name <- vg_propuesta(vars)$name
     session$userData$vg_old <- old
     showModal(modalDialog(title = if (is.null(old)) t_("Nuevo grupo de variables") else t_("Editar el grupo"), size = "l", easyClose = TRUE,
       p(class = "c-hint", t_("Un grupo no cambia los datos: sirve para encontrar y elegir juntas las variables que van juntas. "),
