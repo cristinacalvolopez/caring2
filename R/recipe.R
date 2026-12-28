@@ -42,6 +42,20 @@ keep_label <- function(new, old, label = NULL) {
   new
 }
 
+# Objetivos de un paso de pesos, comprobados: las variables existen y las categorías están en los datos
+objetivos_pesos <- function(d, objetivos) {
+  if (!length(objetivos)) stop(t_("Elige al menos una variable de ajuste."))
+  lapply(objetivos, function(o) {
+    vars <- unlist(o$vars); for (v in vars) need_var(d, v)
+    p <- unlist(o$p)
+    if (!length(p) || any(is.na(p) | p < 0) || sum(p) <= 0) stop(t_("Revisa los porcentajes de %s.", paste(vars, collapse = " × ")))
+    hay <- unique(stats::na.omit(clave_grupo(d, vars)))
+    falta <- setdiff(names(p)[p > 0], hay)
+    if (length(falta)) stop(t_("En %s no hay casos de: %s.", paste(vars, collapse = " × "), paste(utils::head(falta, 4), collapse = ", ")))
+    list(vars = vars, p = p)
+  })
+}
+
 # dir: carpeta del proyecto (solo la necesitan los pasos que unen otro archivo).
 apply_step <- function(d, s, dir = NULL) {
   switch(s$op,
@@ -61,6 +75,50 @@ apply_step <- function(d, s, dir = NULL) {
       for (v in s$vars) {
         d <- apply_step(d, list(op = "recode", var = v, to = paste0(v, s$suffix %||% "_r"), groups = s$groups,
                                 others = s$others %||% "na", label = var_label(d, v)))
+      }
+      d
+    },
+    weights = {
+      valid_new_name(d, s$to, allow = if (isTRUE(s$replace)) s$to)
+      obj <- objetivos_pesos(d, s$objetivos)
+      if (!is.null(s$inicial)) need_var(d, s$inicial)
+      w <- calcular_pesos(d, obj, inicial = if (!is.null(s$inicial)) d[[s$inicial]], recorte = unlist(s$recorte), total = s$total)
+      attr(w, "label") <- if (nzchar(s$label %||% "")) s$label else t_("Peso")
+      d[[s$to]] <- w
+      d
+    },
+    aggregate = {
+      valid_new_name(d, s$to)
+      for (v in c(s$var, unlist(s$by), s$peso)) need_var(d, v)
+      if (identical(s$stat, "pct")) {
+        if (!is.factor(d[[s$var]]) || !all(unlist(s$categoria) %in% levels(d[[s$var]])))
+          stop(t_("La categoría «%s» no está en %s.", paste(unlist(s$categoria), collapse = ", "), s$var))
+      } else if (!identical(s$stat, "n") && !is.numeric(d[[s$var]])) stop(t_("%s no es numérica: elige el número de casos o el %% de una categoría.", s$var))
+      x <- por_grupos(d, s$var, unlist(s$by), s$stat, unlist(s$categoria), s$peso)
+      attr(x, "label") <- if (nzchar(s$label %||% "")) s$label else paste(s$stat, s$var, "/", paste(unlist(s$by), collapse = " × "))
+      d[[s$to]] <- x
+      d
+    },
+    lump = {
+      for (v in names(s$raras)) {
+        need_var(d, v)
+        if (!is.factor(d[[v]])) stop(t_("%s no es categórica.", v))
+        raras <- unlist(s$raras[[v]])
+        if (!all(raras %in% levels(d[[v]]))) stop(t_("%s no tiene las categorías %s.", v, paste(setdiff(raras, levels(d[[v]])), collapse = ", ")))
+        to <- if (isTRUE(s$replace)) v else paste0(v, s$suffix %||% "_otras")
+        if (!isTRUE(s$replace)) valid_new_name(d, to)
+        d[[to]] <- keep_label(agrupar_raras(d[[v]], raras, s$otras %||% "Otras"), d[[v]])
+      }
+      d
+    },
+    levels_copy = {
+      need_var(d, s$from)
+      if (!is.factor(d[[s$from]])) stop(t_("%s no es categórica.", s$from))
+      for (v in unlist(s$vars)) {
+        need_var(d, v)
+        x <- if (is.factor(d[[v]])) copiar_categorias(d[[v]], d[[s$from]])
+        if (is.null(x)) stop(t_("%s no tiene las mismas categorías (ni los mismos códigos) que %s.", v, s$from))
+        d[[v]] <- keep_label(x, d[[v]])
       }
       d
     },
@@ -459,6 +517,11 @@ step_label <- function(s) {
     dedupe = if (length(s$by)) t_("Quitar casos con %s repetido", paste(s$by, collapse = ", ")) else t_("Quitar casos repetidos"),
     reverse = paste0(t_("Invertir %s", paste(s$vars, collapse = ", ")), if (isTRUE(s$replace)) "" else paste0(" → ", paste0(s$vars, s$suffix %||% "_inv", collapse = ", "))),
     recode_many = t_("Recodificar %s (%s grupos) → %s", nv(length(s$vars)), length(s$groups), paste0(s$vars, s$suffix %||% "_r", collapse = ", ")),
+    weights = t_("Calcular pesos %s (%s)", s$to, paste(vapply(s$objetivos, function(o) paste(unlist(o$vars), collapse = " × "), ""), collapse = ", ")),
+    aggregate = t_("Crear %s: %s de %s por %s", s$to, t_(switch(s$stat, media = "media", mediana = "mediana", suma = "suma", minimo = "mínimo",
+                   maximo = "máximo", n = "número de casos", pct = "% de categoría", s$stat)), s$var, paste(unlist(s$by), collapse = " × ")),
+    lump = t_("Agrupar categorías poco frecuentes en «%s» (%s)", s$otras %||% "Otras", lista(names(s$raras))),
+    levels_copy = t_("Copiar las categorías de %s a %s", s$from, lista(s$vars)),
     index = paste0(t_("Crear índice %s (%s de %s)", s$to,
                       if (identical(s$method, "count")) t_("cuenta de «%s»", paste(unlist(s$count), collapse = "», «"))
                       else t_(switch(s$method %||% "mean", sum = "suma", pomp = "de 0 a 100", z = "tipificado", "media")),
@@ -551,6 +614,24 @@ step_code <- function(s) {
       }, "", USE.NAMES = FALSE)),
     recode_many = unlist(lapply(s$vars, function(v) step_code(list(op = "recode", var = v, to = paste0(v, s$suffix %||% "_r"),
                                                                     groups = s$groups, others = s$others)))),
+    weights = c(vapply(c("clave_grupo", "calcular_pesos"), codigo_funcion, ""),
+      paste0("objetivos <- list(", paste(vapply(s$objetivos, function(o) {
+        p <- unlist(o$p)
+        paste0("\n  list(vars = ", qv(unlist(o$vars)), ", p = c(", paste0(vapply(names(p), q, ""), " = ", format(p, digits = 15, trim = TRUE), collapse = ", "), "))")
+      }, ""), collapse = ","), ")"),
+      paste0(col(s$to), " <- calcular_pesos(datos, objetivos",
+             if (!is.null(s$inicial)) paste0(", inicial = ", col(s$inicial)),
+             if (length(unlist(s$recorte)) == 2) paste0(", recorte = c(", paste(unlist(s$recorte), collapse = ", "), ")"),
+             if (!is.null(s$total)) paste0(", total = ", s$total), ")")),
+    aggregate = c(vapply(c("clave_grupo", "por_grupos"), codigo_funcion, ""),
+      paste0(col(s$to), " <- por_grupos(datos, ", q(s$var), ", ", qv(unlist(s$by)), ", ", q(s$stat),
+             if (length(unlist(s$categoria))) paste0(", categoria = ", qv(unlist(s$categoria))),
+             if (!is.null(s$peso)) paste0(", peso = ", q(s$peso)), ")")),
+    lump = c(vapply(c("no_respuesta", "agrupar_raras"), codigo_funcion, ""),
+      vapply(names(s$raras), function(v) paste0(col(if (isTRUE(s$replace)) v else paste0(v, s$suffix %||% "_otras")),
+             " <- agrupar_raras(", col(v), ", ", qv(unlist(s$raras[[v]])), ", ", q(s$otras %||% "Otras"), ")"), "", USE.NAMES = FALSE)),
+    levels_copy = c(codigo_funcion("copiar_categorias"),
+      vapply(unlist(s$vars), function(v) paste0(col(v), " <- copiar_categorias(", col(v), ", ", col(s$from), ")"), "", USE.NAMES = FALSE)),
     index = {
       metodo <- if ((s$method %||% "mean") %in% c("mean", "sum", "count", "pomp", "z")) s$method %||% "mean" else "mean"
       inv <- if (length(unlist(s$reversed))) paste0(", invertidos = ", qv(unlist(s$reversed)))

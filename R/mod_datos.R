@@ -181,15 +181,34 @@ mod_datos_server <- function(id, ctx) {
     })
     recode_grupos <- grupos_categorias_server(input, output, session, "", recode_niveles, "recode_groups")
 
+    # puntos de corte propuestos (sin los códigos de no respuesta, 98, 99…)
+    for (modo in c("iguales", "cuantiles", "redondos")) local({
+      m <- modo
+      observeEvent(input[[paste0("cut_", m)]], {
+        v <- sel(); d <- data(); req(v, is.numeric(d[[v]]))
+        n <- input$cut_n; if (is.null(n) || is.na(n)) n <- 4
+        updateTextInput(session, "cuts", value = paste(fmt_cortes(cortes_auto(d[[v]], max(2, min(20, n)), m)), collapse = "; "))
+      })
+    })
+    output$cut_hist <- renderPlot({
+      v <- sel(); d <- data(); req(v, is.numeric(d[[v]]))
+      x <- d[[v]]; x <- x[!is.na(x) & !x %in% suspicious_codes(x)]; req(length(x) > 1)
+      op <- graphics::par(mar = c(2.5, 2.5, 0.3, 0.3), mgp = c(1.5, 0.5, 0), cex = 0.8); on.exit(graphics::par(op))
+      graphics::hist(x, breaks = 30, main = NULL, xlab = NULL, ylab = t_("Casos"), col = "#BFD3F5", border = "white")
+      br <- parse_numbers(input$cuts)
+      if (length(br)) graphics::abline(v = br, col = "#236CDB", lwd = 2)
+    })
     output$cut_preview <- renderUI({
       v <- sel(); d <- data()
       req(v, is.numeric(d[[v]]))
       br <- parse_numbers(input$cuts)
       if (!length(br)) return(p(class = "c-hint", t_("Escribe al menos un punto de corte.")))
-      st <- tryCatch(apply_step(d, list(op = "cut", var = v, to = ".tmp", breaks = br)), error = function(e) NULL)
+      tmp <- nombre_libre("vista_previa", names(d))      # «.tmp» no es un nombre válido: la vista previa no salía
+      st <- tryCatch(apply_step(d, list(op = "cut", var = v, to = tmp, breaks = br)), error = function(e) NULL)
       if (is.null(st)) return(NULL)
-      tb <- table(st$.tmp, useNA = "no")
-      html_table(data.frame(Tramo = names(tb), Casos = fmt_int(as.integer(tb)), check.names = FALSE))
+      tb <- table(st[[tmp]], useNA = "no")
+      html_table(data.frame(Tramo = names(tb), Casos = fmt_int(as.integer(tb)), `%` = fmt_pct(as.integer(tb) / max(1, sum(tb)), 1),
+                            check.names = FALSE))
     })
 
     observeEvent(input$save_name, {
@@ -1005,7 +1024,14 @@ recode_ui <- function(ns, d, v) {
     tagList(
       p(class = "c-hint", t_("Convierte la variable numérica en categorías (tramos). Escribe dónde empieza cada tramo.")),
       textInput(ns("cuts"), t_("Puntos de corte"), placeholder = t_("Por ejemplo: 35, 55")),
+      div(class = "d-flex align-items-end flex-wrap gap-2 mb-2",
+        div(style = "width:110px", numericInput(ns("cut_n"), t_("Tramos"), value = 4, min = 2, max = 20)),
+        div(class = "c-hint mb-3", t_("Proponer: "),
+          actionLink(ns("cut_iguales"), t_("de igual amplitud")), " · ",
+          actionLink(ns("cut_cuantiles"), t_("con los mismos casos")), " · ",
+          actionLink(ns("cut_redondos"), t_("con cortes redondos")))),
       uiOutput(ns("cut_preview")),
+      plotOutput(ns("cut_hist"), height = "150px"),
       textInput(ns("recode_name"), t_("Nombre de la nueva variable"), value = paste0(v, "_tramos")),
       actionButton(ns("do_recode"), t_("Crear variable"), class = "btn-primary w-100")
     )

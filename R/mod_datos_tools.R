@@ -18,9 +18,16 @@ datos_tools_menu <- function(ns) {
       tags$li(actionLink(ns("t_nalabel_many"), t_("Dar nombre a los perdidos (NS/NC)"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_reverse"), t_("Invertir escalas"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_index"), t_("Crear un índice (escala)"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_lump"), t_("Agrupar categorías poco frecuentes"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_levels_copy"), t_("Copiar las categorías de una variable a otras"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_aggregate"), t_("Crear una variable por grupos"), class = "dropdown-item")),
+      tags$li(tags$hr(class = "dropdown-divider")),
+      tags$li(tags$h6(class = "dropdown-header", t_("Pesos"))),
+      tags$li(actionLink(ns("t_weights"), t_("Calcular pesos"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Fusionar"))),
       tags$li(actionLink(ns("t_merge"), t_("Unir otro archivo (casos o variables)"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_apply_recipe"), t_("Aplicar los pasos de otro proyecto"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Libro de códigos"))),
       tags$li(downloadLink(ns("dl_codebook_docx"), "Word (.docx)", class = "dropdown-item")),
@@ -741,6 +748,8 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       showNotification(t_("Archivo unido. El cambio aparece en el historial y se puede quitar."), type = "message")
     }
   })
+
+  datos_tools2_server(input, output, session, ctx, sel, selector_vars, vars_of, ro_msg)
 
   # Libro de códigos ---------------------------------------------------------------------------
   for (fmt in c("docx", "xlsx")) local({

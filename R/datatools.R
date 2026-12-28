@@ -288,6 +288,27 @@ build_index <- function(d, vars, method = "mean", min_valid = NULL, reversed = c
   indice_escala(m, method, min_valid %||% ceiling(ncol(m) / 2))
 }
 
+# Tramos propuestos para una numérica (puntos donde empieza cada tramo, sin el primero): de igual amplitud,
+# con los mismos casos (cuantiles) o con cortes redondos (10, 20, 30…). Sin los códigos de no respuesta.
+cortes_auto <- function(x, n = 4, modo = "iguales") {
+  x <- x[!is.na(x)]; x <- x[!x %in% suspicious_codes(x)]
+  if (length(unique(x)) < 2) return(numeric())
+  r <- range(x)
+  br <- switch(modo,
+    cuantiles = unique(stats::quantile(x, seq_len(n - 1) / n, names = FALSE, type = 1)),
+    redondos = {                                       # el paso redondo más pequeño que no da más de n tramos
+      base <- 10^floor(log10((r[2] - r[1]) / n))
+      pasos <- sort(c(1, 2, 2.5, 5, 10, 20, 25, 50) * base)
+      cortes <- function(a) { c0 <- floor(r[1] / a) * a; if (c0 + a > r[2]) return(numeric()); v <- seq(c0 + a, r[2], by = a); v[v > r[1] & v < r[2]] }
+      ok <- Filter(function(a) length(cortes(a)) + 1 <= n, pasos)
+      cortes(if (length(ok)) ok[[1]] else max(pasos))
+    },
+    { a <- (r[2] - r[1]) / n; r[1] + a * seq_len(n - 1) })
+  br <- br[br > r[1]]
+  if (modo == "iguales") signif(br, 3) else br
+}
+fmt_cortes <- function(br) format(br, trim = TRUE, drop0trailing = TRUE, scientific = FALSE)
+
 # Unir archivos --------------------------------------------------------------------------------
 # El archivo que se une se guarda en <proyecto>/anexos/ y el paso de la receta guarda su
 # nombre; así la receta se puede volver a aplicar siempre sobre los datos originales.
