@@ -44,7 +44,8 @@ to_plotly <- function(r) {
     if (con_ic) hover <- paste0(hover, ic_texto(pd))
     tope <- if (con_ic) ic_tope(pd) else pd$pct                 # hasta dónde llega cada barra (con su intervalo)
     marcas <- pretty(c(0, max(tope, na.rm = TRUE)))
-    eje_pct <- list(title = t_("% de respuestas válidas"), tickvals = marcas, ticktext = fmt_pct(marcas, 0),
+    # el rótulo, el del gráfico fijo: en un conjunto es «% de casos», no «% de respuestas válidas»
+    eje_pct <- list(title = r$plot$labels[[if (h) "x" else "y"]], tickvals = marcas, ticktext = fmt_pct(marcas, 0),
                     range = c(0, max(tope, na.rm = TRUE) * if (con_ic) 1.18 else 1.12), zeroline = FALSE, gridcolor = "#E3E3E3")
     eje_cat <- list(title = "", categoryorder = "array", categoryarray = if (h) rev(levels(pd$cat)) else levels(pd$cat), automargin = TRUE)
     w <- plotly::plot_ly(pd, type = "bar", orientation = if (h) "h" else "v",

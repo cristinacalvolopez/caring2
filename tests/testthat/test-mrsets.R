@@ -94,6 +94,12 @@ test_that("Explorar: frecuencias y cruce con una categórica", {
   expect_true(all(c("Opción", "n", "% de casos", "% de respuestas") %in% names(r$table)))
   expect_equal(tail(r$table$`% de respuestas`, 1), "100,0%")
   for (ch in chart_choices("mr")) expect_s3_class(explore_mr(d, "mr:medios", chart = ch)$plot, "ggplot")
+  # el eje del gráfico interactivo dice «% de casos», como el fijo
+  for (ch in chart_choices("mr")) {
+    lay <- suppressWarnings(plotly::plotly_build(to_plotly(explore_mr(d, "mr:medios", chart = ch))))$x$layout
+    eje <- lay[[if (ch == "barras_v") "yaxis" else "xaxis"]]$title
+    expect_equal(if (is.list(eje)) eje$text else eje, "% de casos", info = ch)
+  }
   c2 <- explore_mr_cat(d, "mr:medios", "grupo_edad", weight = NULL)
   expect_true(all(c("18-34", "35+", "Total") %in% names(c2$table)))
   expect_equal(tail(c2$table[[1]], 1), "Casos (n)")
