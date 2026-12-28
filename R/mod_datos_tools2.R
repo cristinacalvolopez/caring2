@@ -1,8 +1,8 @@
 # Paso 1 · Datos: más herramientas ------------------------------------------------------------------------------
-# Agrupar categorías poco frecuentes, copiar categorías, crear variables por grupos, calcular pesos y aplicar los
-# pasos de otro proyecto. Se llama desde datos_tools_server(), con sus ayudas para elegir variables.
+# Agrupar categorías poco frecuentes, copiar categorías, crear variables por grupos, calcular pesos, aplicar los
+# pasos de otro proyecto y baterías de preguntas. Se llama desde datos_tools_server(), con sus ayudas para elegir variables.
 
-datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars, vars_of, ro_msg) {
+datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars, vars_of, ro_msg, abrir = list()) {
   ns <- session$ns
   data <- ctx$data
   proj <- ctx$proj
@@ -332,9 +332,15 @@ datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars,
     otros <- ap_otros()
     showModal(modalDialog(title = t_("Aplicar los pasos de otro proyecto"), size = "l", easyClose = TRUE,
       p(class = "c-hint", t_("Repite aquí lo que hiciste en otro proyecto (recodificaciones, índices, perdidos, etiquetas…), por ejemplo con otra oleada de la misma encuesta. Cada paso se comprueba antes: solo se aplica si las variables que usa existen aquí con el mismo tipo y las mismas categorías. Los pasos aplicados se añaden al historial y se pueden quitar.")),
-      if (!length(otros)) div(class = "c-msg-warn", t_("No tienes otros proyectos."))
-      else selectizeInput(ns("ap_proj"), t_("Proyecto"), c(stats::setNames("", ""), otros), selected = "", width = "100%",
-                          options = list(placeholder = t_("Elige el proyecto"))),
+      p(class = "c-hint", t_("Para pasárselos a otra persona sin compartir el proyecto, guárdalos con «Guardar los pasos» en el historial y que ella elija aquí ese archivo.")),
+      radioButtons(ns("ap_fuente"), t_("Los pasos están en…"), t_n(c("otro de mis proyectos" = "proyecto",
+                   "un archivo de pasos (.json, guardado desde el historial)" = "archivo")), inline = TRUE),
+      conditionalPanel("input.ap_fuente == 'proyecto'", ns = ns,
+        if (!length(otros)) div(class = "c-msg-warn", t_("No tienes otros proyectos."))
+        else selectizeInput(ns("ap_proj"), t_("Proyecto"), c(stats::setNames("", ""), otros), selected = "", width = "100%",
+                            options = list(placeholder = t_("Elige el proyecto")))),
+      conditionalPanel("input.ap_fuente == 'archivo'", ns = ns,
+        fileInput(ns("ap_file"), t_("Archivo de pasos"), accept = ".json", width = "100%", buttonLabel = t_("Elegir…"))),
       uiOutput(ns("ap_body")),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ap_ok"), t_("Aplicar los pasos que se pueden"), class = "btn-primary"))))
   })
@@ -345,14 +351,23 @@ datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars,
       dir <- project_path(ctx$con, pid)
       receta <- read_recipe(dir)
       if (!length(receta)) list(vacia = TRUE)
-      else pasos_compatibles(data(), read_any_app(project_original(dir)), receta, dir)
+      else pasos_compatibles(data(), receta, requisitos_receta(read_any_app(project_original(dir)), receta, dir))
     }), error = function(e) e)
+    if (inherits(r, "error")) { notify_error(r); return(ap_origen(NULL)) }
+    ap_origen(r)
+  })
+  observeEvent(input$ap_file, {
+    f <- input$ap_file; req(f)
+    r <- tryCatch({
+      x <- leer_paquete_pasos(f$datapath)
+      if (!length(x$pasos)) list(vacia = TRUE) else c(pasos_compatibles(data(), x$pasos, x$requisitos), list(de = x$proyecto))
+    }, error = function(e) e)
     if (inherits(r, "error")) { notify_error(r); return(ap_origen(NULL)) }
     ap_origen(r)
   })
   output$ap_body <- renderUI({
     r <- ap_origen(); req(r)
-    if (isTRUE(r$vacia)) return(div(class = "c-msg-warn", t_("Ese proyecto no tiene pasos.")))
+    if (isTRUE(r$vacia)) return(div(class = "c-msg-warn", t_("No hay pasos que aplicar.")))
     n_ok <- length(r$aplicables); n <- length(r$pasos)
     tagList(
       div(class = if (n_ok == n) "c-stats mb-2" else if (n_ok) "c-msg-warn mb-2" else "c-msg-error mb-2",
@@ -363,7 +378,7 @@ datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars,
   })
   observeEvent(input$ap_ok, {
     r <- ap_origen()
-    if (is.null(r) || isTRUE(r$vacia)) return(showNotification(t_("Elige un proyecto con pasos."), type = "error"))
+    if (is.null(r) || isTRUE(r$vacia)) return(showNotification(t_("Elige un proyecto o un archivo con pasos."), type = "error"))
     if (!length(r$aplicables)) return(showNotification(t_("Ningún paso se puede aplicar a estos datos."), type = "error"))
     nueva <- c(proj$recipe, r$aplicables)
     prueba <- tryCatch(apply_recipe(proj$original, nueva, proj$dir), error = function(e) e)
@@ -372,5 +387,53 @@ datos_tools2_server <- function(input, output, session, ctx, sel, selector_vars,
       removeModal()
       showNotification(t_("Aplicados %s pasos de otro proyecto. Están en el historial.", length(r$aplicables)), type = "message", duration = 8)
     }
+  })
+
+  # Baterías de preguntas --------------------------------------------------------------------------------------
+  baterias <- reactiveVal(list())
+  observeEvent(input$t_baterias, {
+    b <- detectar_baterias(data()); baterias(b)
+    boton <- function(i, a, txt, clase = "btn-light-c") tags$button(type = "button", class = paste("btn btn-sm", clase),
+      onclick = sprintf("caringAction('%s', %d, '%s', event)", ns("bat"), i, a), txt)
+    edit <- ctx$can_edit()
+    showModal(modalDialog(title = t_("Baterías de preguntas"), size = "l", easyClose = TRUE,
+      p(class = "c-hint", t_("Grupos de tres o más preguntas que se responden con las mismas categorías y van seguidas en los datos o empiezan igual de nombre (p12_1, p12_2…). Desde aquí se puede hacer lo habitual con todas a la vez.")),
+      if (!length(b)) div(class = "c-msg-warn", t_("No se han encontrado baterías: hacen falta tres o más variables categóricas con las mismas categorías."))
+      else lapply(seq_along(b), function(i) {
+        x <- b[[i]]; cats <- x$niveles[!no_respuesta(x$niveles)]
+        div(class = "c-bat",
+          tags$strong(if (nzchar(x$etiqueta)) x$etiqueta else if (nzchar(x$nombre)) x$nombre else t_("Batería %s", i)),
+          span(class = "small-2", " · ", t_("%s preguntas", length(x$vars))),
+          div(class = "small-2", t_("Categorías: %s", paste(cats, collapse = " · ")),
+              if (!x$mismo_orden) span(class = "c-chip warn ms-1", t_("en distinto orden"))),
+          div(class = "small-2 mt-1", lapply(x$vars, function(v) tagList(tags$code(v), " "))),
+          if (edit) div(class = "c-bat-acc",
+            if (!x$mismo_orden) boton(i, "orden", t_("Poner las categorías en el mismo orden"), "btn-primary"),
+            boton(i, "indice", t_("Crear un índice")),
+            boton(i, "recodificar", t_("Recodificar todas")),
+            boton(i, "mr", t_("Conjunto de respuesta múltiple")),
+            boton(i, "grupo", t_("Agrupar en la lista"))))
+      }),
+      if (length(b) && !edit) p(class = "c-hint", t_("Solo puedes consultarlas: este proyecto es de lectura.")),
+      footer = modalButton(t_("Cerrar"))))
+  })
+  observeEvent(input$bat, {
+    a <- input$bat; b <- baterias()
+    i <- suppressWarnings(as.integer(a$id))
+    if (is.na(i) || i < 1 || i > length(b)) return()
+    if (!ctx$can_edit()) return(ro_msg())
+    x <- b[[i]]; vs <- intersect(x$vars, names(data()))
+    if (length(vs) < 2) return(showNotification(t_("Las variables de esta batería ya no están en los datos."), type = "error"))
+    switch(a$action,
+      orden = {
+        if (ctx$add_step(list(op = "levels_copy", from = vs[1], vars = vs[-1]))) {
+          removeModal()
+          showNotification(t_("%s variables siguen ahora el orden de categorías de %s.", length(vs) - 1, vs[1]), type = "message")
+        }
+      },
+      indice = if (is.function(abrir$indice)) abrir$indice(vs),
+      recodificar = if (is.function(abrir$recode_many)) abrir$recode_many(vs),
+      mr = if (is.function(session$userData$abrir_mr)) session$userData$abrir_mr(list(vars = vs)),
+      grupo = if (is.function(session$userData$abrir_grupo)) session$userData$abrir_grupo(x$nombre, vs))
   })
 }

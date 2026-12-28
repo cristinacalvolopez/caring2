@@ -480,6 +480,7 @@ datos_vars_server <- function(input, output, session, ctx, sel) {
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("vg_save"), t_("Guardar"), class = "btn-primary"))))
   }
   observeEvent(input$vg_new, { if (!ro()) group_modal(vars = marcadas()) })
+  session$userData$abrir_grupo <- function(name, vars) if (!ro()) group_modal(name = name, vars = vars)   # para Baterías
 
   observeEvent(input$vg_save, {
     nm <- trimws(input$vg_name %||% "")

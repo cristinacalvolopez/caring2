@@ -8,6 +8,7 @@ datos_tools_menu <- function(ns) {
                 t_("Herramientas")),
     tags$ul(class = "dropdown-menu dropdown-menu-end",
       tags$li(tags$h6(class = "dropdown-header", t_("Organizar"))),
+      tags$li(actionLink(ns("t_baterias"), t_("Baterías de preguntas"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_regex"), t_("Renombrar con una expresión regular"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_order"), t_("Ordenar las variables"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
@@ -61,8 +62,9 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
 
   # El selector de varias variables de una ventana. Con variables marcadas en la lista, se abre con ellas ya puestas:
   # las que sirven en él, en el orden de los datos, y dice cuáles no.
-  selector_vars <- function(id, etiqueta, kind, placeholder = NULL, d = data()) {
-    s <- intersect(names(d), marcadas())
+  # `pre`: las que vienen puestas (por defecto, las marcadas en la lista; desde Baterías, las de la batería)
+  selector_vars <- function(id, etiqueta, kind, placeholder = NULL, d = data(), pre = marcadas()) {
+    s <- intersect(names(d), pre)
     choices <- vars_of(d, kind, s)
     fuera <- setdiff(s, choices)
     tagList(
@@ -171,16 +173,17 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   })
 
   # Recodificar varias -------------------------------------------------------------------------
-  observeEvent(input$t_recode_many, {
+  observeEvent(input$t_recode_many, abrir_recode_many())
+  abrir_recode_many <- function(pre = marcadas()) {
     if (!ctx$can_edit()) return(ro_msg())
     showModal(modalDialog(title = t_("Recodificar varias variables a la vez"), size = "l", easyClose = TRUE,
       p(class = "c-hint", t_("Aplica la misma agrupación de categorías a varias variables (por ejemplo, una batería de preguntas "),
         t_("con las mismas respuestas). Se crea una variable nueva por cada una; las originales no se tocan.")),
-      selector_vars("rm_vars", t_("Variables categóricas"), "factor", t_("Elige dos o más variables")),
+      selector_vars("rm_vars", t_("Variables categóricas"), "factor", t_("Elige dos o más variables"), pre = pre),
       group_adder_ui(ns("rm_vars_grp"), data()),
       uiOutput(ns("rm_body")),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rm_ok"), t_("Crear variables"), class = "btn-primary"))))
-  })
+  }
   rm_niveles <- reactive({
     d <- data(); vs <- intersect(input$rm_vars, names(d))
     req(length(vs))
@@ -458,14 +461,15 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   # (alfa, omega, alfa ordinal y dimensiones) y el cálculo, con una vista previa del resultado.
   ix_propuesta <- proponer_al_elegir(input, session, "ix_vars", "ix_name", "ix_label",
                                      function(vs) propuesta_nombre_etiqueta(data(), vs))
-  observeEvent(input$t_index, {
+  observeEvent(input$t_index, abrir_indice())
+  abrir_indice <- function(pre = marcadas()) {
     if (!ctx$can_edit()) return(ro_msg())
-    d <- data(); pre <- intersect(names(d), marcadas()); p0 <- ix_propuesta(intersect(pre, vars_of(d, "scale", pre)))
+    d <- data(); pre <- intersect(names(d), pre); p0 <- ix_propuesta(intersect(pre, vars_of(d, "scale", pre)))
     showModal(modalDialog(title = t_("Crear un índice (escala)"), size = "xl", easyClose = TRUE,
       p(class = "c-hint", t_("Resume varias preguntas sobre lo mismo en una sola puntuación. Elige los ítems, revisa si miden de forma coherente lo mismo y decide cómo se calcula.")),
       tabsetPanel(id = ns("ix_tab"), type = "pills",
         tabPanel(t_("1 · Ítems"), value = "items", div(class = "pt-3",
-          selector_vars("ix_vars", t_("Ítems del índice"), "scale", t_("Elige dos o más variables")),
+          selector_vars("ix_vars", t_("Ítems del índice"), "scale", t_("Elige dos o más variables"), pre = pre),
           group_adder_ui(ns("ix_vars_grp"), data()),
           uiOutput(ns("ix_items")))),
         tabPanel(t_("2 · Diagnóstico"), value = "diag", div(class = "pt-3",
@@ -492,7 +496,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
           uiOutput(ns("ix_preview")),
           plotOutput(ns("ix_hist"), height = "170px")))),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("ix_ok"), t_("Crear índice"), class = "btn-primary"))))
-  })
+  }
   ix_vs <- reactive(intersect(input$ix_vars, names(data())))
   ix_info <- reactive({                       # escala de cada ítem y categorías que no cuentan
     d <- data()
@@ -749,7 +753,8 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     }
   })
 
-  datos_tools2_server(input, output, session, ctx, sel, selector_vars, vars_of, ro_msg)
+  datos_tools2_server(input, output, session, ctx, sel, selector_vars, vars_of, ro_msg,
+                      abrir = list(indice = abrir_indice, recode_many = abrir_recode_many))
 
   # Libro de códigos ---------------------------------------------------------------------------
   for (fmt in c("docx", "xlsx")) local({

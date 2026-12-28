@@ -81,11 +81,81 @@ test_that("aplicar los pasos de otro proyecto: solo los que encajan, con el moti
     list(op = "label", var = "sexo", label = "Sexo"),
     list(op = "compute", to = "x", expr = "renta + 1"),
     list(op = "join", file = "f", by = "sexo", vars = "z"))
-  r <- pasos_compatibles(destino, origen, receta)
+  r <- pasos_compatibles(destino, receta, requisitos_receta(origen, receta))
   expect_equal(vapply(r$pasos, `[[`, logical(1), "ok"), c(TRUE, FALSE, TRUE, FALSE, FALSE))
   expect_match(r$pasos[[2]]$motivo, "mismas categorías")
   expect_match(r$pasos[[5]]$motivo, "otro proyecto")
   expect_length(r$aplicables, 2)
   expect_equal(r$datos$edad2, c(80, 100, 120))
   expect_equal(attr(r$datos$sexo, "label"), "Sexo")
+})
+
+test_that("un paso desactivado no se aplica, no cuenta para los nombres y el script lo cita en un comentario", {
+  d <- data.frame(edad = c(20, 30, 40))
+  receta <- list(list(op = "compute", to = "e2", expr = "edad * 2", off = TRUE),
+                 list(op = "compute", to = "e3", expr = "edad * 3"))
+  out <- apply_recipe(d, receta)
+  expect_false("e2" %in% names(out))
+  expect_equal(out$e3, c(60, 90, 120))
+  code <- recipe_to_code(receta, "datos.csv")
+  expect_match(paste(code, collapse = "\n"), "Pasos desactivados")
+  expect_false(any(grepl("edad \\* 2", code[!grepl("^#", code)])))
+  # si se activa otra vez, vuelve
+  receta[[1]]$off <- NULL
+  expect_equal(apply_recipe(d, receta)$e2, c(40, 60, 80))
+})
+
+test_that("que_hace_paso cuenta variables nuevas, cambiadas y los casos que cambian", {
+  a <- data.frame(x = c(1, 2, 3), s = factor(c("a", "b", "a")))
+  b <- a; b$x[2] <- 20; b$y <- 1:3; attr(b$s, "label") <- "Sexo"
+  q <- que_hace_paso(a, b)
+  expect_equal(q$nuevas, "y")
+  expect_equal(unname(q$cambiadas[["x"]]), 1)
+  expect_equal(unname(q$cambiadas[["s"]]), -1)          # solo cambia la etiqueta
+  expect_length(q$quitadas, 0)
+})
+
+test_that("los pasos se guardan en un archivo y se comprueban al leerlo", {
+  origen <- data.frame(sexo = factor(c("H", "M", "H")), edad = c(20, 50, 30))
+  receta <- list(list(op = "compute", to = "e2", expr = "edad * 2"),
+                 list(op = "label", var = "sexo", label = "Sexo"))
+  f <- tempfile(fileext = ".json")
+  writeLines(to_json_data(paquete_pasos(origen, receta, NULL, "Oleada 1")), f)
+  x <- leer_paquete_pasos(f)
+  expect_equal(x$proyecto, "Oleada 1")
+  expect_length(x$pasos, 2)
+  destino <- data.frame(sexo = factor(c("M", "H")), edad = c(10, 70))
+  r <- pasos_compatibles(destino, x$pasos, x$requisitos)
+  expect_true(all(vapply(r$pasos, `[[`, logical(1), "ok")))
+  expect_equal(r$datos$e2, c(20, 140))
+  # sin la variable que usa el paso, no se aplica
+  r2 <- pasos_compatibles(destino[, "sexo", drop = FALSE], x$pasos, x$requisitos)
+  expect_false(r2$pasos[[1]]$ok)
+  # un archivo que no es de pasos se rechaza
+  g <- tempfile(fileext = ".json"); writeLines(to_json_data(list(a = 1)), g)
+  expect_error(leer_paquete_pasos(g))
+  h <- tempfile(fileext = ".json")
+  writeLines(to_json_data(list(caring2 = "pasos", version = 1L, pasos = list(list(op = "system", cmd = "ls")))), h)
+  expect_error(leer_paquete_pasos(h))
+})
+
+test_that("se detectan las baterías de preguntas y se igualan sus categorías", {
+  lv <- c("Mucha", "Bastante", "Poca", "Ninguna", "NS/NC")
+  f <- function(l) factor(l[c(1, 2, 3, 4, 5, 1)], levels = l)
+  d <- data.frame(id = 1:6, conf_gob = f(lv), conf_jue = f(lv), conf_pre = f(rev(lv)), edad = 20:25,
+                  p12a = factor(rep(c("Sí", "No"), 3)), x = 1:6, p12b = factor(rep(c("Sí", "No"), 3), levels = c("Sí", "No")),
+                  p12c = factor(rep(c("No", "Sí"), 3)), sexo = factor(rep(c("H", "M"), 3)))
+  attr(d$conf_gob, "label") <- "Confianza en: el Gobierno"; attr(d$conf_jue, "label") <- "Confianza en: los jueces"
+  attr(d$conf_pre, "label") <- "Confianza en: la prensa"
+  b <- detectar_baterias(d)
+  expect_length(b, 2)
+  expect_equal(b[[1]]$vars, c("conf_gob", "conf_jue", "conf_pre"))
+  expect_false(b[[1]]$mismo_orden)
+  expect_equal(b[[1]]$nombre, "conf")
+  expect_equal(b[[1]]$etiqueta, "Confianza")
+  expect_equal(b[[2]]$vars, c("p12a", "p12b", "p12c"))
+  out <- apply_recipe(d, list(list(op = "levels_copy", from = "conf_gob", vars = c("conf_jue", "conf_pre"))))
+  expect_equal(levels(out$conf_pre), lv)
+  expect_equal(as.character(out$conf_pre), as.character(d$conf_pre))
+  expect_length(detectar_baterias(d[, c("id", "edad", "sexo")]), 0)
 })

@@ -7,6 +7,7 @@
 #' @export
 apply_recipe <- function(d, recipe, dir = NULL) {
   for (s in recipe) {
+    if (isTRUE(s$off)) next                               # paso desactivado en el historial: sigue ahí, pero no se aplica
     antes <- lapply(stats::setNames(nm = names(meta_ops)), function(a) attr(d, a, exact = TRUE))
     d <- apply_step(d, s, dir)
     # los conjuntos, los grupos y las ocultas viajan con los datos en todos los pasos,
@@ -41,6 +42,12 @@ keep_label <- function(new, old, label = NULL) {
   if (!is.null(l)) attr(new, "label") <- l
   new
 }
+
+# Tipos de paso que existen (los de apply_step): un archivo de pasos solo puede traer estos
+ops_receta <- c("aggregate", "append", "catlabels", "cis", "compute", "cut", "dedupe", "drop", "filter", "hidden", "index", "join",
+                "label", "labels", "levels", "levels_copy", "lump", "missing", "missing_many", "mrset", "mrset_drop", "mrset_edit",
+                "mrset_hide", "mrset_merge", "mrset_opciones", "na_label", "na_label_many", "order", "recode", "recode_many",
+                "rename", "rename_many", "reverse", "type", "type_many", "vgroups", "weights")
 
 # Objetivos de un paso de pesos, comprobados: las variables existen y las categorías están en los datos
 objetivos_pesos <- function(d, objetivos) {
@@ -450,6 +457,7 @@ eval_safe <- function(expr, d) {
 # Nombre que tenía la variable `var` (su nombre actual) antes de cada paso de la receta,
 # por si se renombró después de marcar los perdidos.
 names_before <- function(recipe, var) {
+  recipe <- Filter(function(s) !isTRUE(s$off), recipe)
   nm <- character(length(recipe)); cur <- var
   for (i in rev(seq_along(recipe))) {
     s <- recipe[[i]]
@@ -467,6 +475,7 @@ names_before <- function(recipe, var) {
 # es_factor: si ahora es categórica (en los pasos para varias variables, las categorías
 # van a las categóricas y los códigos a las numéricas).
 missing_marked <- function(recipe, var, es_factor) {
+  recipe <- Filter(function(s) !isTRUE(s$off), recipe)
   nm <- names_before(recipe, var); out <- character()
   for (i in seq_along(recipe)) {
     s <- recipe[[i]]
@@ -789,6 +798,10 @@ mr_codigo <- function(nombre, tipo, variables, valor, sep, s) {
 #' Genera un script de R que reproduce la receta.
 #' @export
 recipe_to_code <- function(recipe, archivo = "datos.sav") {
+  off <- vapply(recipe, function(s) isTRUE(s$off), logical(1))
+  desactivados <- if (any(off)) c("# Pasos desactivados en el historial (no se aplican):",
+                                  paste0("#   ", vapply(recipe[off], step_label, ""))) 
+  recipe <- recipe[!off]
   out <- c(
     "# Script generado por caring2",
     paste0("# ", format(Sys.time(), "%d/%m/%Y %H:%M")),
@@ -797,6 +810,7 @@ recipe_to_code <- function(recipe, archivo = "datos.sav") {
     paste0("datos <- caring2::read_any(", q(archivo), ")"),
     if (any(vapply(recipe, function(s) s$op == "mrset", logical(1)))) "conjuntos <- list()   # conjuntos de respuesta múltiple (tablas 0/1)",
     if (any(vapply(recipe, function(s) s$op == "mrset_merge", logical(1)))) "sin_juntar <- list()  # los conjuntos antes de juntar opciones",
+    desactivados,
     ""
   )
   # Cada edición de un conjunto lleva su estado completo (nombres y orden), así que solo cuenta la última:

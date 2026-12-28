@@ -33,7 +33,8 @@ mod_datos_ui <- function(id) {
             div(class = "c-card c-card-pad c-history",
               div(class = "d-flex justify-content-between align-items-center mb-2",
                 tags$h2(t_("Historial")),
-                downloadLink(ns("dl_script"), t_("Descargar script R"))),
+                span(class = "small-2", downloadLink(ns("dl_script"), t_("Descargar script R")), " · ",
+                     downloadLink(ns("dl_pasos"), t_("Guardar los pasos")))),
               uiOutput(ns("history"))))
         )
       )
@@ -482,6 +483,7 @@ mod_datos_server <- function(id, ctx) {
       session$userData$mr_valor <- NULL
     }
 
+    session$userData$abrir_mr <- mr_modal               # para Baterías de preguntas
     # con variables marcadas en la lista, la ventana las trae ya puestas, en el orden de los datos
     observeEvent(input$new_mr, {
       if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
@@ -939,37 +941,8 @@ mod_datos_server <- function(id, ctx) {
       showNotification(t_("Variables del CIS armonizadas. El paso aparece el primero en el historial."), type = "message")
     }
 
-    output$history <- renderUI({
-      r <- proj$recipe
-      if (!length(r)) return(tagList(cis_offer(),
-        p(class = "c-hint", t_("Todavía no has hecho cambios. Los datos originales nunca se modifican: cada cambio queda aquí y se puede quitar."))))
-      tagList(
-        cis_offer(),
-        tags$ol(lapply(seq_along(r), function(i) tags$li(
-          step_label(r[[i]]), " ",
-          if (ctx$can_edit()) tags$a(href = "#", class = "undo small-2",
-            onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), t_("quitar"))))),
-        if (ctx$can_edit()) actionButton(ns("undo"), t_("Deshacer el último cambio"), class = "btn-light-c mt-2")
-      )
-    })
-
-    observeEvent(input$undo, {
-      r <- proj$recipe
-      if (length(r)) ctx$set_recipe(r[-length(r)])
-    })
-
-    observeEvent(input$hist, {
-      i <- as.integer(input$hist$id)
-      r <- proj$recipe
-      req(i >= 1, i <= length(r))
-      nr <- r[-i]
-      test <- tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e)
-      if (inherits(test, "error")) {
-        return(showNotification(paste(t_("No se puede quitar este paso porque otros dependen de él:"), error_es(test)),
-                                type = "error", duration = 10))
-      }
-      ctx$set_recipe(nr)
-    })
+    session$userData$cis_offer <- cis_offer
+    historial_server(input, output, session, ctx, data)
 
     output$dl_script <- downloadHandler(
       filename = function() paste0(safe_filename(proj$info$nombre), "_preparacion.R"),
