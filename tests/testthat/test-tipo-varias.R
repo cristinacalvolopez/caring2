@@ -105,3 +105,24 @@ test_that("el script del cambio de tipo de una variable da lo mismo que la app",
   # y si las etiquetas no son números, pasa a los códigos 1, 2…
   expect_equal(apply_step(d, list(op = "type", var = "c", type = "numérica"))$c, c(2, 1, 2, 1, 2, 1), ignore_attr = TRUE)
 })
+
+test_that("categórica → numérica usa los códigos del archivo; numérica → categórica, las etiquetas de valor", {
+  f <- factor(c("Sí", "No", "NS/NC", NA), levels = c("Sí", "No", "NS/NC"))
+  attr(f, "codes") <- c(`Sí` = "1", No = "2", `NS/NC` = "99")
+  expect_equal(as.numeric(convert_type(f, "numérica")), c(1, 2, 99, NA))
+  expect_equal(as.numeric(convert_type(factor(c("b", "a")), "numérica")), c(2, 1))          # sin códigos: la posición
+  expect_equal(as.numeric(convert_type(factor(c("10", "5")), "numérica")), c(10, 5))        # etiquetas numéricas
+  x <- structure(c(1, 5, 10, NA), codes = c(Izquierda = "1", Derecha = "10"))
+  cx <- convert_type(x, "categórica")
+  expect_equal(levels(cx), c("Izquierda", "5", "Derecha"))
+  expect_equal(as.numeric(convert_type(cx, "numérica")), c(1, 5, 10, NA))                   # ida y vuelta
+  d <- data.frame(f = I(f)); d$f <- f; d$x <- x
+  for (tipo in c("numérica", "categórica")) {
+    paso <- list(op = "type_many", vars = c("f", "x"), type = tipo)
+    env <- new.env(); env$datos <- d
+    eval(parse(text = paste(step_code(paso), collapse = "\n"), encoding = "UTF-8"), env)
+    app <- apply_step(d, paso)
+    expect_equal(as.character(env$datos$f), as.character(app$f), info = tipo)
+    expect_equal(as.character(env$datos$x), as.character(app$x), info = tipo)
+  }
+})

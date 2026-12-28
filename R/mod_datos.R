@@ -33,7 +33,8 @@ mod_datos_ui <- function(id) {
             div(class = "c-card c-card-pad c-history",
               div(class = "d-flex justify-content-between align-items-center mb-2",
                 tags$h2(t_("Historial")),
-                downloadLink(ns("dl_script"), t_("Descargar script R"))),
+                span(class = "small-2", downloadLink(ns("dl_script"), t_("Descargar script R")), " · ",
+                     downloadLink(ns("dl_pasos"), t_("Guardar los pasos")))),
               uiOutput(ns("history"))))
         )
       )
@@ -174,35 +175,41 @@ mod_datos_server <- function(id, ctx) {
       )
     })
 
-    output$recode_groups <- renderUI({
+    recode_niveles <- reactive({
       v <- sel(); d <- data()
       req(v, v %in% names(d), is.factor(d[[v]]))
-      n <- input$ngroups %||% 2
-      req(!is.na(n), cancelOutput = TRUE)     # casilla vacía (se está escribiendo otro número): se deja lo que había
-      k <- max(2, min(10, n))
-      session$userData$n_grupos_recode <- k
-      lv <- levels(d[[v]])
-      div(class = "c-bucket",
-        do.call(sortable::bucket_list, c(
-          list(header = NULL, group_name = ns("bucket"), orientation = "vertical",
-               sortable::add_rank_list(t_("Sin agrupar"), labels = lv, input_id = ns("grp_0"))),
-          lapply(seq_len(k), function(i) sortable::add_rank_list(
-            paste(t_("Grupo"), i), labels = NULL, input_id = ns(paste0("grp_", i)))))),
-        div(class = "row g-2",
-          lapply(seq_len(k), function(i) div(class = "col-6",
-            textInput(ns(paste0("gname_", i)), paste(t_("Nombre del grupo"), i), value = paste(t_("Grupo"), i)))))
-      )
+      levels(d[[v]])
     })
+    recode_grupos <- grupos_categorias_server(input, output, session, "", recode_niveles, "recode_groups")
 
+    # puntos de corte propuestos (sin los códigos de no respuesta, 98, 99…)
+    for (modo in c("iguales", "cuantiles", "redondos")) local({
+      m <- modo
+      observeEvent(input[[paste0("cut_", m)]], {
+        v <- sel(); d <- data(); req(v, is.numeric(d[[v]]))
+        n <- input$cut_n; if (is.null(n) || is.na(n)) n <- 4
+        updateTextInput(session, "cuts", value = paste(fmt_cortes(cortes_auto(d[[v]], max(2, min(20, n)), m)), collapse = "; "))
+      })
+    })
+    output$cut_hist <- renderPlot({
+      v <- sel(); d <- data(); req(v, is.numeric(d[[v]]))
+      x <- d[[v]]; x <- x[!is.na(x) & !x %in% suspicious_codes(x)]; req(length(x) > 1)
+      op <- graphics::par(mar = c(2.5, 2.5, 0.3, 0.3), mgp = c(1.5, 0.5, 0), cex = 0.8); on.exit(graphics::par(op))
+      graphics::hist(x, breaks = 30, main = NULL, xlab = NULL, ylab = t_("Casos"), col = "#BFD3F5", border = "white")
+      br <- parse_numbers(input$cuts)
+      if (length(br)) graphics::abline(v = br, col = "#236CDB", lwd = 2)
+    })
     output$cut_preview <- renderUI({
       v <- sel(); d <- data()
       req(v, is.numeric(d[[v]]))
       br <- parse_numbers(input$cuts)
       if (!length(br)) return(p(class = "c-hint", t_("Escribe al menos un punto de corte.")))
-      st <- tryCatch(apply_step(d, list(op = "cut", var = v, to = ".tmp", breaks = br)), error = function(e) NULL)
+      tmp <- nombre_libre("vista_previa", names(d))      # «.tmp» no es un nombre válido: la vista previa no salía
+      st <- tryCatch(apply_step(d, list(op = "cut", var = v, to = tmp, breaks = br)), error = function(e) NULL)
       if (is.null(st)) return(NULL)
-      tb <- table(st$.tmp, useNA = "no")
-      html_table(data.frame(Tramo = names(tb), Casos = fmt_int(as.integer(tb)), check.names = FALSE))
+      tb <- table(st[[tmp]], useNA = "no")
+      html_table(data.frame(Tramo = names(tb), Casos = fmt_int(as.integer(tb)), `%` = fmt_pct(as.integer(tb) / max(1, sum(tb)), 1),
+                            check.names = FALSE))
     })
 
     observeEvent(input$save_name, {
@@ -285,16 +292,7 @@ mod_datos_server <- function(id, ctx) {
         if (ctx$add_step(list(op = "cut", var = v, to = to, breaks = br,
                               label = paste(var_label(d, v), t_("(tramos)"))))) sel(to)
       } else {
-        n <- input$ngroups %||% 2                  # con la casilla vacía, los grupos que hay en pantalla
-        k <- if (is.na(n)) session$userData$n_grupos_recode %||% 2 else max(2, min(10, n))
-        groups <- list()
-        for (i in seq_len(k)) {
-          items <- input[[paste0("grp_", i)]]
-          if (length(items)) {
-            nm <- trimws(input[[paste0("gname_", i)]] %||% paste(t_("Grupo"), i))
-            groups <- c(groups, list(list(name = nm, from = unlist(items))))
-          }
-        }
+        groups <- recode_grupos()                  # los grupos que hay en pantalla
         if (!length(groups)) return(showNotification(t_("Arrastra al menos una categoría a un grupo."), type = "error"))
         if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification(t_("Los grupos deben tener nombres distintos."), type = "error"))
         if (ctx$add_step(list(op = "recode", var = v, to = to, groups = groups,
@@ -458,8 +456,14 @@ mod_datos_server <- function(id, ctx) {
       )
     })
 
+    mr_propuesta <- proponer_al_elegir(input, session, "mr_vars", "mr_name", "mr_label", function(vs) {
+      d <- data(); propuesta_nombre_etiqueta(d, vs, usados = c(names(d), names(mrsets(d))))
+    })
     mr_modal <- function(pre = list()) {
       d <- data()
+      p0 <- mr_propuesta(pre$vars)                 # lo que traiga la sugerencia manda; si no, la propuesta
+      if (!nzchar(pre$name %||% "")) pre$name <- p0$name
+      if (!nzchar(pre$label %||% "")) pre$label <- p0$label
       showModal(modalDialog(title = t_("Conjunto de respuesta múltiple"), size = "l", easyClose = TRUE,
         p(class = "c-hint", t_("Agrupa las variables de una pregunta en la que se puede marcar más de una opción. "),
           t_("No se modifica ninguna variable: el conjunto queda en el historial y se puede quitar.")),
@@ -479,6 +483,7 @@ mod_datos_server <- function(id, ctx) {
       session$userData$mr_valor <- NULL
     }
 
+    session$userData$abrir_mr <- mr_modal               # para Baterías de preguntas
     # con variables marcadas en la lista, la ventana las trae ya puestas, en el orden de los datos
     observeEvent(input$new_mr, {
       if (!ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
@@ -936,37 +941,8 @@ mod_datos_server <- function(id, ctx) {
       showNotification(t_("Variables del CIS armonizadas. El paso aparece el primero en el historial."), type = "message")
     }
 
-    output$history <- renderUI({
-      r <- proj$recipe
-      if (!length(r)) return(tagList(cis_offer(),
-        p(class = "c-hint", t_("Todavía no has hecho cambios. Los datos originales nunca se modifican: cada cambio queda aquí y se puede quitar."))))
-      tagList(
-        cis_offer(),
-        tags$ol(lapply(seq_along(r), function(i) tags$li(
-          step_label(r[[i]]), " ",
-          if (ctx$can_edit()) tags$a(href = "#", class = "undo small-2",
-            onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), t_("quitar"))))),
-        if (ctx$can_edit()) actionButton(ns("undo"), t_("Deshacer el último cambio"), class = "btn-light-c mt-2")
-      )
-    })
-
-    observeEvent(input$undo, {
-      r <- proj$recipe
-      if (length(r)) ctx$set_recipe(r[-length(r)])
-    })
-
-    observeEvent(input$hist, {
-      i <- as.integer(input$hist$id)
-      r <- proj$recipe
-      req(i >= 1, i <= length(r))
-      nr <- r[-i]
-      test <- tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e)
-      if (inherits(test, "error")) {
-        return(showNotification(paste(t_("No se puede quitar este paso porque otros dependen de él:"), error_es(test)),
-                                type = "error", duration = 10))
-      }
-      ctx$set_recipe(nr)
-    })
+    session$userData$cis_offer <- cis_offer
+    historial_server(input, output, session, ctx, data)
 
     output$dl_script <- downloadHandler(
       filename = function() paste0(safe_filename(proj$info$nombre), "_preparacion.R"),
@@ -1021,14 +997,20 @@ recode_ui <- function(ns, d, v) {
     tagList(
       p(class = "c-hint", t_("Convierte la variable numérica en categorías (tramos). Escribe dónde empieza cada tramo.")),
       textInput(ns("cuts"), t_("Puntos de corte"), placeholder = t_("Por ejemplo: 35, 55")),
+      div(class = "d-flex align-items-end flex-wrap gap-2 mb-2",
+        div(style = "width:110px", numericInput(ns("cut_n"), t_("Tramos"), value = 4, min = 2, max = 20)),
+        div(class = "c-hint mb-3", t_("Proponer: "),
+          actionLink(ns("cut_iguales"), t_("de igual amplitud")), " · ",
+          actionLink(ns("cut_cuantiles"), t_("con los mismos casos")), " · ",
+          actionLink(ns("cut_redondos"), t_("con cortes redondos")))),
       uiOutput(ns("cut_preview")),
+      plotOutput(ns("cut_hist"), height = "150px"),
       textInput(ns("recode_name"), t_("Nombre de la nueva variable"), value = paste0(v, "_tramos")),
       actionButton(ns("do_recode"), t_("Crear variable"), class = "btn-primary w-100")
     )
   } else if (is.factor(x)) {
     tagList(
       p(class = "c-hint", t_("Arrastra las categorías a los grupos. Se crea una variable nueva y la original no se toca.")),
-      numericInput(ns("ngroups"), t_("Número de grupos"), value = min(3, max(2, nlevels(x) - 1)), min = 2, max = 10, width = "160px"),
       uiOutput(ns("recode_groups")),
       radioButtons(ns("others"), t_("Las categorías sin agrupar…"),
                    t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")), inline = TRUE),
