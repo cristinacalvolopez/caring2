@@ -462,10 +462,15 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
             div(class = "col-md-4", textInput(ns("ix_name"), t_("Nombre"), value = p0$name, placeholder = "indice_confianza")),
             div(class = "col-md-8", textInput(ns("ix_label"), t_("Etiqueta (opcional)"), value = p0$label, placeholder = t_("Índice de confianza institucional")))),
           radioButtons(ns("ix_method"), t_("Cálculo"), inline = TRUE, t_n(c(
-            "Media de los ítems" = "mean", "Suma de los ítems" = "sum", "De 0 a 100" = "pomp", "Tipificado (media 0, desviación 1)" = "z"))),
+            "Media de los ítems" = "mean", "Suma de los ítems" = "sum", "Contar una respuesta (cuántos «Sí»…)" = "count",
+            "De 0 a 100" = "pomp", "Tipificado (media 0, desviación 1)" = "z"))),
+          conditionalPanel("input.ix_method == 'count'", ns = ns,
+            selectizeInput(ns("ix_count"), t_("Respuesta que se cuenta"), choices = NULL, multiple = TRUE, width = "100%",
+                           options = list(placeholder = t_("Elige una o más respuestas")))),
           uiOutput(ns("ix_method_hint")),
           div(class = "row g-2",
-            div(class = "col-md-6", checkboxInput(ns("ix_rescale"), t_("Igualar las escalas de los ítems (cada uno de 0 a 1 antes de combinarlos)"), FALSE)),
+            div(class = "col-md-6", conditionalPanel("input.ix_method != 'count'", ns = ns,
+              checkboxInput(ns("ix_rescale"), t_("Igualar las escalas de los ítems (cada uno de 0 a 1 antes de combinarlos)"), FALSE))),
             div(class = "col-md-6", numericInput(ns("ix_min"), t_("Ítems respondidos como mínimo"), value = NA, min = 1))),
           uiOutput(ns("ix_preview")),
           plotOutput(ns("ix_hist"), height = "170px")))),
@@ -490,6 +495,27 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   }, ignoreInit = TRUE)
   ix_rev <- reactive(intersect(input$ix_rev %||% character(), ix_vs()))
   ix_rescale <- reactive(isTRUE(input$ix_rescale) || identical(input$ix_method, "pomp"))
+  # Respuestas que se pueden contar: las categorías de respuesta (sin NS/NC) y, en las numéricas con pocos
+  # valores, esos valores. Si todos los ítems tienen solo dos respuestas (Sí/No), se propone contar la primera.
+  ix_respuestas <- reactive({
+    d <- data()
+    lapply(stats::setNames(ix_vs(), ix_vs()), function(v) {
+      x <- d[[v]]
+      if (is.factor(x)) levels(x)[!no_respuesta(levels(x))]
+      else { u <- sort(unique(stats::na.omit(as.numeric(x)))); if (length(u) <= 10) as.character(u) else character() }
+    })
+  })
+  ix_count <- reactive(if (identical(input$ix_method, "count")) as.character(input$ix_count))
+  observeEvent(ix_vs(), {
+    r <- ix_respuestas(); req(length(r) >= 2)
+    op <- unique(unlist(r))
+    comunes <- Reduce(intersect, r)
+    sel <- intersect(isolate(input$ix_count), op)
+    if (!length(sel) && length(comunes)) sel <- comunes[1]
+    updateSelectizeInput(session, "ix_count", choices = op, selected = sel)
+    binarios <- all(lengths(r) == 2)
+    if (binarios && (isolate(input$ix_method) %||% "mean") == "mean") updateRadioButtons(session, "ix_method", selected = "count")
+  }, ignoreInit = TRUE)
   output$ix_items <- renderUI({
     d <- data(); vs <- ix_vs()
     if (length(vs) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems.")))
@@ -519,7 +545,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
         choiceNames = unname(vapply(vs, function(v) var_label(d, v), "")), choiceValues = vs,
         selected = intersect(isolate(input$ix_rev), vs)))
   })
-  ix_m <- reactive({ vs <- ix_vs(); req(length(vs) >= 2); items_matrix(data(), vs, ix_rev(), ix_rescale()) })
+  ix_m <- reactive({ vs <- ix_vs(); req(length(vs) >= 2); items_matrix(data(), vs, ix_rev(), ix_rescale(), ix_count()) })
   ix_dg <- reactive(escala_diagnostico(ix_m(), omega = isTRUE(input$ix_omega), ordinal = isTRUE(input$ix_ordinal),
                                        dims = isTRUE(input$ix_dims)))
   output$ix_diag <- renderUI({
@@ -561,13 +587,15 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   })
   output$ix_method_hint <- renderUI(p(class = "c-hint", t_(switch(input$ix_method %||% "mean",
     sum = "La suma se prorratea si a un caso le falta algún ítem (media × número de ítems).",
+    count = "En cuántos ítems se dio esa respuesta: de 0 al número de ítems. Un ítem invertido cuenta cuando NO se dio. Los que no contestaron un ítem no suman en él.",
     pomp = "0 es la puntuación más baja posible y 100 la más alta: cómodo para comparar índices de escalas distintas.",
     z = "Cada caso, en desviaciones respecto a la media de la muestra (sin ponderar): por encima o por debajo de la media.",
     "La media conserva la escala de los ítems (por ejemplo, de 1 a 5)."))))
   ix_valor <- reactive({
     vs <- ix_vs(); req(length(vs) >= 2)
     mv <- input$ix_min
-    build_index(data(), vs, input$ix_method %||% "mean", if (!is.null(mv) && !is.na(mv)) as.integer(mv), ix_rev(), ix_rescale())
+    if (identical(input$ix_method, "count")) req(length(ix_count()))
+    build_index(data(), vs, input$ix_method %||% "mean", if (!is.null(mv) && !is.na(mv)) as.integer(mv), ix_rev(), ix_rescale(), ix_count())
   })
   output$ix_preview <- renderUI({
     if (length(ix_vs()) < 2) return(p(class = "c-hint", t_("Elige al menos dos ítems en «1 · Ítems».")))
@@ -577,12 +605,15 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     if (!any(ok)) return(div(class = "c-msg-warn", t_("Ningún caso tiene respondidos suficientes ítems.")))
     div(class = "c-stats", t_("Tendrán índice %s de %s casos (%s). Media %s · desviación %s · de %s a %s.",
       fmt_int(sum(ok)), fmt_int(length(x)), fmt_pct(mean(ok)), fmt_num(mean(x[ok]), 2), fmt_num(stats::sd(x[ok]), 2),
-      fmt_num(min(x[ok]), 2), fmt_num(max(x[ok]), 2)))
+      fmt_num(min(x[ok]), if (all(x[ok] == round(x[ok]))) 0 else 2), fmt_num(max(x[ok]), if (all(x[ok] == round(x[ok]))) 0 else 2)))
   })
   output$ix_hist <- renderPlot({
     x <- tryCatch(ix_valor(), error = function(e) NULL); req(x, any(!is.na(x)))
     op <- graphics::par(mar = c(3, 3, 0.5, 0.5), mgp = c(1.8, 0.6, 0), cex = 0.85); on.exit(graphics::par(op))
-    graphics::hist(x, breaks = min(30, max(5, length(unique(stats::na.omit(x))))), main = NULL, col = "#236CDB",
+    u <- stats::na.omit(x)
+    cortes <- if (all(u == round(u)) && diff(range(u)) <= 30) seq(min(u) - 0.5, max(u) + 0.5, 1)   # una barra por valor
+              else min(30, max(5, length(unique(u))))
+    graphics::hist(x, breaks = cortes, main = NULL, col = "#236CDB",
                    border = "white", xlab = t_("Índice"), ylab = t_("Casos"))
   })
   observeEvent(input$ix_ok, {
@@ -594,9 +625,13 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       return(showNotification(t_("Escribe el nombre del índice."), type = "error"))
     }
     mv <- input$ix_min
-    step <- compact(list(op = "index", to = nm, vars = vs, method = input$ix_method %||% "mean",
+    if (identical(input$ix_method, "count") && !length(ix_count())) {
+      updateTabsetPanel(session, "ix_tab", selected = "calc")
+      return(showNotification(t_("Elige qué respuesta se cuenta."), type = "error"))
+    }
+    step <- compact(list(op = "index", to = nm, vars = vs, method = input$ix_method %||% "mean", count = ix_count(),
                  min_valid = if (!is.null(mv) && !is.na(mv)) as.integer(mv), label = trimws(input$ix_label %||% ""),
-                 reversed = if (length(ix_rev())) ix_rev(), rescale = if (ix_rescale() && !identical(input$ix_method, "pomp")) TRUE))
+                 reversed = if (length(ix_rev())) ix_rev(), rescale = if (ix_rescale() && !input$ix_method %in% c("pomp", "count")) TRUE))
     if (ctx$add_step(step)) { removeModal(); sel(nm) }
   })
 

@@ -78,3 +78,21 @@ test_that("invertir una numérica respeta su escala: 98/99 no se invierten y las
   eval(parse(text = paste(step_code(paso), collapse = "\n"), encoding = "UTF-8"), env)
   expect_equal(env$datos$a_inv, as.numeric(apply_step(d, paso)$a_inv))
 })
+
+test_that("índice que cuenta una respuesta (cuántos «Sí»), con invertidos, NS/NC y script", {
+  sn <- function(x) factor(x, levels = c("Sí", "No", "NS/NC"))
+  d <- data.frame(a = sn(c("Sí", "No", "Sí", "NS/NC")), b = sn(c("Sí", "No", "No", "NS/NC")),
+                  c = sn(c("No", "No", "Sí", "Sí")))
+  expect_equal(build_index(d, c("a", "b", "c"), "count", count = "Sí"), c(2, 0, 2, NA))
+  expect_equal(build_index(d, c("a", "b", "c"), "count", count = "Sí", min_valid = 1), c(2, 0, 2, 1))
+  expect_equal(build_index(d, c("a", "b", "c"), "count", count = "Sí", reversed = "c"), c(3, 1, 1, NA))
+  expect_error(build_index(d, c("a", "b"), "count"), "respuesta se cuenta")
+  paso <- list(op = "index", to = "usos", vars = c("a", "b", "c"), method = "count", count = list("Sí"), reversed = list("c"))
+  env <- new.env(); env$datos <- d
+  eval(parse(text = paste(step_code(paso), collapse = "\n"), encoding = "UTF-8"), env)
+  expect_equal(as.numeric(env$datos$usos), as.numeric(apply_step(d, paso)$usos))
+  expect_match(step_label(paso), "cuenta de «Sí»")
+  dem <- read_any(demo_sav())
+  i <- build_index(dem, c("internet", "redes_sociales", "prensa", "tv"), "count", count = "Sí")
+  expect_true(all(i %in% 0:4 | is.na(i)))
+})

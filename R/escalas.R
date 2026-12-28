@@ -36,11 +36,29 @@ escala_items <- function(datos, vars, invertidos = character(), igualar = FALSE)
   matrix(m, nrow = nrow(datos), dimnames = list(NULL, vars))
 }
 
-# El índice a partir de la matriz de ítems: media, suma (prorrateada si falta algún ítem), de 0 a 100 (la
-# media de los ítems llevados de 0 a 1, por 100) o tipificado (media 0 y desviación 1). Sin al menos
-# `minimo` ítems respondidos, NA.
+# Matriz de ítems para contar respuestas: 1 si el caso dio una de las respuestas de `marcar` («Sí»), 0 si dio otra,
+# NA si no contestó (o NS/NC). En los `invertidos` cuenta lo contrario: 1 si NO dio esa respuesta.
+contar_items <- function(datos, vars, marcar, invertidos = character()) {
+  m <- vapply(vars, function(v) {
+    s <- as.character(datos[[v]])
+    if (is.factor(datos[[v]])) s[no_respuesta(s)] <- NA
+    r <- as.numeric(s %in% as.character(marcar)); r[is.na(s)] <- NA
+    if (v %in% invertidos) r <- 1 - r
+    r
+  }, numeric(nrow(datos)))
+  matrix(m, nrow = nrow(datos), dimnames = list(NULL, vars))
+}
+
+# El índice a partir de la matriz de ítems: media, suma (prorrateada si falta algún ítem), cuenta (la suma de
+# lo contestado, con la matriz de contar_items), de 0 a 100 (la media de los ítems llevados de 0 a 1, por 100)
+# o tipificado (media 0 y desviación 1). Sin al menos `minimo` ítems respondidos, NA.
 indice_escala <- function(items, metodo = "mean", minimo = ceiling(ncol(items) / 2)) {
   validos <- rowSums(!is.na(items))
+  if (metodo == "count") {
+    cuenta <- rowSums(items, na.rm = TRUE)
+    cuenta[validos < minimo | validos == 0] <- NA
+    return(cuenta)
+  }
   media <- rowMeans(items, na.rm = TRUE)
   media[validos < minimo | validos == 0] <- NA
   if (metodo == "sum") return(media * ncol(items))

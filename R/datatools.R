@@ -170,11 +170,12 @@ rango_escala <- function(x) {
 
 # Matriz numérica de los ítems (las categóricas se puntúan por su posición entre las que son respuesta: 1, 2,
 # 3…; NS/NC, No procede… cuentan como perdidos). Ver escala_items() en R/escalas.R.
-items_matrix <- function(d, vars, reversed = character(), rescale = FALSE) {
+items_matrix <- function(d, vars, reversed = character(), rescale = FALSE, count = NULL) {
   for (v in vars) {
     need_var(d, v)
     if (!is.factor(d[[v]]) && !is.numeric(d[[v]])) stop(t_("La variable %s es de texto: no puede formar parte de un índice.", v))
   }
+  if (length(count)) return(contar_items(d, vars, marcar = count, invertidos = intersect(reversed, vars)))
   escala_items(d, vars, invertidos = intersect(reversed, vars), igualar = isTRUE(rescale))
 }
 
@@ -280,9 +281,10 @@ alpha_text <- function(a) {
 }
 
 # El índice: `method` mean, sum, pomp (de 0 a 100) o z (tipificado); pomp iguala siempre las escalas de los ítems.
-build_index <- function(d, vars, method = "mean", min_valid = NULL, reversed = character(), rescale = FALSE) {
-  method <- if (method %in% c("mean", "sum", "pomp", "z")) method else "mean"
-  m <- items_matrix(d, vars, reversed, rescale || method == "pomp")
+build_index <- function(d, vars, method = "mean", min_valid = NULL, reversed = character(), rescale = FALSE, count = NULL) {
+  method <- if (method %in% c("mean", "sum", "count", "pomp", "z")) method else "mean"
+  if (method == "count" && !length(count)) stop(t_("Elige qué respuesta se cuenta."))
+  m <- items_matrix(d, vars, reversed, rescale || method == "pomp", if (method == "count") unlist(count))
   indice_escala(m, method, min_valid %||% ceiling(ncol(m) / 2))
 }
 

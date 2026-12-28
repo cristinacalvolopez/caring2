@@ -67,7 +67,7 @@ apply_step <- function(d, s, dir = NULL) {
     index = {
       valid_new_name(d, s$to)
       if (length(s$vars) < 2) stop(t_("Un índice necesita al menos dos variables."))
-      x <- build_index(d, s$vars, s$method %||% "mean", s$min_valid, unlist(s$reversed), isTRUE(s$rescale))
+      x <- build_index(d, s$vars, s$method %||% "mean", s$min_valid, unlist(s$reversed), isTRUE(s$rescale), unlist(s$count))
       attr(x, "label") <- if (nzchar(s$label %||% "")) s$label else paste("Índice:", paste(s$vars, collapse = ", "))
       d[[s$to]] <- x
       d
@@ -470,7 +470,8 @@ step_label <- function(s) {
     reverse = paste0(t_("Invertir %s", paste(s$vars, collapse = ", ")), if (isTRUE(s$replace)) "" else paste0(" → ", paste0(s$vars, s$suffix %||% "_inv", collapse = ", "))),
     recode_many = t_("Recodificar %s (%s grupos) → %s", nv(length(s$vars)), length(s$groups), paste0(s$vars, s$suffix %||% "_r", collapse = ", ")),
     index = paste0(t_("Crear índice %s (%s de %s)", s$to,
-                      t_(switch(s$method %||% "mean", sum = "suma", pomp = "de 0 a 100", z = "tipificado", "media")),
+                      if (identical(s$method, "count")) t_("cuenta de «%s»", paste(unlist(s$count), collapse = "», «"))
+                      else t_(switch(s$method %||% "mean", sum = "suma", pomp = "de 0 a 100", z = "tipificado", "media")),
                       nv(length(s$vars))),
                    if (length(unlist(s$reversed))) t_("; invertidos: %s", paste(unlist(s$reversed), collapse = ", ")),
                    if (isTRUE(s$rescale) && !identical(s$method, "pomp")) t_("; escalas igualadas")),
@@ -560,8 +561,13 @@ step_code <- function(s) {
     recode_many = unlist(lapply(s$vars, function(v) step_code(list(op = "recode", var = v, to = paste0(v, s$suffix %||% "_r"),
                                                                     groups = s$groups, others = s$others)))),
     index = {
-      metodo <- if ((s$method %||% "mean") %in% c("mean", "sum", "pomp", "z")) s$method %||% "mean" else "mean"
-      c(vapply(c("no_respuesta", "puntuar_item", "escala_items", "indice_escala"), codigo_funcion, ""),
+      metodo <- if ((s$method %||% "mean") %in% c("mean", "sum", "count", "pomp", "z")) s$method %||% "mean" else "mean"
+      inv <- if (length(unlist(s$reversed))) paste0(", invertidos = ", qv(unlist(s$reversed)))
+      if (metodo == "count") c(vapply(c("no_respuesta", "contar_items", "indice_escala"), codigo_funcion, ""),
+        "# 1 si se dio la respuesta que se cuenta, 0 si otra; NS/NC, No procede… cuentan como perdidos",
+        paste0("items <- contar_items(datos, ", qv(s$vars), ", marcar = ", qv(unlist(s$count)), inv, ")"),
+        paste0(col(s$to), " <- indice_escala(items, \"count\", minimo = ", s$min_valid %||% ceiling(length(s$vars) / 2), ")"))
+      else c(vapply(c("no_respuesta", "puntuar_item", "escala_items", "indice_escala"), codigo_funcion, ""),
         "# categóricas: 1, 2, 3… según su orden; NS/NC, No procede… cuentan como perdidos",
         paste0("items <- escala_items(datos, ", qv(s$vars),
                if (length(unlist(s$reversed))) paste0(", invertidos = ", qv(unlist(s$reversed))),
