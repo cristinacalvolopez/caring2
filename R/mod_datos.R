@@ -174,25 +174,12 @@ mod_datos_server <- function(id, ctx) {
       )
     })
 
-    output$recode_groups <- renderUI({
+    recode_niveles <- reactive({
       v <- sel(); d <- data()
       req(v, v %in% names(d), is.factor(d[[v]]))
-      n <- input$ngroups %||% 2
-      req(!is.na(n), cancelOutput = TRUE)     # casilla vacía (se está escribiendo otro número): se deja lo que había
-      k <- max(2, min(10, n))
-      session$userData$n_grupos_recode <- k
-      lv <- levels(d[[v]])
-      div(class = "c-bucket",
-        do.call(sortable::bucket_list, c(
-          list(header = NULL, group_name = ns("bucket"), orientation = "vertical",
-               sortable::add_rank_list(t_("Sin agrupar"), labels = lv, input_id = ns("grp_0"))),
-          lapply(seq_len(k), function(i) sortable::add_rank_list(
-            paste(t_("Grupo"), i), labels = NULL, input_id = ns(paste0("grp_", i)))))),
-        div(class = "row g-2",
-          lapply(seq_len(k), function(i) div(class = "col-6",
-            textInput(ns(paste0("gname_", i)), paste(t_("Nombre del grupo"), i), value = paste(t_("Grupo"), i)))))
-      )
+      levels(d[[v]])
     })
+    recode_grupos <- grupos_categorias_server(input, output, session, "", recode_niveles, "recode_groups")
 
     output$cut_preview <- renderUI({
       v <- sel(); d <- data()
@@ -285,16 +272,7 @@ mod_datos_server <- function(id, ctx) {
         if (ctx$add_step(list(op = "cut", var = v, to = to, breaks = br,
                               label = paste(var_label(d, v), t_("(tramos)"))))) sel(to)
       } else {
-        n <- input$ngroups %||% 2                  # con la casilla vacía, los grupos que hay en pantalla
-        k <- if (is.na(n)) session$userData$n_grupos_recode %||% 2 else max(2, min(10, n))
-        groups <- list()
-        for (i in seq_len(k)) {
-          items <- input[[paste0("grp_", i)]]
-          if (length(items)) {
-            nm <- trimws(input[[paste0("gname_", i)]] %||% paste(t_("Grupo"), i))
-            groups <- c(groups, list(list(name = nm, from = unlist(items))))
-          }
-        }
+        groups <- recode_grupos()                  # los grupos que hay en pantalla
         if (!length(groups)) return(showNotification(t_("Arrastra al menos una categoría a un grupo."), type = "error"))
         if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification(t_("Los grupos deben tener nombres distintos."), type = "error"))
         if (ctx$add_step(list(op = "recode", var = v, to = to, groups = groups,
@@ -1034,7 +1012,6 @@ recode_ui <- function(ns, d, v) {
   } else if (is.factor(x)) {
     tagList(
       p(class = "c-hint", t_("Arrastra las categorías a los grupos. Se crea una variable nueva y la original no se toca.")),
-      numericInput(ns("ngroups"), t_("Número de grupos"), value = min(3, max(2, nlevels(x) - 1)), min = 2, max = 10, width = "160px"),
       uiOutput(ns("recode_groups")),
       radioButtons(ns("others"), t_("Las categorías sin agrupar…"),
                    t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")), inline = TRUE),

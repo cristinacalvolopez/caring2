@@ -590,8 +590,13 @@ step_code <- function(s) {
                  "y <- rep(NA_character_, length(x))")
       for (g in s$groups) lines <- c(lines, paste0("y[x %in% ", qv(g$from), "] <- ", q(g$name)))
       if (identical(s$others, "keep")) lines <- c(lines, "y[is.na(y)] <- x[is.na(y)]")
-      c(lines, paste0(col(s$to), " <- factor(y, levels = unique(c(",
-                      qv(vapply(s$groups, `[[`, "", "name")), ", y[!is.na(y)])))"))
+      nombres <- qv(vapply(s$groups, `[[`, "", "name"))
+      c(lines,
+        if (identical(s$others, "keep"))
+          paste0("niveles <- unique(c(", nombres, ", setdiff(if (is.factor(", col(s$var), ")) levels(", col(s$var),
+                 ") else sort(unique(x[!is.na(x)])), ", qv(unlist(lapply(s$groups, `[[`, "from"))), ")))")
+        else paste0("niveles <- unique(", nombres, ")"),
+        paste0(col(s$to), " <- factor(y, levels = niveles, ordered = is.ordered(", col(s$var), "))"))
     },
     cut = paste0(col(s$to), " <- cut(", col(s$var), ", breaks = c(-Inf, ",
                  paste(s$breaks, collapse = ", "), ", Inf), right = FALSE, ordered_result = TRUE)"),

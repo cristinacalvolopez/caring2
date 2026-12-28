@@ -7,7 +7,7 @@
 piezas_comunes <- function(trozos, al_final = FALSE) {
   if (al_final) trozos <- lapply(trozos, rev)
   n <- min(lengths(trozos)); k <- 0
-  while (k < n && length(unique(vapply(trozos, `[`, "", k + 1))) == 1) k <- k + 1
+  while (k < n && length(unique(tolower(vapply(trozos, `[`, "", k + 1)))) == 1) k <- k + 1   # «Satisfecho» = «satisfecho»
   out <- trozos[[1]][seq_len(k)]
   if (al_final) rev(out) else out
 }

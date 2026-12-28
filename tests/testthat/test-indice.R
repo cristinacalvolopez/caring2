@@ -96,3 +96,27 @@ test_that("índice que cuenta una respuesta (cuántos «Sí»), con invertidos, 
   i <- build_index(dem, c("internet", "redes_sociales", "prensa", "tv"), "count", count = "Sí")
   expect_true(all(i %in% 0:4 | is.na(i)))
 })
+
+test_that("recodificar: el script da lo mismo que la aplicación (orden de categorías y ordinal)", {
+  lv <- c("Muy insatisfecho", "Insatisfecho", "Neutral", "Satisfecho", "Muy satisfecho")
+  d <- data.frame(s = factor(c("Neutral", "Muy satisfecho", "Insatisfecho", "Satisfecho", NA), levels = lv, ordered = TRUE))
+  for (otras in c("na", "keep")) {
+    paso <- list(op = "recode", var = "s", to = "s_r", others = otras,
+                 groups = list(list(name = "Satisfecho", from = c("Satisfecho", "Muy satisfecho")),
+                               list(name = "Insatisfecho", from = c("Muy insatisfecho", "Insatisfecho"))))
+    app <- apply_step(d, paso)$s_r
+    env <- new.env(); env$datos <- d
+    eval(parse(text = paste(step_code(paso), collapse = "\n"), encoding = "UTF-8"), env)
+    expect_equal(env$datos$s_r, app, ignore_attr = "label")
+  }
+})
+
+test_that("nombres de grupo propuestos y atajos para escalas", {
+  expect_equal(nombre_grupo(c("Muy satisfecho", "Satisfecho")), "Satisfecho")
+  expect_equal(nombre_grupo(c("Muy de acuerdo", "De acuerdo")), "De acuerdo")
+  expect_equal(nombre_grupo(c("Nada", "Poco")), "Nada / Poco")
+  lv <- c("Muy insatisfecho", "Insatisfecho", "Neutral", "Satisfecho", "Muy satisfecho", "NS/NC")
+  expect_equal(grupos_atajo(lv, "tres"), list(lv[1:2], lv[3], lv[4:5]))
+  expect_equal(grupos_atajo(lv, "dos"), list(lv[1:2], lv[4:5]))
+  expect_null(grupos_atajo(c("Sí", "No"), "dos"))
+})

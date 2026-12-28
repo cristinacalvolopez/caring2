@@ -174,41 +174,51 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       uiOutput(ns("rm_body")),
       footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("rm_ok"), t_("Crear variables"), class = "btn-primary"))))
   })
+  rm_niveles <- reactive({
+    d <- data(); vs <- intersect(input$rm_vars, names(d))
+    req(length(vs))
+    unique(unlist(lapply(vs, function(v) levels(d[[v]]))))
+  })
+  rm_grupos <- grupos_categorias_server(input, output, session, "rm_", rm_niveles, "rm_grupos")
   output$rm_body <- renderUI({
     d <- data(); vs <- intersect(input$rm_vars, names(d))
     req(length(vs))
-    lv <- unique(unlist(lapply(vs, function(v) levels(d[[v]]))))
-    iguales <- all(vapply(vs, function(v) identical(levels(d[[v]]), levels(d[[vs[1]]])), logical(1)))
-    n <- input$rm_ngroups %||% 2
-    req(!is.na(n), cancelOutput = TRUE)       # casilla vacía (se está escribiendo otro número): se deja lo que había
-    k <- max(2, min(10, n))
-    session$userData$n_grupos_rm <- k
+    iguales <- all(vapply(vs, function(v) setequal(levels(d[[v]]), levels(d[[vs[1]]])), logical(1)))   # el orden da igual
     tagList(
       if (!iguales) div(class = "c-msg-warn mb-2", t_("Las variables no tienen exactamente las mismas categorías: se muestran todas juntas.")),
-      numericInput(ns("rm_ngroups"), t_("Número de grupos"), value = k, min = 2, max = 10, width = "160px"),
-      div(class = "c-bucket",
-        do.call(sortable::bucket_list, c(
-          list(header = NULL, group_name = ns("rm_bucket"), orientation = "vertical",
-               sortable::add_rank_list(t_("Sin agrupar"), labels = lv, input_id = ns("rm_grp_0"))),
-          lapply(seq_len(k), function(i) sortable::add_rank_list(paste(t_("Grupo"), i), labels = NULL, input_id = ns(paste0("rm_grp_", i))))))),
-      div(class = "row g-2",
-        lapply(seq_len(k), function(i) div(class = "col-6 col-md-4",
-          textInput(ns(paste0("rm_gname_", i)), paste(t_("Nombre del grupo"), i), value = isolate(input[[paste0("rm_gname_", i)]]) %||% paste(t_("Grupo"), i))))),
+      uiOutput(ns("rm_grupos")),
       div(class = "row g-2",
         div(class = "col-md-7", radioButtons(ns("rm_others"), t_("Las categorías sin agrupar…"),
-                                             t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")), inline = TRUE)),
-        div(class = "col-md-5", textInput(ns("rm_suffix"), t_("Terminación del nombre nuevo"), value = "_r"))))
+                                             t_n(c("pasan a ser perdidos" = "na", "se mantienen como están" = "keep")),
+                                             selected = isolate(input$rm_others) %||% "na", inline = TRUE)),
+        div(class = "col-md-5", textInput(ns("rm_suffix"), t_("Terminación del nombre nuevo"), value = isolate(input$rm_suffix) %||% "_r"))),
+      uiOutput(ns("rm_preview")))
+  })
+  # Cómo quedarían las variables nuevas: casos de cada grupo en cada una
+  output$rm_preview <- renderUI({
+    d <- data(); vs <- intersect(input$rm_vars, names(d)); g <- rm_grupos()
+    req(length(vs))
+    if (!length(g)) return(p(class = "c-hint", t_("Arrastra las categorías a los grupos para ver cómo quedan las variables nuevas.")))
+    suf <- trimws(input$rm_suffix %||% "_r"); if (!nzchar(suf)) suf <- "_r"
+    nuevas <- paste0(vs, suf)
+    paso <- list(op = "recode_many", vars = vs, groups = g, others = input$rm_others %||% "na", suffix = suf)
+    r <- tryCatch(apply_step(d, paso), error = function(e) e)
+    if (inherits(r, "error")) return(div(class = "c-msg-error", conditionMessage(r)))
+    cats <- unique(unlist(lapply(nuevas, function(v) levels(r[[v]]))))
+    filas <- utils::head(seq_along(vs), 8)
+    tab <- data.frame(check.names = FALSE, stringsAsFactors = FALSE,
+      a = nuevas[filas],
+      do.call(cbind, stats::setNames(lapply(cats, function(cat) vapply(nuevas[filas], function(v) fmt_int(sum(r[[v]] == cat, na.rm = TRUE)), "")), cats)),
+      b = vapply(nuevas[filas], function(v) fmt_int(sum(is.na(r[[v]]))), ""))
+    names(tab)[1] <- t_("Variable nueva"); names(tab)[ncol(tab)] <- t_("Perdidos")
+    tagList(tags$strong(t_("Así quedan")),
+      div(style = "overflow-x:auto", html_table(tab)),
+      if (length(vs) > 8) p(class = "c-hint", t_("… y %s variables más.", length(vs) - 8)))
   })
   observeEvent(input$rm_ok, {
     vs <- input$rm_vars
     if (length(vs) < 1) return(showNotification(t_("Elige al menos una variable."), type = "error"))
-    n <- input$rm_ngroups %||% 2                   # con la casilla vacía, los grupos que hay en pantalla
-    k <- if (is.na(n)) session$userData$n_grupos_rm %||% 2 else max(2, min(10, n))
-    groups <- list()
-    for (i in seq_len(k)) {
-      items <- unlist(input[[paste0("rm_grp_", i)]])
-      if (length(items)) groups <- c(groups, list(list(name = trimws(input[[paste0("rm_gname_", i)]] %||% paste(t_("Grupo"), i)), from = items)))
-    }
+    groups <- rm_grupos()
     if (!length(groups)) return(showNotification(t_("Arrastra al menos una categoría a un grupo."), type = "error"))
     if (anyDuplicated(vapply(groups, `[[`, "", "name"))) return(showNotification(t_("Los grupos deben tener nombres distintos."), type = "error"))
     suf <- trimws(input$rm_suffix %||% "_r"); if (!nzchar(suf)) suf <- "_r"
