@@ -148,7 +148,7 @@ mod_explorar_server <- function(id, ctx) {
       updateSelectInput(session, "v3", choices = cats, selected = keep3)
       nums <- numeric_vars(d)
       wsel <- if (isTRUE(input$weight %in% nums)) input$weight else ""
-      updateSelectInput(session, "weight", choices = c("Sin ponderar" = "", nums), selected = wsel)
+      updateSelectInput(session, "weight", choices = c(stats::setNames("", t_("Sin ponderar")), nums), selected = wsel)
     })
 
     # Las listas de los tres modos comparten la primera variable. La sincronización va siempre en UN SOLO sentido, desde

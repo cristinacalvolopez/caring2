@@ -96,7 +96,7 @@ test_that("unir archivos: añadir casos y variables", {
   expect_error(apply_step(d, list(op = "append", file = "aaaa1111bbbb2222.rds")), "carpeta del proyecto")
   # el código R generado reproduce la unión de variables
   code <- step_code(list(op = "join", file = "x", source = "otro.rds", by = "id", vars = "nueva"))
-  expect_match(paste(code, collapse = "\n"), "merge\\(")
+  expect_match(paste(code, collapse = "\n"), "fila <- match\\(clave_union")
 })
 
 test_that("libro de códigos en Word y Excel", {

@@ -211,8 +211,12 @@ h1, h2, h3, h4 { font-weight: 700; }
 .c-edit-tabs .nav-link.active { color: var(--c-blue); font-weight: 700; border-color: transparent transparent var(--c-blue) transparent !important; border-bottom-width: 2px !important; }
 .c-history ol { padding-left: 20px; margin: 0; }
 .c-history li { margin-bottom: 4px; }
-.c-history li .undo { visibility: hidden; }
-.c-history li:hover .undo { visibility: visible; }
+.c-history li .undo, .c-history li .c-hist-acc { visibility: hidden; }
+.c-history li:hover .undo, .c-history li:hover .c-hist-acc, .c-history li:focus-within .c-hist-acc { visibility: visible; }
+.c-history li .c-hist-acc .undo { visibility: inherit; }
+.c-hist-off .c-hist-txt { text-decoration: line-through; color: var(--c-text-2); }
+.c-bat { border: 1px solid var(--c-blue-light); border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; }
+.c-bat-acc .btn { margin: 4px 6px 0 0; }
 .c-bucket .rank-list-container { border: 1px dashed var(--c-blue); border-radius: 5px; padding: 8px; background: #fff; }
 .c-bucket .rank-list-title { font-weight: 700; font-size: 14px; }
 .c-bucket .rank-list-item { background: var(--c-blue-light) !important; color: var(--c-blue-dark); border-radius: 3px; padding: 5px 10px !important; margin: 3px !important; display: inline-block; }
