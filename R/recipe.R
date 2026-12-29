@@ -441,14 +441,38 @@ check_expr <- function(e, vars) {
 eval_safe <- function(expr, d) {
   e <- tryCatch(str2lang(expr), error = function(err) stop(t_("La fórmula no se entiende: revisa paréntesis y comillas.")))
   check_expr(e, names(d))
-  env <- list2env(lapply(d, function(x) if (is.factor(x)) as.character(x) else x),
-                  parent = baseenv())
+  # Las categóricas entran como texto; las ordinales recuerdan además el orden de sus categorías, para que
+  # «mayor» y «menor» lo sigan (y no el alfabético), igual que en el script de R
+  env <- list2env(lapply(d, function(x) {
+    if (is.ordered(x)) structure(as.character(x), niveles = levels(x)) else if (is.factor(x)) as.character(x) else x
+  }), parent = baseenv())
+  for (op in c("<", ">", "<=", ">=")) assign(op, comparar_ordinales(op), envir = env)
   args_named <- function(f) function(..., na.rm = TRUE) f(..., na.rm = na.rm)
   env$mean <- args_named(base::mean); env$median <- args_named(stats::median)
   env$sd <- args_named(stats::sd); env$sum <- args_named(base::sum)
   env$min <- args_named(base::min); env$max <- args_named(base::max)
   env$ntiles <- ntiles
-  eval(e, env)
+  r <- eval(e, env)
+  if (!is.null(attr(r, "niveles"))) attr(r, "niveles") <- NULL
+  r
+}
+
+# `<`, `>`, `<=` y `>=`: si alguno de los lados es una ordinal, se compara la posición de las categorías
+comparar_ordinales <- function(op) {
+  f <- get(op, baseenv())
+  function(a, b) {
+    niv <- attr(a, "niveles") %||% attr(b, "niveles")
+    if (is.null(niv)) return(f(a, b))
+    posicion <- function(x) {
+      propios <- attr(x, "niveles")
+      if (!is.null(propios) && !identical(propios, niv)) stop(t_("Las dos variables ordinales no tienen las mismas categorías."))
+      y <- as.character(x); k <- match(y, niv)
+      mal <- y[!is.na(y) & is.na(k)]
+      if (length(mal)) stop(t_("«%s» no es una categoría de la variable ordinal.", mal[1]))
+      k
+    }
+    f(posicion(a), posicion(b))
+  }
 }
 
 # Recuperar valores marcados como perdidos -------------------------------------------------
@@ -553,7 +577,7 @@ step_label <- function(s) {
     type_many = t_("Cambiar %s a %s (%s)", nv(length(unlist(s$vars))), t_(s$type), lista(s$vars)),
     levels = t_("Reordenar categorías de %s", s$var),
     compute = t_("Crear %s = %s", s$to, s$expr),
-    filter = t_("Filtrar casos: %s", s$expr),
+    filter = if (length(s$name)) t_("Filtro «%s»: %s", s$name, s$expr) else t_("Filtrar casos: %s", s$expr),
     drop = t_("Eliminar %s", paste(s$vars, collapse = ", ")),
     mrset = paste0(t_("Conjunto de respuesta múltiple «%s» (%s, %s", s$name,
                       switch(s$type, dicotomias = t_("dicotomías"), categorias = t_("categorías"), t_("texto")),

@@ -83,7 +83,7 @@ plot_cat_ <- function(pd, chart) {
                            position = ggplot2::position_stack(vjust = 0.5), colour = "white", size = 3.8, fontface = "bold") +
         ggplot2::coord_polar(theta = "y", direction = -1) +
         (if (hole) ggplot2::xlim(c(0.4, 2.5))) +
-        ggplot2::scale_fill_manual(values = pal, labels = function(z) wrap_labels(z, 24)) +
+        ggplot2::scale_fill_manual(values = pal, labels = function(z) wrap_labels(acortar(z), 24)) +
         ggplot2::theme_void(base_size = 13) +
         ggplot2::theme(legend.position = "right", legend.title = ggplot2::element_blank())
     },
@@ -207,7 +207,7 @@ plot_catcat_ <- function(pd, ct, chart, pct, xl, fl, ylab = NULL) {
             vjust = if (apil) 0.5 else -0.4, size = 3.3, colour = if (apil) "#FFFFFF" else "#333333")) +
         (if (con_ic) capas_ic_agrupadas(pd, pal, cifras = nlevels(pd$serie) <= 4)) +
         (if (con_ic) ic_nota()) +
-        ggplot2::scale_fill_manual(values = pal, labels = function(z) wrap_labels(z, 34)) +
+        ggplot2::scale_fill_manual(values = pal, labels = function(z) wrap_labels(acortar(z), 34)) +
         ggplot2::scale_y_continuous(labels = function(z) fmt_pct(z, 0), expand = ggplot2::expansion(c(0, if (con_ic) 0.11 else 0.05))) +
         ggplot2::scale_x_discrete(labels = function(z) wrap_labels(z, 14)) +
         ggplot2::labs(x = xl, y = ylab, fill = fl) + theme_caring() + grid_y() +

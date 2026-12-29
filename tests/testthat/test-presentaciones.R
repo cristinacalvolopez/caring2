@@ -121,3 +121,29 @@ test_that("Presentar dibuja bien los gráficos de las diapositivas que no son la
   ev("show(1)"); Sys.sleep(1)
   expect_equal(ev(medida), "500x300x500x300")
 })
+
+test_that("lo que se envía al navegador no se lee línea a línea: readLines() en Windows rompe plotly", {
+  skip_if_not(dir.exists(testthat::test_path("..", "..", "R")))
+  for (f in c("app.R", "mod_informes.R")) {
+    l <- readLines(testthat::test_path("..", "..", "R", f), warn = FALSE, encoding = "UTF-8")
+    for (i in grep("export_html\\(.*(present|interactive) *=", l))
+      expect_false(any(grepl("readLines", sub("#.*", "", l[i + 1:4]))), info = paste(f, i))      # sin los comentarios
+  }
+})
+
+test_that("las leyendas muy largas se acortan al dibujar y el texto completo queda al pasar el ratón", {
+  largo <- paste("Seguir comprando gas y petróleo de los países productores, aunque su situación política",
+                 "pueda ser inestable")
+  fig <- function(nombre) as.character(jsonlite::toJSON(list(
+    data = list(list(name = nombre, text = list("53 %"), x = list(1), type = "bar")),
+    layout = list(legend = list(y = -0.15, title = list(text = "Medidas")), yaxis = list(title = list(text = "% de casos dentro de sexo")))),
+    auto_unbox = TRUE))
+  g <- jsonlite::fromJSON(figura_compacta(fig(largo)), simplifyVector = FALSE)
+  expect_lte(nchar(g$data[[1]]$name), 46)
+  expect_match(g$data[[1]]$name, "\u2026$")
+  expect_match(gsub("<br>", " ", g$data[[1]]$hovertext[[1]]), paste(largo, "53 %"), fixed = TRUE)
+  expect_equal(g$data[[1]]$text, list("53 %"))                 # la cifra de la barra no cambia
+  expect_equal(g$data[[1]]$x, list(1L))                        # las listas de un elemento siguen siendo listas
+  expect_equal(figura_compacta(fig("Sí")), fig("Sí"))          # sin textos largos no se toca
+  expect_equal(acortar(c("corta", NA)), c("corta", NA))
+})

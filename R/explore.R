@@ -124,6 +124,14 @@ signif_text <- function(p) {
   if (is.na(p)) "" else if (p < 0.05) t_("estadísticamente significativa (p < 0,05)") else t_("no significativa (p ≥ 0,05)")
 }
 
+# Textos demasiado largos para una leyenda: se cortan por una palabra y acaban en «…»
+acortar <- function(x, maximo = 55) {
+  x <- as.character(x)
+  largo <- !is.na(x) & nchar(x) > maximo
+  x[largo] <- paste0(sub("[[:space:],;:.]+[^[:space:]]*$", "", substr(x[largo], 1, maximo)), "\u2026")
+  x
+}
+
 wrap_labels <- function(x, width = 18) {
   vapply(x, function(s) paste(strwrap(s, width), collapse = "\n"), character(1))
 }

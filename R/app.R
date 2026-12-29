@@ -399,7 +399,7 @@ public_page <- function(pub) {
   on.exit(unlink(f))
   slides <- !identical(pub$doc$type, "report")
   export_html(pub$dir, pub$doc, f, present = slides, interactive = TRUE)
-  html <- paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  html <- leer_texto(f)           # readLines() en Windows rompe plotly y los gráficos salen en blanco
   tags$main(class = "c-public",
     div(class = "c-public-bar",
       tags$img(src = "caring/img/caring-logo-blanco.png", alt = "caring2", style = "height:22px"),

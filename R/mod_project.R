@@ -8,20 +8,21 @@ mod_project_ui <- function(id) {
         div(class = "pname", textOutput(ns("name"), inline = TRUE)),
         div(class = "small-2", textOutput(ns("status"), inline = TRUE))),
       div(class = "c-projectactions d-flex gap-2 flex-wrap",
-        actionButton(ns("code"), t_("Código R"), class = "btn-light-c"),
-        div(class = "dropdown",
-          tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
-                      t_("Descargar datos")),
-          tags$ul(class = "dropdown-menu",
-            tags$li(downloadLink(ns("dl_sav"), "SPSS (.sav)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_dta"), "Stata (.dta)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_rds"), "R (.rds)", class = "dropdown-item")),
-            tags$li(downloadLink(ns("dl_csv"), "CSV (.csv)", class = "dropdown-item")),
-            tags$li(tags$hr(class = "dropdown-divider")),
-            tags$li(downloadLink(ns("dl_project"), t_("Proyecto completo (.caring)"), class = "dropdown-item",
-                                 title = t_("Datos, cambios, resultados e informes, para abrirlo en otro caring2"))))),
-        uiOutput(ns("comments_btn"), inline = TRUE),
-        uiOutput(ns("share_btn"), inline = TRUE))
+        conditionalPanel("output.en_datos", ns = ns,
+          div(class = "d-flex gap-2 flex-wrap",
+            actionButton(ns("code"), t_("Código R"), class = "btn-light-c"),
+            div(class = "dropdown",
+              tags$button(class = "btn btn-light-c dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
+                          t_("Descargar datos")),
+              tags$ul(class = "dropdown-menu",
+                tags$li(downloadLink(ns("dl_sav"), "SPSS (.sav)", class = "dropdown-item")),
+                tags$li(downloadLink(ns("dl_dta"), "Stata (.dta)", class = "dropdown-item")),
+                tags$li(downloadLink(ns("dl_rds"), "R (.rds)", class = "dropdown-item")),
+                tags$li(downloadLink(ns("dl_csv"), "CSV (.csv)", class = "dropdown-item")),
+                tags$li(tags$hr(class = "dropdown-divider")),
+                tags$li(downloadLink(ns("dl_project"), t_("Proyecto completo (.caring)"), class = "dropdown-item",
+                                     title = t_("Datos, cambios, resultados e informes, para abrirlo en otro caring2"))))))),
+        uiOutput(ns("comments_btn"), inline = TRUE))
     ),
     bslib::navset_hidden(id = ns("panels"),
       bslib::nav_panel_hidden("datos", mod_datos_ui(ns("datos"))),
@@ -136,13 +137,21 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       req(proj$saved)
       ro <- if (!can_edit(proj$permiso)) t_("Solo lectura · ") else ""
       d <- data()
-      paste0(ro, t_("%s casos · %s variables · guardado %s", fmt_int(nrow(d)), ncol(d),
+      # con filtros activos: los casos que hay en total y, entre paréntesis, los que deja el filtro
+      f <- filtrado()
+      casos <- if (is.null(f)) nrow(d) else f$total
+      paste0(ro, t_("%s casos%s · %s variables · guardado %s", fmt_int(casos),
+             if (is.null(f)) "" else paste0(" (", f$nombre, ": ", fmt_int(nrow(d)), ")"), ncol(d),
              time_ago(format(proj$saved, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))))
     })
-    output$share_btn <- renderUI({
-      if (identical(proj$permiso, "propietario") && !identical(state$user$rol, "invitado"))
-        actionButton(ns("share"), t_("Compartir"), class = "btn-light-c")
+    filtrado <- reactive({
+      proj$version
+      req(proj$original)
+      filtro_resumen(proj$original, proj$recipe, proj$dir)
     })
+    # «Código R» y «Descargar datos» son del paso Datos
+    output$en_datos <- reactive(identical(state$step, "datos"))
+    outputOptions(output, "en_datos", suspendWhenHidden = FALSE)
 
     observeEvent(input$step, {
       state$step <- input$step
@@ -166,8 +175,6 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       bslib::nav_select("panels", state$goto_step)
       state$goto_step <- NULL
     })
-
-    observeEvent(input$share, state$share_project <- list(id = proj$id, t = Sys.time()))
 
     # Comentarios (solo en proyectos compartidos) ------------------------------------------------
     comments_v <- reactiveVal(0)

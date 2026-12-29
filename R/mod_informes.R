@@ -122,7 +122,8 @@ mod_informes_server <- function(id, ctx) {
       d <- isolate(ctx$data())
       withProgress(message = t_("Actualizando los resultados con los cambios de los datos…"), value = 0, {
         k <- 0
-        refresh_results(proj$dir, d, h, progress = function(t) { k <<- k + 1; incProgress(1 / length(pend), detail = t) })
+        refresh_results(proj$dir, d, h, original = proj$original, recipe = proj$recipe,
+                        progress = function(t) { k <<- k + 1; incProgress(1 / length(pend), detail = t) })
       })
       proj$results_version <- proj$results_version + 1
       invisible(TRUE)
@@ -130,7 +131,7 @@ mod_informes_server <- function(id, ctx) {
 
     mount <- function() {
       refresh()
-      if (isTRUE(tryCatch(ensure_palette_variants(proj$dir, isolate(ctx$data())), error = function(e) 0) > 0)) {
+      if (isTRUE(tryCatch(ensure_palette_variants(proj$dir, isolate(ctx$data()), proj$original, isolate(proj$recipe)), error = function(e) 0) > 0)) {
         proj$results_version <- proj$results_version + 1
       }
       id <- input$doc
@@ -185,7 +186,7 @@ mod_informes_server <- function(id, ctx) {
         current(doc)
       }
       # si se ha elegido otra paleta para algún gráfico, se crea esa versión y se envía al editor
-      nuevas <- tryCatch(ensure_palette_variants(proj$dir, isolate(ctx$data())), error = function(e) 0)
+      nuevas <- tryCatch(ensure_palette_variants(proj$dir, isolate(ctx$data()), proj$original, isolate(proj$recipe)), error = function(e) 0)
       if (nuevas > 0) proj$results_version <- proj$results_version + 1
       touch_project(ctx$con, proj$id)
       proj$saved <- Sys.time()
@@ -291,7 +292,11 @@ mod_informes_server <- function(id, ctx) {
                 t_(" · borrado %s · quedan %s días", time_ago(t$borrado[i]), t$quedan[i])))),
             if (ctx$can_edit()) div(class = "d-flex gap-2",
               tags$button(class = "btn btn-outline-primary btn-sm", onclick = act(t$id[i], "restore"), t_("Recuperar")),
-              tags$button(class = "btn btn-danger-c btn-sm", onclick = act(t$id[i], "purge"), t_("Borrar del todo"))))))),
+              tags$button(class = "btn btn-danger-c btn-sm", t_("Borrar del todo"),
+                # es definitivo: se pregunta antes
+                onclick = sprintf("if (window.confirm(%s)) %s",
+                  jsonlite::toJSON(t_("«%s» se borrará para siempre y no se podrá recuperar. ¿Borrarlo?", t$title[i]), auto_unbox = TRUE),
+                  act(t$id[i], "purge")))))))),
         footer = modalButton(t_("Cerrar"))))
     })
     observeEvent(input$dtrash, {
@@ -413,7 +418,8 @@ mod_informes_server <- function(id, ctx) {
       doc <- latest()
       export_html(proj$dir, doc, f, present = TRUE)
       save_html_copy(f, paste(doc$title, t_("(presentación)")))
-      session$sendCustomMessage("caring-open-html", list(html = paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+      # leer_texto(), no readLines(): en Windows este se come caracteres de plotly y los gráficos salen en blanco
+      session$sendCustomMessage("caring-open-html", list(html = leer_texto(f),
                                                           title = doc$title))
     })
   })

@@ -236,6 +236,10 @@ historial_server <- function(input, output, session, ctx, data) {
     s <- r[[i]]
     nuevo <- stats::setNames(lapply(names(s), function(k) leer_campo(k, s[[k]], s)), names(s))
     nuevo <- nuevo[!vapply(nuevo, is.null, logical(1))]
+    if (s$op == "filter") {                       # si se cambia la condición a mano, las líneas ya no la describen
+      if (!identical(nuevo$expr, s$expr)) nuevo$lineas <- NULL
+      if (identical(nuevo$name, "")) nuevo$name <- NULL
+    }
     nr <- r; nr[[i]] <- nuevo
     if (guardar(nr, t_("No se puede guardar el paso así:"))) { editando(NULL); removeModal() }
   })

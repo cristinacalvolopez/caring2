@@ -645,3 +645,9 @@ body:has(.c-offline) #shiny-disconnected-overlay { display: none; }
 /* Selector de idioma (R/i18n.R) */
 .c-lang a { text-decoration: underline; }
 .c-lang-white a { color: #fff; }
+/* Líneas de filtro: los rótulos solo los leen los lectores de pantalla y no deben ocupar sitio */
+.c-filtro-linea .shiny-input-container > label.control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+/* Resultado hecho con una submuestra: el pie, debajo y dentro de su caja */
+.ed-el.ed-con-nota { display: flex; flex-direction: column; }
+.ed-el.ed-con-nota > :first-child { flex: 1 1 0; min-height: 0; height: auto; }
+.ed-nota { flex: 0 0 auto; font-size: 11px; line-height: 16px; color: #555555; background: #FFFFFF; text-align: right; padding: 0 4px; }

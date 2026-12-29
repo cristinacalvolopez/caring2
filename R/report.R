@@ -193,7 +193,7 @@ editor_assets <- function(dir, results) {
       list(v = v, t = sup$texto[match(j[1], sup$desde)], i = as.list(as.integer(i)))       # casillas, contadas desde 0
     })
     cruce <- length(columnas) > 0
-    list(id = r$id, kind = r$kind, title = r$title,
+    list(id = r$id, kind = r$kind, title = r$title, nota = full$nota,
          bloques = if (length(bloques) > 1 || (cruce && length(bloques))) unname(Map(function(v, t) list(v = v, t = t), bloques,
                                                        as.character(tab[[1]][attr(tab, "cabeceras", exact = TRUE)]))),
          columnas = if (cruce) columnas,
@@ -202,8 +202,9 @@ editor_assets <- function(dir, results) {
          # los resultados guardados antes de cambiar el nombre de los pasos llevan el antiguo
          source = switch(r$source %||% "", Explorar = "Tablas", Analizar = "Análisis", r$source),
          png = if (file.exists(png)) data_uri(png, "image/png"), html = tab_html,
-         fig = if (identical(r$kind, "grafico") && is.character(fig) && nzchar(fig)) fig,
-         figs = if (identical(r$kind, "grafico") && length(full$object$figs)) Filter(function(x) is.character(x) && nzchar(x), full$object$figs),
+         fig = if (identical(r$kind, "grafico") && is.character(fig) && nzchar(fig)) figura_compacta(fig),
+         figs = if (identical(r$kind, "grafico") && length(full$object$figs))
+           lapply(Filter(function(x) is.character(x) && nzchar(x), full$object$figs), figura_compacta),
          pngs = if (identical(r$kind, "grafico")) {
            v <- Sys.glob(file.path(dir, "resultados", paste0(r$id, "__*.png")))
            if (length(v)) stats::setNames(lapply(v, data_uri, "image/png"), sub(".*__(.*)\\.png$", "\\1", basename(v)))
@@ -286,7 +287,7 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
             pal <- v_choice(e$style$palette, names(chart_palettes))
             fg <- if (!is.null(pal) && is.character(r$object$figs[[pal]]) && nzchar(r$object$figs[[pal]])) r$object$figs[[pal]] else r$object$fig
             key <- paste0(r$id, "_", pal %||% "netcoin")
-            figs[[key]] <<- fg
+            figs[[key]] <<- figura_compacta(fg)
             sprintf('<div class="plt" data-fig="%s" role="img" aria-label="%s"></div>',
                     htmltools::htmlEscape(key, attribute = TRUE), htmltools::htmlEscape(r$title, attribute = TRUE))
           } else {
@@ -294,6 +295,7 @@ export_html <- function(dir, doc, file, present = FALSE, static = FALSE, interac
             if (file.exists(png)) sprintf('<img src="%s" style="width:100%%;height:100%%;object-fit:contain">', data_uri(png, "image/png")) else ""
           }
         }, "")
+      if (identical(e$kind, "result") && nzchar(inner)) inner <- con_nota_html(inner, load_result(dir, e$ref %||% "")$nota)
       if (identical(e$kind, "result") && !is.null(v_color(e$style$bg))) {
         st <- paste0(st, sprintf("background:%s;border-radius:%spx;padding:8px;box-sizing:border-box;",
                                  e$style$bg, v_num(e$style$radius, 0, 1000) %||% 0))
@@ -486,6 +488,13 @@ export_pptx <- function(dir, doc, file) {
           e$x <- e$x + 8; e$y <- e$y + 8; e$w <- e$w - 16; e$h <- e$h - 16
           loc_args <- list(left = inch(e$x), top = inch(e$y), width = inch(e$w), height = inch(e$h))
         }
+        if (length(r$nota) && nzchar(r$nota)) {
+          e$h <- e$h - 16
+          loc_args <- list(left = inch(e$x), top = inch(e$y), width = inch(e$w), height = inch(e$h))
+          pp <- officer::ph_with(pp, officer::block_list(officer::fpar(officer::ftext(r$nota,
+                   officer::fp_text(font.size = 8, color = "#555555", shading.color = "#FFFFFF", font.family = "Arial")))),
+                   location = officer::ph_location(left = inch(e$x), top = inch(e$y + e$h), width = inch(e$w), height = inch(16)))
+        }
         if (!is.null(tab)) {
           parte <- e$parte
           trozo <- tabla_de_parte(tab, parte %||% list())
@@ -515,6 +524,15 @@ export_pptx <- function(dir, doc, file) {
   }
   quiet_ft(print(pp, target = file))
   invisible(file)
+}
+
+# El pie de un resultado hecho con una submuestra, debajo de él y dentro de su caja
+con_nota_html <- function(inner, nota) {
+  if (!length(nota) || !nzchar(nota)) return(inner)
+  paste0('<div style="display:flex;flex-direction:column;width:100%;height:100%">',
+         '<div style="flex:1 1 0;min-height:0;position:relative">', inner, "</div>",
+         '<div class="nota" style="flex:0 0 auto;font-size:11px;line-height:16px;color:#555555;background:#FFFFFF;text-align:right;padding:0 4px">',
+         htmltools::htmlEscape(nota), "</div></div>")
 }
 
 # Formas del editor ----------------------------------------------------------------------------
@@ -684,6 +702,7 @@ export_docx <- function(dir, doc, file) {
             dx <- officer::body_add_par(dx, r$title, style = "Image Caption")
           }
         }
+        if (length(r$nota) && nzchar(r$nota)) dx <- officer::body_add_par(dx, r$nota, style = "Normal")
       }
     }
   }
@@ -735,7 +754,7 @@ doc_tables <- function(dir, doc) {
       if (is.null(tab)) next
       vistos <- c(vistos, id)
       rotulo <- titulo_elemento(r, tab)
-      out[[length(out) + 1]] <- list(title = rotulo$title, subtitle = rotulo$subtitle, stats = r$object$stats %||% "",
+      out[[length(out) + 1]] <- list(title = rotulo$title, subtitle = paste(Filter(nzchar, c(rotulo$subtitle %||% "", r$nota %||% "")), collapse = " · "), stats = r$object$stats %||% "",
                                      table = tab, page = k, kind = r$kind, palette = e$style$palette)
     }
   }

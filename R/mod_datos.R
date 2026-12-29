@@ -45,23 +45,7 @@ mod_datos_ui <- function(id) {
         reactable::reactableOutput(ns("cases")))
     ),
     conditionalPanel("input.view == 'revisar'", ns = ns, datos_review_ui(ns)),
-    conditionalPanel("input.view == 'filtro'", ns = ns,
-      div(class = "row g-4",
-        div(class = "col-lg-7",
-          div(class = "c-card c-card-pad",
-            tags$h2(t_("Quedarse solo con algunos casos")),
-            p(class = "c-hint", t_("Escribe una condición. Los casos que no la cumplan no se usarán en los análisis (el archivo original no se modifica).")),
-            textInput(ns("filter_expr"), t_("Condición"), placeholder = "edad >= 18 & genero == \"Mujer\""),
-            uiOutput(ns("filter_preview")),
-            actionButton(ns("filter_apply"), t_("Aplicar filtro"), class = "btn-primary"),
-            tags$hr(),
-            formula_help())),
-        div(class = "col-lg-5",
-          div(class = "c-card c-card-pad",
-            tags$h2(t_("Filtros activos")),
-            uiOutput(ns("filters"))))
-      )
-    )
+    conditionalPanel("input.view == 'filtro'", ns = ns, filtros_ui(ns))
   )
 }
 
@@ -963,31 +947,7 @@ mod_datos_server <- function(id, ctx) {
                              na = "—", headerStyle = list(background = "#F5F5F5")))
     })
 
-    # Filtros ------------------------------------------------------------------------------
-    output$filter_preview <- renderUI({
-      e <- trimws(input$filter_expr %||% "")
-      if (!nzchar(e)) return(NULL)
-      r <- tryCatch(eval_safe(e, data()), error = function(err) err)
-      if (inherits(r, "error")) return(div(class = "c-msg-error mb-2", error_es(r)))
-      if (!is.logical(r)) return(div(class = "c-msg-error mb-2", t_("La condición debe dar verdadero o falso.")))
-      div(class = "c-stats mb-3", t_("Se quedarían "), tags$strong(fmt_int(sum(r, na.rm = TRUE))), t_(" de "),
-          fmt_int(nrow(data())), t_(" casos."))
-    })
-
-    observeEvent(input$filter_apply, {
-      e <- trimws(input$filter_expr %||% "")
-      if (!nzchar(e)) return()
-      if (ctx$add_step(list(op = "filter", expr = e))) updateTextInput(session, "filter_expr", value = "")
-    })
-
-    output$filters <- renderUI({
-      r <- proj$recipe
-      idx <- which(vapply(r, function(s) s$op == "filter", logical(1)))
-      if (!length(idx)) return(p(class = "c-hint", t_("No hay filtros: se usan todos los casos.")))
-      tags$ul(class = "list-unstyled", lapply(idx, function(i) tags$li(class = "d-flex justify-content-between mb-2",
-        tags$code(r[[i]]$expr),
-        if (ctx$can_edit()) tags$a(href = "#", onclick = sprintf("caringAction('%s', %d, 'remove', event)", ns("hist"), i), t_("quitar")))))
-    })
+    filtros_server(input, output, session, ctx)
   })
 }
 

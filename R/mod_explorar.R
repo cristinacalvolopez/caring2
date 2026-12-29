@@ -561,7 +561,9 @@ mod_explorar_server <- function(id, ctx) {
       }
       # versión interactiva para verlo así en los informes (las descargas usan la imagen)
       if (kind == "grafico") obj$fig <- tryCatch(plotly_figure_json(to_plotly(r)), error = function(e) "")
-      save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = t_("Tablas"), data_hash = recipe_hash(ctx$proj$recipe))
+      foto <- filtro_foto(ctx$proj$original, ctx$proj$recipe, ctx$proj$dir)
+      save_result(ctx$proj$dir, kind, r$title, obj, png = png, source = t_("Tablas"), data_hash = recipe_hash(ctx$proj$recipe),
+                  filtro = foto$filtro, nota = foto$nota)
       ctx$results_changed()
       if (!avisar_sin_imagen(png, if (kind == "grafico") t_("El gráfico") else t_("La tabla")))
         showNotification(t_(if (kind == "grafico") "Gráfico añadido a los resultados del proyecto. Lo encontrarás en Informes." else "Tabla añadida a los resultados del proyecto. Lo encontrarás en Informes."),

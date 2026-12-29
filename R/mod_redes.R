@@ -636,7 +636,9 @@ mod_redes_server <- function(id, ctx) {
         on.exit(unlink(png))
         save_table_png(tab, titulo, png)
         obj <- list(table = tab, subtitle = current$title, spec = sp, stats = pv$nota(data(), current$net, sp))
-        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Análisis", data_hash = recipe_hash(ctx$proj$recipe))
+        foto <- filtro_foto(ctx$proj$original, ctx$proj$recipe, ctx$proj$dir)
+        save_result(ctx$proj$dir, "tabla", titulo, obj, png = png, source = "Análisis",
+                    data_hash = if (!length(foto$filtro)) recipe_hash(ctx$proj$recipe), filtro = foto$filtro, nota = foto$nota)
         ctx$results_changed()
         if (!avisar_sin_imagen(png, "La tabla"))
           showNotification(t_("Tabla añadida a los resultados del proyecto. La encontrarás en Informes."), type = "message")
@@ -751,7 +753,9 @@ mod_redes_server <- function(id, ctx) {
       withProgress(message = t_("Guardando la red y su imagen…"), value = 0.4, {
         png <- tempfile(fileext = ".png")
         r <- net_render(current$net, tempfile(fileext = ".html"), png)
-        save_result(ctx$proj$dir, "red", current$title, data_hash = recipe_hash(ctx$proj$recipe),
+        foto <- filtro_foto(ctx$proj$original, ctx$proj$recipe, ctx$proj$dir)
+        save_result(ctx$proj$dir, "red", current$title, data_hash = if (!length(foto$filtro)) recipe_hash(ctx$proj$recipe),
+                    filtro = foto$filtro, nota = foto$nota,
                     list(spec = current$spec, summary = net_summary(current$net)),
                     png = r$png, html = current$html, source = "Análisis")
         sin_imagen <- avisar_sin_imagen(r$png, "La red")      # antes de borrar la imagen temporal

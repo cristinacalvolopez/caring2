@@ -574,7 +574,7 @@
         var pd = h("div", { "class": "ed-plotly", role: "img", "aria-label": r.title });
         n.appendChild(pd);
         var pal = e.style && e.style.palette;
-        E.plots.push({ node: pd, fig: (pal && r.figs && r.figs[pal]) || r.fig, w: e.w - (e.style && e.style.bg ? 16 : 0), h: e.h - (e.style && e.style.bg ? 16 : 0) });
+        E.plots.push({ node: pd, fig: (pal && r.figs && r.figs[pal]) || r.fig, w: e.w - (e.style && e.style.bg ? 16 : 0), h: e.h - (e.style && e.style.bg ? 16 : 0) - (r.nota ? 16 : 0) });
       }
       else if (r.png) {
         var pv = e.style && e.style.palette;
@@ -582,6 +582,10 @@
       }
       else n.appendChild(h("div", { "class": "ed-missing", text: t_("%s (sin imagen: no se pudo crear al añadirlo)", r.title) }));
       if (interactive && r && r.interactive) n.appendChild(h("span", { "class": "ed-badge", text: t_("Red interactiva") }));
+      if (r && r.nota) {   // hecho con una submuestra: se dice debajo
+        n.classList.add("ed-con-nota");
+        n.insertBefore(h("div", { "class": "ed-nota", text: r.nota }), n.children[1] || null);
+      }
     }
     if (interactive && e.id === E.sel) n.appendChild(h("span", { "class": "ed-handle", "aria-hidden": "true" }));
     return n;

@@ -245,6 +245,33 @@ save_plotly_html <- function(w, file, title = t_("Gráfico")) {
 
 # Figura plotly (datos y diseño, sin la librería) para mostrar el gráfico interactivo en
 # los informes dentro de caring2. Se guarda como texto JSON con el resultado (unos KB).
+# En los informes la caja del gráfico es pequeña: una leyenda con textos muy largos la ocuparía entera y taparía el
+# eje. Se hace al dibujar, así que vale también para los resultados ya guardados. Los textos se acortan en la leyenda
+# y salen completos al pasar el ratón por las barras. Si no hay textos largos, la figura no se toca.
+figura_compacta <- function(json, maximo = 45) {
+  if (!is.character(json) || length(json) != 1 || !nzchar(json)) return(json)
+  g <- tryCatch(jsonlite::fromJSON(json, simplifyVector = FALSE), error = function(e) NULL)
+  nombres <- vapply(g$data, function(t) as.character(t$name %||% "")[1], "")
+  if (!length(nombres) || max(nchar(nombres)) <= maximo || isFALSE(g$layout$showlegend)) return(json)
+  partir <- function(x, ancho) paste(strwrap(x, ancho), collapse = "<br>")
+  for (i in which(nchar(nombres) > maximo)) {
+    t <- g$data[[i]]
+    if (length(t$text)) t$hovertext <- lapply(unlist(t$text), function(v) paste0(partir(nombres[i], 60), "<br>", v))
+    t$name <- acortar(nombres[i], maximo)
+    g$data[[i]] <- t
+  }
+  g$layout$legend <- utils::modifyList(g$layout$legend %||% list(), list(y = -0.3, font = list(size = 11)))
+  if (length(g$layout$legend$title)) g$layout$legend$title$side <- "top"
+  for (eje in c("xaxis", "yaxis")) {
+    titulo <- g$layout[[eje]]$title$text
+    if (length(titulo) && nchar(titulo) > 22) {
+      if (eje == "yaxis") g$layout[[eje]]$title$text <- partir(titulo, 22)
+      g$layout[[eje]]$title$font$size <- 12
+    }
+  }
+  as.character(jsonlite::toJSON(g, auto_unbox = TRUE, null = "null", digits = NA))
+}
+
 plotly_figure_json <- function(w) {
   b <- suppressWarnings(plotly::plotly_build(w))
   lay <- b$x$layout
@@ -263,7 +290,8 @@ plotly_figure_json <- function(w) {
 # Si un resultado ya no se puede rehacer (por ejemplo, se borró una variable), se deja como estaba.
 recipe_hash <- function(recipe) digest::digest(recipe %||% list(), algo = "md5")
 
-refresh_results <- function(dir, d, hash, progress = NULL) {
+refresh_results <- function(dir, d, hash, progress = NULL, original = NULL, recipe = NULL) {
+  actuales <- d
   rs <- list_results(dir)
   pend <- Filter(function(r) !identical(r$data_hash, hash), rs)
   n <- 0
@@ -273,8 +301,11 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     spec <- full$object$spec
     if (!is.null(progress)) progress(r$title)
     rdir <- file.path(dir, "resultados")
+    # cada resultado se rehace con su filtro (los antiguos, que no lo guardaban, con los datos de ahora)
+    receta <- if (!is.null(full$filtro) && !is.null(original)) filtro_receta(recipe, full$filtro) else recipe
     ok <- tryCatch({
       if (is.null(spec)) stop(t_("sin receta"))
+      d <- if (!is.null(full$filtro) && !is.null(original)) apply_recipe(original, receta, dir) else actuales
       prov <- if (identical(full$kind, "tabla")) tabla_proveedor(spec$type, spec$tabla)
       if (!is.null(prov)) {
         # tabla de un análisis de Analizar (efectos marginales, asociaciones…): se rehace la red y su tabla
@@ -314,6 +345,7 @@ refresh_results <- function(dir, d, hash, progress = NULL) {
     }, error = function(e) FALSE)
     if (ok) n <- n + 1
     full$data_hash <- hash
+    if (ok && !is.null(original)) full$nota <- filtro_nota(original, receta, dir)
     if (identical(full$kind, "grafico") && is.null(full$object$fig)) full$object$fig <- ""
     # las versiones de otros colores se rehacen después con los datos nuevos
     if (ok) { full$object$figs <- NULL; unlink(Sys.glob(file.path(rdir, paste0(r$id, "__*.png")))) }
@@ -333,12 +365,14 @@ palette_png <- function(dir, id, pal = NULL) {
   file.path(dir, "resultados", paste0(id, ".png"))
 }
 
-palette_variant <- function(dir, id, pal, d) {
+palette_variant <- function(dir, id, pal, d, original = NULL, recipe = NULL) {
   if (is.null(pal) || identical(pal, "netcoin") || !pal %in% names(chart_palettes)) return(FALSE)
   full <- load_result(dir, id)
   if (is.null(full) || !identical(full$kind, "grafico") || is.null(full$object$spec)) return(FALSE)
   png <- file.path(dir, "resultados", paste0(id, "__", pal, ".png"))
   if (file.exists(png) && !is.null(full$object$figs[[pal]])) return(FALSE)
+  if (!is.null(full$filtro) && !is.null(original))
+    d <- tryCatch(apply_recipe(original, filtro_receta(recipe, full$filtro), dir), error = function(e) d)
   ok <- with_palette(pal, tryCatch({
     x <- explore_from_spec(d, full$object$spec)
     save_plot_png(x$plot, png)
@@ -350,13 +384,13 @@ palette_variant <- function(dir, id, pal, d) {
 }
 
 # Crea las versiones de color que usan los documentos del proyecto. Devuelve cuántas ha hecho.
-ensure_palette_variants <- function(dir, d) {
+ensure_palette_variants <- function(dir, d, original = NULL, recipe = NULL) {
   n <- 0
   for (id in list_documents(dir)$id) {
     doc <- tryCatch(load_document(dir, id), error = function(e) NULL)
     for (p in doc$pages) for (e in p$elements) {
       pal <- e$style$palette
-      if (identical(e$kind, "result") && !is.null(pal) && isTRUE(palette_variant(dir, e$ref %||% "", pal, d))) n <- n + 1
+      if (identical(e$kind, "result") && !is.null(pal) && isTRUE(palette_variant(dir, e$ref %||% "", pal, d, original, recipe))) n <- n + 1
     }
   }
   n
