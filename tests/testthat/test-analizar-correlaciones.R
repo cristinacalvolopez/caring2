@@ -122,9 +122,8 @@ test_that("el módulo muestra y guarda las dos tablas de Correlaciones y se reha
 })
 
 test_that("el código de R de Correlaciones incluye el método, los otros métodos y los casos por pares", {
-  cod <- paste(net_code(list(type = "correlaciones", vars = vars_cor, method = "spearman", otros = "dcor", pairwise = TRUE,
-                             signif = TRUE, weight = "")), collapse = "\n")
+  cod <- net_code(list(type = "correlaciones", vars = vars_cor, method = "spearman", otros = "dcor", pairwise = TRUE,
+                       signif = TRUE, weight = ""), read_any(demo_sav()))
   expect_match(cod, 'method = c("spearman", "dcor")', fixed = TRUE)
   expect_match(cod, "pairwise = TRUE", fixed = TRUE)
-  expect_match(cod, 'otros = c("dcor")', fixed = TRUE)
 })

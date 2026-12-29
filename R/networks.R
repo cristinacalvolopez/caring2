@@ -8,7 +8,7 @@ net_types <- list(
   multiple = list(
     titulo = "Incidencias",
     desc = "Qué opciones de una o varias preguntas de respuesta múltiple se marcan juntas (allNet)",
-    vars = "uno o varios conjuntos de respuesta múltiple", min = 1),
+    vars = "al menos un conjunto de respuesta múltiple", min = 1),
   coincidencias = list(
     titulo = "Coincidencias",
     desc = "Qué categorías aparecen juntas más de lo esperado (surCoin)",
@@ -143,8 +143,18 @@ community_methods <- c(
 cluster_methods <- c(
   "K-medias sobre las variables (sin estandarizar)" = "kmeans",
   "PAM (k-medoides)" = "pam",
-  "Jerárquico" = "hclust"
+  "Jerárquico" = "hclust",
+  "Clases latentes (perfiles, si las variables son numéricas)" = "latent"
 )
+
+# Criterios para elegir solo el número de grupos (`auto`)
+cluster_criteria <- c("Calinski-Harabasz" = "ch", "Silueta" = "silhouette", "BIC (clases o perfiles latentes)" = "bic")
+
+# ¿Se elige solo el número de grupos? (solo entonces cuenta el criterio)
+nclusters_auto <- function(x) {
+  nc <- tryCatch(parse_nclusters(x), error = function(e) NULL)
+  is.character(nc) && "auto" %in% nc
+}
 
 # Formas adicionales de construir el plano de la nube de puntos (argumento layouts de surScat).
 # Se pueden marcar varias: cada una añade un plano que se elige en el propio gráfico.
@@ -234,6 +244,84 @@ net_layout <- function(x) {
   as.list(stats::setNames(x, ifelse(is.na(lab), x, lab)))
 }
 
+# Los argumentos con los que se llama a surScat (con sus comprobaciones). Los usa también el «Código R».
+scat_args <- function(d, spec, common) {
+  vars <- spec$vars %||% character()
+  w <- if (length(spec$weight) && nzchar(spec$weight)) spec$weight else NULL
+  min_need <- net_types$factorial$min
+  # ftype: "mca" (correspondencias, activas cualitativas) o "pca" (factorial, activas cuantitativas);
+  # sin él (informes antiguos) surScat lo decide según las variables. Las pasivas no construyen los ejes.
+  ftype <- spec$ftype
+  if (identical(ftype, "mca")) check_types(d, vars, "cat", min_need)
+  else if (identical(ftype, "pca")) check_types(d, vars, "num", min_need)
+  if (length(vars) < min_need) stop(t_("Elige al menos %s variables activas.", min_need))
+  ex <- scat_eje(spec$xaxis, 1L); ey <- scat_eje(spec$yaxis, 2L)
+  if (identical(ex, ey)) stop(t_("El eje horizontal y el vertical deben ser distintos."))
+  for (v in stats::na.omit(c(ex$var, ey$var))) {
+    need_var(d, v)
+    if (!is.numeric(d[[v]]) && !is.ordered(d[[v]]))
+      stop(t_("«%s» no puede ir en un eje: sus categorías no tienen orden. Elige una variable numérica u ordinal.", var_label(d, v)))
+  }
+  # una variable puesta en un eje es además pasiva: así cuenta para saber qué casos entran y cuáles son iguales
+  passive <- scat_pasivas(spec)
+  for (v in passive) need_var(d, v)
+  dd <- d[c(vars, passive, w)]
+  args <- c(compact(list(data = dd, variables = c(vars, passive), active = vars, weight = w, type = ftype)), common)
+  args$layout <- NULL
+  args$degreeFilter <- NULL
+  args$community <- NULL
+  # Máximo de puntos a dibujar: si hay más casos (o patrones), surScat dibuja una muestra al azar.
+  # Sin valor (informes antiguos) se usa el de surScat (2000).
+  mx <- suppressWarnings(as.integer(spec$maxn))
+  if (length(mx) == 1 && !is.na(mx) && mx >= 1) args$maxN <- mx
+  nc <- parse_nclusters(spec$nclusters)
+  if (!is.null(nc)) args$nclusters <- nc
+  if (isTRUE(spec$index %in% c("silhouette", "bic")) && nclusters_auto(spec$nclusters)) {
+    pide <- if (spec$index == "silhouette") "cluster" else if (identical(ftype, "pca")) "mclust" else "poLCA"
+    if (!requireNamespace(pide, quietly = TRUE))
+      stop(t_("Para elegir el número de grupos con este criterio hace falta el paquete «%s».", pide))
+    args$clusterIndex <- spec$index
+  }
+  # La solución principal («Grupos») es siempre k-medias sobre los factores. Los métodos de
+  # spec$clusters ("kmeans" sobre las variables sin estandarizar, "pam", "hclust") son adicionales
+  # y solo tienen sentido si hay grupos (no con 0 o 1; con «auto» se calculan para el K elegido);
+  # ninguno marcado = ninguno.
+  extra <- extra_clusters(spec)
+  if (length(extra)) {
+    # netCoin llama «lca» o «lpa» a las latentes, según sean cualitativas o numéricas las activas
+    args$clusters <- replace(extra, extra == "latent",
+                             if (identical(ftype, "pca") || (is.null(ftype) && all(vapply(d[vars], is.numeric, logical(1))))) "lpa" else "lca")
+    # Con más de 5000 casos surScat omite pam y hclust, salvo que se fuerce (lento y con mucha memoria)
+    if (isTRUE(spec$force_clusters)) args$force_execution <- TRUE
+  }
+  # Otros planos (spec$axes) además del de por defecto (MCA o PCA). Con Procrustes, cada uno se duplica
+  # ajustado (rotación, traslación y escala) al plano de por defecto, que es el primero.
+  ax <- extra_axes(spec)
+  if (length(ax)) {
+    args$layouts <- ax
+    if (isTRUE(spec$procrustes)) {
+      args$suffix <- procrustes_suffix
+      args$alignTo <- axes_align_to(spec)
+    }
+  }
+  # Factores (o variables) que van en cada eje (por defecto los factores 1 y 2), factores que se usan (por defecto 2) y
+  # si se tipifican los ejes (por defecto sí). Solo se pasan si se cambian.
+  if (!identical(ex$factor, 1L) || !identical(ey$factor, 2L)) {
+    args$xaxis <- if (is.na(ex$var)) ex$factor else ex$var
+    args$yaxis <- if (is.na(ey$var)) ey$factor else ey$var
+  }
+  nf <- axes_int(spec$nfactors, 2L)
+  if (nf != 2L) args$nfactors <- nf
+  if (isFALSE(spec$scale_axes)) args$scaleAxes <- FALSE
+  # Biplot: las variables sobre el plano. Sin las opciones (informes antiguos) no se dibujan.
+  bi <- c(if (isTRUE(spec$biplot_act)) vars, if (isTRUE(spec$biplot_pas)) setdiff(spec$passive, vars))
+  if (length(bi)) args$biplot <- bi
+  # Puntos que se tapan: separarlos un poco al azar, o juntar en uno los casos con las mismas respuestas
+  if (identical(spec$overlap, "jitter")) args$jitter <- TRUE
+  if (identical(spec$overlap, "patterns")) args$patterns <- TRUE
+  args
+}
+
 # spec: list(type, vars, dep, weight, pmax, otros, community, layout,
 #            title, note, sep, bonferroni, min_freq, degree, nclusters, maxn, order, cex,
 #            axes, procrustes)
@@ -283,57 +371,11 @@ net_build <- function(d, spec) {
         Bonferroni = isTRUE(spec$bonferroni))), common))
     },
     factorial = {
-      # ftype: "mca" (correspondencias, activas cualitativas) o "pca" (factorial, activas cuantitativas);
-      # sin él (informes antiguos) surScat lo decide según las variables. Las pasivas no construyen los ejes.
-      ftype <- spec$ftype
-      if (identical(ftype, "mca")) check_types(d, vars, "cat", min_need)
-      else if (identical(ftype, "pca")) check_types(d, vars, "num", min_need)
-      if (length(vars) < min_need) stop(t_("Elige al menos %s variables activas.", min_need))
-      passive <- setdiff(spec$passive %||% character(), vars)
-      for (v in passive) need_var(d, v)
-      dd <- d[c(vars, passive, w)]
-      args <- c(compact(list(data = dd, variables = c(vars, passive), active = vars, weight = w, type = ftype)), common)
-      args$layout <- NULL
-      args$degreeFilter <- NULL
-      args$community <- NULL
-      # Máximo de puntos a dibujar: si hay más casos (o patrones), surScat dibuja una muestra al azar.
-      # Sin valor (informes antiguos) se usa el de surScat (2000).
-      mx <- suppressWarnings(as.integer(spec$maxn))
-      if (length(mx) == 1 && !is.na(mx) && mx >= 1) args$maxN <- mx
-      nc <- parse_nclusters(spec$nclusters)
-      if (!is.null(nc)) args$nclusters <- nc
-      # La solución principal («Grupos») es siempre k-medias sobre los factores. Los métodos de
-      # spec$clusters ("kmeans" sobre las variables sin estandarizar, "pam", "hclust") son adicionales
-      # y solo tienen sentido si hay grupos (no con 0 o 1; con «auto» se calculan para el K elegido);
-      # ninguno marcado = ninguno.
-      extra <- extra_clusters(spec)
-      if (length(extra)) {
-        args$clusters <- extra
-        # Con más de 5000 casos surScat omite pam y hclust, salvo que se fuerce (lento y con mucha memoria)
-        if (isTRUE(spec$force_clusters)) args$force_execution <- TRUE
-      }
-      # Otros planos (spec$axes) además del de por defecto (MCA o PCA). Con Procrustes, cada uno se duplica
-      # ajustado (rotación, traslación y escala) al plano de por defecto, que es el primero.
-      ax <- extra_axes(spec)
-      if (length(ax)) {
-        args$layouts <- ax
-        if (isTRUE(spec$procrustes)) {
-          args$suffix <- procrustes_suffix
-          args$alignTo <- axes_align_to(spec)
-        }
-      }
-      # Factores que van en cada eje (por defecto 1 y 2), factores que se usan (por defecto 2) y
-      # si se tipifican los ejes (por defecto sí). Solo se pasan si se cambian.
-      fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
-      if (fx == fy) stop(t_("El eje horizontal y el vertical deben ser factores distintos."))
-      if (fx != 1L || fy != 2L) { args$xaxis <- fx; args$yaxis <- fy }
-      nf <- axes_int(spec$nfactors, 2L)
-      if (nf != 2L) args$nfactors <- nf
-      if (isFALSE(spec$scale_axes)) args$scaleAxes <- FALSE
-      # Biplot: las variables sobre el plano. Sin las opciones (informes antiguos) no se dibujan.
-      bi <- c(if (isTRUE(spec$biplot_act)) vars, if (isTRUE(spec$biplot_pas)) passive)
-      if (length(bi)) args$biplot <- bi
-      biplot_rotulado(do.call(netCoin::surScat, args), d, isTRUE(spec$biplot_fit))
+      args <- scat_args(d, spec, common)
+      dd <- args$data
+      net <- biplot_rotulado(do.call(netCoin::surScat, args), d, isTRUE(spec$biplot_fit))
+      if (identical(spec$overlap, "patterns")) attr(net, "nodoCaso") <- scat_nodo_de_caso(net, dd, args$variables, w)
+      scat_colorear(net, spec$color)
     },
     loglineal = {
       check_types(d, vars, "cat", min_need)
@@ -476,7 +518,7 @@ net_readable <- function(net, d, style = "legible") {
 }
 
 # Tabla de incidencias para la red de Incidencias: uno o varios conjuntos
-# (spec$vars: "mr:nombre" o una variable de texto) y, opcionalmente, otras variables
+# (spec$vars: "mr:nombre"; los análisis guardados antes pueden llevar una variable de texto) y, opcionalmente, otras variables
 # categóricas (spec$cross) cuyas categorías se añaden como nodos de otro grupo.
 mr_network_incidences <- function(d, spec) {
   ids <- unlist(spec$vars)
@@ -591,6 +633,28 @@ axes_int <- function(x, default) {
   as.integer(v)
 }
 
+# Qué va en un eje: un factor (su número; vacío = el de por defecto) o una variable (su nombre).
+# Devuelve list(var, factor), con NA en lo que no es.
+scat_eje <- function(x, default) {
+  if (length(x) && !is.na(x[[1]]) && is.character(x) && nzchar(x[1]) && is.na(suppressWarnings(as.numeric(x[1]))))
+    return(list(var = x[1], factor = NA_integer_))
+  list(var = NA_character_, factor = axes_int(x, default))
+}
+
+# Las pasivas de la nube: las elegidas y las variables puestas en los ejes (salvo que ya sean activas)
+scat_pasivas <- function(spec) {
+  ejes <- c(scat_eje(spec$xaxis, 1L)$var, scat_eje(spec$yaxis, 2L)$var)
+  setdiff(unique(c(as.character(unlist(spec$passive)), ejes[!is.na(ejes)])), spec$vars)
+}
+
+# Con los casos iguales juntos, en qué punto está cada caso completo (NA si su punto no se dibuja). Los
+# puntos salen en el orden en que aparece cada combinación de respuestas; con muestra, netCoin dice cuáles.
+scat_nodo_de_caso <- function(net, dd, vars, w = NULL) {
+  ok <- stats::complete.cases(dd[c(vars, w)])
+  k <- clave_casos(dd, vars, w)[ok]
+  stats::setNames(match(match(k, unique(k)), attr(net, "sampledNodes") %||% seq_len(nrow(net$nodes))), rownames(dd)[ok])
+}
+
 # Los vectores del biplot vienen con el nombre de cada variable: se escribe su etiqueta (recortada si es muy
 # larga). Con `solo_buenas`, fuera las que el plano apenas recoge (ajuste menor de 0,05), que se amontonan.
 biplot_rotulado <- function(net, d, solo_buenas = FALSE, umbral = 0.05, largo = 40) {
@@ -605,8 +669,8 @@ biplot_rotulado <- function(net, d, solo_buenas = FALSE, umbral = 0.05, largo = 
 }
 
 # Paquetes que faltan para los conglomerados que no se han calculado (PAM y jerárquico)
-paquetes_que_faltan <- function(metodos, hay = function(p) requireNamespace(p, quietly = TRUE)) {
-  pide <- list(pam = c("fpc", "cluster"), hclust = c("fpc", "dendextend"))
+paquetes_que_faltan <- function(metodos, hay = function(p) requireNamespace(p, quietly = TRUE), ftype = NULL) {
+  pide <- list(pam = c("fpc", "cluster"), hclust = c("fpc", "dendextend"), latent = if (identical(ftype, "pca")) "mclust" else "poLCA")
   p <- unique(unlist(pide[metodos], use.names = FALSE))
   p[!vapply(p, hay, logical(1))]
 }
@@ -628,7 +692,30 @@ net_axes_omitidos <- function(net, spec) {
 net_clusters_omitidos <- function(net, spec) {
   pedidos <- extra_clusters(spec)
   nodos <- names(net$nodes)
-  pedidos[!vapply(pedidos, function(m) any(startsWith(nodos, paste0(m, "("))), logical(1))]
+  pedidos[!vapply(pedidos, function(m) length(columnas_de_metodo(nodos, m)) > 0, logical(1))]
+}
+
+# Las columnas de grupos de un método («pam(3)»; las latentes se llaman «LCA(3)» o «LPA(3)»)
+columnas_de_metodo <- function(nombres, metodo) {
+  grep(paste0("^", if (metodo == "latent") "L[CP]A" else metodo, "\\("), nombres, value = TRUE)
+}
+
+# «Colorear por»: una variable, o los grupos de otro método («g:pam»). Sin nada, los de K-medias (lo de netCoin).
+scat_colorear <- function(net, color) {
+  if (!length(color) || !nzchar(color[1])) return(net)
+  col <- if (startsWith(color, "g:")) utils::tail(columnas_de_metodo(names(net$nodes), sub("^g:", "", color)), 1) else color
+  if (length(col) && col %in% names(net$nodes)) net$options$nodeColor <- col
+  net
+}
+
+# Lo que conviene avisar sobre el criterio elegido para el número de grupos (NULL si nada)
+net_aviso_criterio <- function(net, spec) {
+  if (!identical(spec$index, "bic") || !nclusters_auto(spec$nclusters)) return(NULL)
+  if (!length(scat_agrupaciones(net))) return(t_("Con el criterio BIC sale un solo grupo: no hay conglomerados que colorear."))
+  usado <- names(attr(net, "clusterIndex"))[2]
+  if (length(usado) && !identical(usado, "bic"))
+    return(t_("No se ha podido calcular el BIC (suelen faltar variables o casos): se ha usado Calinski-Harabasz."))
+  NULL
 }
 
 check_types <- function(d, vars, kind, min_need) {

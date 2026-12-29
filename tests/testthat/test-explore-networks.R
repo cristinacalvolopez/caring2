@@ -75,9 +75,8 @@ test_that("Coincidencias y Respuesta múltiple admiten otros estadísticos adem�
   # Las opciones, el código y la explicación
   expect_true("otros" %in% net_options("coincidencias") && "otros" %in% net_options("multiple"))
   expect_false("otros" %in% net_options("loglineal"))
-  cod <- net_code(list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds"), signif = TRUE, weight = ""))
-  expect_match(paste(cod, collapse = "\n"), 'procedures = c("Haberman", "Jaccard", "odds")', fixed = TRUE)
-  expect_match(paste(cod, collapse = "\n"), 'otros = c("Jaccard", "odds")', fixed = TRUE)
+  cod <- net_code(list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds"), signif = TRUE, weight = ""), d)
+  expect_match(cod, 'procedures = c("Haberman", "Jaccard", "odds")', fixed = TRUE)
   h <- as.character(explain_network(d, list(type = "coincidencias", vars = vars, otros = c("Jaccard", "odds")), n1))
   expect_match(h, "Jaccard")
   expect_match(h, "Haberman")
@@ -154,7 +153,7 @@ test_that("nube de puntos: tipo, variables pasivas y número de conglomerados", 
 })
 
 test_that("nube de puntos: métodos de conglomerados adicionales, seleccionables y combinables", {
-  expect_setequal(cluster_methods, c("kmeans", "pam", "hclust"))
+  expect_setequal(cluster_methods, c("kmeans", "pam", "hclust", "latent"))
   d <- read_any(demo_sav())
   grupos <- function(...) {
     net <- suppressWarnings(net_build(d, list(type = "factorial", ftype = "mca",
@@ -176,18 +175,18 @@ test_that("nube de puntos: métodos de conglomerados adicionales, seleccionables
 
 test_that("nube de puntos: se detectan los métodos pedidos que surScat no calcula (más de 5000 casos)", {
   d <- read_any(demo_sav())
-  s <- list(type = "factorial", ftype = "mca", vars = c("genero", "educacion", "internet"),
-            nclusters = "3", clusters = c("kmeans", "pam", "hclust"))
-  expect_equal(extra_clusters(s), c("kmeans", "pam", "hclust"))
-  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto"))), c("kmeans", "pam", "hclust"))
-  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto, 2:4"))), c("kmeans", "pam", "hclust"))
+  s <- list(type = "factorial", ftype = "mca", vars = c("genero", "educacion", "internet", "prensa", "tv"),   # con tres no hay clases latentes
+            nclusters = "3", clusters = c("kmeans", "pam", "hclust", "latent"))
+  expect_equal(extra_clusters(s), c("kmeans", "pam", "hclust", "latent"))
+  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto"))), c("kmeans", "pam", "hclust", "latent"))
+  expect_equal(extra_clusters(modifyList(s, list(nclusters = "auto, 2:4"))), c("kmeans", "pam", "hclust", "latent"))
   expect_equal(extra_clusters(modifyList(s, list(nclusters = "1"))), character())
   expect_equal(extra_clusters(modifyList(s, list(nclusters = "0"))), character())
   expect_equal(extra_clusters(modifyList(s, list(clusters = NULL))), character())
   expect_equal(net_clusters_omitidos(suppressWarnings(net_build(d, s)), s), character())   # pocos casos: todo se calcula
   grande <- d[sample(nrow(d), 6000, replace = TRUE), ]
   net <- suppressWarnings(net_build(grande, s))
-  expect_equal(net_clusters_omitidos(net, s), c("pam", "hclust"))                          # k-medias sí; pam y hclust no
+  expect_equal(net_clusters_omitidos(net, s), c("pam", "hclust"))                          # pam y hclust no; lo demás sí
   expect_true("kmeans(3)" %in% names(net$nodes))
 })
 
@@ -206,7 +205,8 @@ test_that("nube de puntos: forzar PAM y jerárquico con muchos casos solo se pid
   expect_null(llamar(force_clusters = TRUE)$force_execution)                             # sin métodos: nada que forzar
   expect_true(llamar(clusters = "pam", force_clusters = TRUE, nclusters = "auto")$force_execution)   # con «auto» también
   expect_null(llamar(clusters = "pam", force_clusters = TRUE, nclusters = "0")$force_execution)     # sin grupos: nada que forzar
-  expect_match(net_code(list(type = "factorial", vars = "a", clusters = "pam", force_clusters = TRUE)), "force_clusters = TRUE", fixed = TRUE)
+  expect_match(net_code(list(type = "factorial", vars = c("genero", "internet"), clusters = "pam", force_clusters = TRUE), read_any(demo_sav())),
+               "force_execution = TRUE", fixed = TRUE)
 })
 
 test_that("nube de puntos: los ejes adicionales se piden a surScat como layouts, con Procrustes opcional", {
@@ -231,8 +231,9 @@ test_that("nube de puntos: los ejes adicionales se piden a surScat como layouts,
   expect_true("axes" %in% net_options("factorial") && "procrustes" %in% net_options("factorial"))
   expect_false("axes" %in% net_options("coincidencias"))
   expect_equal(extra_axes(list(axes = c("umap", "mds", "pca"))), c("pca", "cmds", "umap"))
-  expect_match(net_code(list(type = "factorial", vars = "a", axes = c("tsne", "cmds"), procrustes = TRUE)),
-               'axes = c("tsne", "cmds"), procrustes = TRUE', fixed = TRUE)
+  cod <- net_code(list(type = "factorial", vars = c("genero", "internet"), axes = c("tsne", "cmds"), procrustes = TRUE), d)
+  expect_match(cod, 'layouts = c("tsne", "cmds")', fixed = TRUE)
+  expect_match(cod, 'suffix = " (Procrustes)"', fixed = TRUE)
 })
 
 test_that("nube de puntos: se construyen los planos pedidos y sus copias de Procrustes; se avisa de los omitidos", {
@@ -281,9 +282,9 @@ test_that("nube de puntos: rotaciones, plano de Procrustes, ejes, factores y tip
                                  xaxis = 2, yaxis = 2)), "distintos")
   expect_error(net_build(d, list(type = "factorial", ftype = "mca", vars = c("genero", "educacion", "internet"),
                                  nfactors = 0)), "enteros positivos")
-  expect_match(net_code(list(type = "factorial", vars = "a", axes = "tsne", procrustes = TRUE, align = "tsne",
-                             xaxis = 1, yaxis = 3, nfactors = 3, scale_axes = FALSE)),
-               'align = "tsne", xaxis = 1, yaxis = 3, nfactors = 3, scale_axes = FALSE', fixed = TRUE)
+  cod <- net_code(list(type = "factorial", vars = c("genero", "educacion", "internet"), axes = "tsne", procrustes = TRUE,
+                       align = "tsne", xaxis = 1, yaxis = 3, nfactors = 3, scale_axes = FALSE), d)
+  for (x in c('alignTo = "tsne"', "yaxis = 3", "nfactors = 3L", "scaleAxes = FALSE")) expect_match(cod, x, fixed = TRUE)
 })
 
 test_that("nube de puntos: rotaciones y Procrustes sobre un plano elegido se construyen de verdad", {
@@ -300,17 +301,18 @@ test_that("el botón «Código R» de la nube de puntos incluye conglomerados y 
   d <- read_any(demo_sav())
   s <- list(type = "factorial", ftype = "mca", vars = c("genero", "educacion", "internet"),
             nclusters = "3", clusters = c("pam", "hclust"), maxn = 500, signif = FALSE)
-  codigo <- net_code(s)
-  expect_match(codigo, 'nclusters = "3"', fixed = TRUE)
+  codigo <- net_code(s, d)
+  expect_match(codigo, "nclusters = 3L", fixed = TRUE)
   expect_match(codigo, 'clusters = c("pam", "hclust")', fixed = TRUE)
-  expect_match(codigo, "maxn = 500", fixed = TRUE)
-  expect_match(net_code(modifyList(s, list(clusters = "pam"))), 'clusters = "pam"', fixed = TRUE)
+  expect_match(codigo, "maxN = 500L", fixed = TRUE)
+  expect_match(net_code(modifyList(s, list(clusters = "pam")), d), 'clusters = "pam"', fixed = TRUE)
   # sin métodos marcados no aparece «clusters»
-  expect_false(grepl("clusters = ", gsub("nclusters = ", "", net_code(modifyList(s, list(clusters = NULL))), fixed = TRUE), fixed = TRUE))
+  expect_false(grepl("clusters = ", gsub("nclusters = ", "", net_code(modifyList(s, list(clusters = NULL)), d), fixed = TRUE), fixed = TRUE))
   # el código es R válido y, ejecutado con los datos, da las mismas columnas de grupos
   lineas <- strsplit(codigo, "\n")[[1]]
   llamada <- paste(lineas[(grep("^red <- ", lineas)):(grep("^plot\\(red\\)", lineas) - 1)], collapse = "\n")
   datos <- d
+  surScat <- netCoin::surScat
   red <- suppressWarnings(eval(parse(text = llamada)))
   esperado <- suppressWarnings(net_build(d, s))
   expect_equal(names(red$nodes), names(esperado$nodes))

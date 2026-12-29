@@ -195,7 +195,7 @@ explain_super <- function(d, spec, r, pond) {
                                       t_("todas y no hay perdidos."))),
     ex_sec(t_("Los estadísticos"),
       ex_p(t_("Esta tabla solo describe las variables: no lleva pruebas de relación entre ellas. Para saber si dos variables están "),
-           t_("relacionadas, crúzalas en «Dos variables»."))))
+           t_("relacionadas, crúzalas en «Dos dimensiones»."))))
 }
 
 # Tabla amplia de «Dos variables»: varias en filas o en columnas. Las pruebas y las marcas que se explican son las que
@@ -389,10 +389,16 @@ explain_network <- function(d, spec, net) {
                if (length(spec$passive)) ex_p(t_("Variables <strong>pasivas</strong> (no influyen en los ejes; se describen sobre ellos): "), ex_vars(d, spec$passive), ".")),
         ex_sec(t_("Cómo leer la nube"), ex_p(t_("Cada <strong>punto es un caso</strong>. Los casos que responden de forma parecida quedan cerca; los que responden distinto, lejos. "),
                                          t_("Los dos ejes resumen las principales diferencias entre los casos.")),
-               if (length(nc) && !identical(nc, 0L)) ex_p(t_("El <strong>color</strong> indica el <strong>conglomerado</strong>: grupos de casos parecidos entre sí"),
+               if (length(spec$color) && !startsWith(spec$color, "g:")) ex_p(t_("El <strong>color</strong> indica la respuesta en "), ex_vars(d, spec$color), ".")
+               else if (length(nc) && !identical(nc, 0L)) ex_p(t_("El <strong>color</strong> indica el <strong>conglomerado</strong>: grupos de casos parecidos entre sí"),
                                                          if (is.character(nc)) t_(" (el número de grupos lo elige el propio análisis)") else "", "."),
+               if ("latent" %in% spec$clusters) ex_p(if (identical(spec$ftype, "pca")) t_("Los <strong>perfiles latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus medias, y reparten a cada caso en el más probable.")
+                                                     else t_("Las <strong>clases latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus probabilidades de respuesta, y reparten a cada caso en la más probable."),
+                                                     t_(" Se estiman sin ponderación.")),
                if (isTRUE(spec$biplot_act) || isTRUE(spec$biplot_pas)) ex_p(t_("Las <strong>variables</strong> están dibujadas sobre el plano: cada categoría es un punto, situado en el centro de los casos que la tienen, "),
                                                                   t_("y cada variable numérica, una flecha que señala hacia dónde crece. Lo que queda cerca del centro informa poco.")),
+               if (identical(spec$overlap, "patterns")) ex_p(t_("Los casos con las mismas respuestas están <strong>juntos en un punto</strong>: cuanto mayor, más casos.")),
+               if (identical(spec$overlap, "jitter")) ex_p(t_("Los puntos se han <strong>movido un poco al azar</strong> para que no se tapen: las distancias muy pequeñas no significan nada.")),
                pasa),
         ex_sec(t_("Los números"), recuento))
     },

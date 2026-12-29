@@ -993,7 +993,7 @@ explore_mr_mr <- function(d, id1, id2, weight = NULL, chart = NULL, counts = FAL
 # Tres variables: la relación entre dos variables dentro de cada categoría de una
 # tercera (variable de control). Una tabla y una prueba por cada grupo de control.
 explore_three <- function(d, v1, v2, v3, weight = NULL, pct = "col", chart = NULL, counts = FALSE, ic = FALSE) {
-  if (any(startsWith(c(v1, v2, v3), "mr:"))) stop(t_("Los conjuntos de respuesta múltiple no se pueden usar con tres variables: elige solo variables."))
+  if (any(startsWith(c(v1, v2, v3), "mr:"))) stop(t_("Los conjuntos de respuesta múltiple no se pueden usar con tres dimensiones: elige solo variables."))
   for (v in c(v1, v2, v3)) need_var(d, v)
   if (anyDuplicated(c(v1, v2, v3))) stop(t_("Elige tres variables distintas."))
   if (!is.factor(d[[v3]])) stop(t_("La variable de control tiene que ser categórica. Si es numérica, agrúpala en tramos en el paso Datos."))

@@ -65,6 +65,8 @@ Suggests:
     cluster,
     fpc,
     dendextend,
+    mclust,
+    poLCA,
     testthat (>= 3.0.0),
     shinytest2,
     pool,

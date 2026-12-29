@@ -53,9 +53,9 @@ puntuaciones_opciones <- function(d, net, spec) {
   l <- attr(net, "loadings")
   if (is.null(l)) return(NULL)
   pca <- identical(l$type, "pca")
-  fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
+  fx <- scat_eje(spec$xaxis, 1L)$factor; fy <- scat_eje(spec$yaxis, 2L)$factor    # NA: hay una variable
   tope <- if (pca) length(spec$vars) else sum(vapply(d[spec$vars], nlevels, 1L)) - 1L
-  n <- min(max(axes_int(spec$nfactors, 2L), fx, fy), tope)
+  n <- min(max(axes_int(spec$nfactors, 2L), fx, fy, na.rm = TRUE), tope)
   pref <- if (pca) "CP" else "F"
   out <- lapply(seq_len(n), function(i) fila(paste0("f", i), "factor", paste0(pref, i),
     paste0(t_("Puntuación"), " ", pref, i, " (", if (pca) t_("componentes principales") else t_("correspondencias"), ")"),
@@ -109,20 +109,22 @@ paso_puntuaciones <- function(d, net, spec, elegidas) {
   for (k in seq_along(nombres)) valid_new_name(d, nombres[k])
   if (anyDuplicated(nombres)) stop(t_("Hay nombres repetidos."))
   activas <- as.character(spec$vars)
-  requiere <- unique(c(setdiff(spec$passive, activas), if (length(spec$weight) && nzchar(spec$weight)) spec$weight))
+  requiere <- unique(c(scat_pasivas(spec), if (length(spec$weight) && nzchar(spec$weight)) spec$weight))
   base <- spec
   base$maxn <- nrow(d)
-  base$biplot_act <- base$biplot_pas <- base$procrustes <- NULL
+  base$biplot_act <- base$biplot_pas <- base$procrustes <- base$overlap <- NULL   # un punto por caso, sin mover
+  base$passive <- scat_pasivas(spec)
   base$axes <- intersect(spec$axes, axes_rotations)
   nube <- function(s) suppressWarnings(suppressMessages(net_build(d, s)))
   todos <- nube(base)
   id_nodo <- function(n) as.character(n$nodes[[n$options$nodeName]])
   casos <- id_nodo(todos)
   filas <- match(casos, rownames(d))
-  fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
+  fx <- scat_eje(spec$xaxis, 1L)$factor; fy <- scat_eje(spec$yaxis, 2L)$factor
+  # con jitter las coordenadas de la nube dibujada están movidas: las de `todos` no
   factor_i <- function(i) {
-    if (i == fx) return(todos$nodes$fx)
-    if (i == fy) return(todos$nodes$fy)
+    if (isTRUE(i == fx)) return(todos$nodes$fx)
+    if (isTRUE(i == fy)) return(todos$nodes$fy)
     s <- base; s$xaxis <- i; s$yaxis <- if (i == 1) 2 else 1
     s$nclusters <- "0"; s$clusters <- s$axes <- NULL
     n <- nube(s)
@@ -142,7 +144,11 @@ paso_puntuaciones <- function(d, net, spec, elegidas) {
       rotado = { p <- strsplit(id, ":")[[1]]; rotado(p[2], p[3]) },
       grupo = {
         columna <- sub("^g:", "", id)
-        g <- renumerar(numero_grupo(todos$nodes[[columna]]), numero_grupo(net$nodes[[columna]]), match(id_nodo(net), casos))
+        visto <- numero_grupo(net$nodes[[columna]])
+        en <- match(id_nodo(net), casos)
+        nc <- attr(net, "nodoCaso")                       # casos iguales juntos: cada caso, con el grupo de su punto
+        if (!is.null(nc)) { visto <- visto[nc]; en <- match(names(nc), casos)[!is.na(visto)]; visto <- visto[!is.na(visto)] }
+        g <- renumerar(numero_grupo(todos$nodes[[columna]]), visto, en)
         niveles <- paste(t_("Grupo"), seq_len(max(g)))
         g
       })

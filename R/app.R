@@ -357,16 +357,16 @@ help_text <- function() {
     tags$ol(
       tags$li(tags$strong(t_("Datos. ")), t_("Sube tu archivo (SPSS, Stata, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. "),
               c2(t_("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios."))),
-      tags$li(tags$strong(t_("Tablas. ")), c2(t_("Elige una, dos o tres variables para describirlas o cruzarlas. caring2 escoge el gráfico, la tabla y la prueba estadística."))),
+      tags$li(tags$strong(t_("Tablas. ")), c2(t_("Elige una, dos o tres dimensiones para describir o cruzar variables. caring2 escoge el gráfico, la tabla y la prueba estadística."))),
       tags$li(tags$strong(t_("Análisis. ")), t_("Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta.")),
       tags$li(tags$strong(t_("Informes. ")), t_("Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML."))
     ),
     tags$h3(class = "c-help-h", t_("Tablas")),
     tags$ul(
-      tags$li(tags$strong(t_("Una variable. ")), t_("Su distribución, con gráfico y tabla. Si eliges varias, salen todas en una tabla conjunta, una detrás de otra y sin gráfico.")),
-      tags$li(tags$strong(t_("Dos variables. ")), t_("Su cruce, con gráfico, tabla y prueba estadística. Con varias en filas o en columnas sale una tabla amplia, sin gráfico, que cruza cada una de las filas con cada una de las columnas: "),
+      tags$li(tags$strong(t_("Una dimensión. ")), t_("Su distribución, con gráfico y tabla. Si eliges varias, salen todas en una tabla conjunta, una detrás de otra y sin gráfico.")),
+      tags$li(tags$strong(t_("Dos dimensiones. ")), t_("Su cruce, con gráfico, tabla y prueba estadística. Con varias en filas o en columnas sale una tabla amplia, sin gráfico, que cruza cada una de las filas con cada una de las columnas: "),
               t_("puedes ver porcentajes verticales, horizontales, sobre el total o frecuencias. Las pruebas (χ², significación y V de Cramér) van con los verticales.")),
-      tags$li(tags$strong(t_("Tres variables. ")), t_("La variable de control abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos, y si no caben hay una pestaña por categoría. "),
+      tags$li(tags$strong(t_("Tres dimensiones. ")), t_("La variable de control abarca a las columnas: bajo cada una de sus categorías está la tabla hecha solo con sus casos, y si no caben hay una pestaña por categoría. "),
               t_("El bloque «Todos», opcional, contrasta si la relación es igual en todas las categorías. El gráfico solo sale con una variable en filas y otra en columnas.")),
       tags$li(tags$strong(t_("Opciones. ")), t_("Puedes ordenar las categorías por frecuencia (solo cambia la vista), ponderar y elegir si las variables se nombran por su etiqueta, por su nombre o por ambos.")),
       tags$li(tags$strong(t_("Resultados. ")), t_("«Sobre tus datos» explica lo que estás viendo. La tabla se descarga en CSV (la conjunta y las amplias, también en Excel). "),

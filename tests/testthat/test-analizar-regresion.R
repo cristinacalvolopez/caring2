@@ -100,8 +100,9 @@ test_that("el resumen de la red de regresión cuenta solo lo que se ve", {
 })
 
 test_that("el código reproducible de la regresión usa los mismos nombres que net_build", {
-  codigo <- net_code(list(type = "regresion", vars = c("a", "b"), dep = c("y", "z"), signif = TRUE, hide_neg = FALSE))
-  expect_match(codigo, 'dep = c("y", "z")', fixed = TRUE)
-  expect_match(codigo, "hide_neg = FALSE", fixed = TRUE)
+  codigo <- net_code(list(type = "regresion", vars = c("edad", "genero"), dep = c("ingresos", "satisfaccion"), signif = TRUE,
+                          hide_neg = FALSE), read_any(demo_sav()))
+  expect_match(codigo, 'formulas = c("ingresos ~ edad + genero', fixed = TRUE)
+  expect_match(codigo, "hideNegative = FALSE", fixed = TRUE)
   expect_false(grepl("significativas|dependiente|maxL = ", codigo))
 })

@@ -70,8 +70,8 @@ test_that("Log-lineal: por defecto una cola (solo positivas); con dos colas tamb
   expect_true("twotails" %in% net_options("loglineal"))
   expect_false(any(c("twotails") %in% unlist(lapply(setdiff(names(net_types), "loglineal"), net_options))))
   expect_true("twotails" %in% filtros_relaciones)
-  expect_false(grepl("twotails", paste(net_code(modifyList(s1, list(weight = ""))), collapse = "\n")))
-  expect_match(paste(net_code(modifyList(s2, list(weight = ""))), collapse = "\n"), "twotails = TRUE", fixed = TRUE)
+  expect_match(net_code(modifyList(s1, list(weight = "")), d), "twotails = FALSE", fixed = TRUE)
+  expect_match(net_code(modifyList(s2, list(weight = "")), d), "twotails = TRUE", fixed = TRUE)
   expect_match(as.character(explain_network(d, s2, n2)), "los dos lados")
   expect_match(as.character(explain_network(d, s1, n1)), "un solo lado")
 })
@@ -144,8 +144,8 @@ test_that("el p máximo sale en las notas, la explicación y el código", {
   expect_match(as.character(explain_network(d, s, net)), "p &lt; 0,2|p < 0,2")
   expect_match(as.character(explain_network(d, modifyList(s, list(pmax = 1)), net)), "sin filtrar")
   expect_match(as.character(explain_network(d, modifyList(s, list(pmax = 0.01)), net)), "estadísticamente significativas")
-  expect_match(paste(net_code(modifyList(s, list(weight = ""))), collapse = "\n"), "pmax = 0.2", fixed = TRUE)
-  expect_false(grepl("signif", paste(net_code(modifyList(s, list(weight = ""))), collapse = "\n")))
+  expect_match(net_code(modifyList(s, list(weight = "")), d), "maxL = 0.2", fixed = TRUE)
+  expect_false(grepl("signif", net_code(modifyList(s, list(weight = "")), d)))
 })
 
 test_that("el panel Filtros tiene primero las relaciones y después los nodos, y se rellena según el tipo", {

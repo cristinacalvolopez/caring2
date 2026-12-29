@@ -67,7 +67,10 @@ test_that("varias disposiciones añaden un plano cada una, con nombre en españo
 
 test_that("el código reproducible incluye las disposiciones", {
   s <- list(type = "loglineal", vars = c("genero", "internet"), signif = TRUE, layout = c("circle", "star"))
-  expect_match(net_code(s), 'layout = c("circle", "star")', fixed = TRUE)
+  codigo <- net_code(s, read_any(demo_sav()))
+  expect_match(codigo, 'layout = list(', fixed = TRUE)
+  expect_match(codigo, '"circle"', fixed = TRUE)
+  expect_match(codigo, '"star"', fixed = TRUE)
 })
 
 test_that("los proveedores de tabla describen cada análisis con la misma interfaz", {

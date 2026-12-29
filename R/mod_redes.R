@@ -16,6 +16,7 @@ mod_redes_ui <- function(id) {
           uiOutput(ns("var_inputs")),
           uiOutput(ns("main_opts")),
           selectInput(ns("weight"), t_("Ponderar por"), choices = stats::setNames("", t_("Sin ponderar"))),
+          uiOutput(ns("graph_opts")),
           bslib::accordion(open = FALSE, class = "mb-3",
             bslib::accordion_panel(t_("Opciones de texto"),
               textInput(ns("title"), t_("Título del gráfico")),
@@ -175,21 +176,22 @@ mod_redes_server <- function(id, ctx) {
         multiple = {
           sets <- mr_shown_sets(d)                   # los conjuntos ocultos no se ofrecen
           mr <- if (length(sets)) stats::setNames(paste0("mr:", names(sets)), vapply(sets, mr_label, "")) else character()
-          ch <- c(mr, if (length(txt)) stats::setNames(unname(txt), paste(t_("Texto:"), names(txt))))
+          # Solo conjuntos: una variable de texto, una de categorías o varias dicotomías se definen antes en Datos
           tagList(
-            selectizeInput(ns("vars"), t_("Conjuntos de respuesta múltiple"), choices = elegidas_primero(ch, prev), multiple = TRUE,
-                           selected = intersect(prev, ch),
-                           options = opciones_ordenadas(t_("Elige uno o varios conjuntos…"))),
-            if (!length(mrsets(d))) p(class = "c-hint", style = "margin-top:-8px",
-              t_("Todavía no hay conjuntos. Créalos en el paso Datos con «+ Conjunto de respuesta múltiple»"),
-              if (length(txt)) t_(" o elige una variable de texto con las opciones separadas.") else "."),
-            conditionalPanel("input.vars && input.vars.some(function(v){ return v.indexOf('mr:') !== 0; })", ns = ns,
-              textInput(ns("sep"), t_("Separador de las opciones (variables de texto)"), value = isolate(input$sep) %||% ";")),
-            selectizeInput(ns("cross"), t_("Cruzar con (opcional)"), choices = elegidas_primero(cats, isolate(input$cross)),
-                           multiple = TRUE, selected = intersect(isolate(input$cross), cats),
-                           options = opciones_ordenadas(t_("Variables categóricas…"))),
-            p(class = "c-hint", style = "margin-top:-8px",
-              t_("Las categorías de estas variables aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros.")))
+            p(class = "c-hint", t_("Este análisis necesita al menos un conjunto de respuesta múltiple: cada una de sus opciones es un nodo.")),
+            if (length(mr)) selectizeInput(ns("vars"), t_("Conjuntos de respuesta múltiple (obligatorio)"),
+                                           choices = elegidas_primero(mr, prev), multiple = TRUE, selected = intersect(prev, mr),
+                                           options = opciones_ordenadas(t_("Elige uno o varios conjuntos…")))
+            else div(class = "alert alert-warning py-2", role = "status",
+              tags$strong(if (length(mrsets(d))) t_("Todos los conjuntos están ocultos.") else t_("Todavía no hay ningún conjunto.")), " ",
+              if (length(mrsets(d))) t_("Muestra alguno en el paso Datos para usarlo aquí.")
+              else t_("Créalo en el paso Datos con «+ Conjunto de respuesta múltiple»: con varias preguntas de sí/no, con varias de categorías o con una variable de texto con las opciones separadas.")),
+            if (length(mr)) tagList(
+              selectizeInput(ns("cross"), t_("Cruzar con (opcional, como complemento)"), choices = elegidas_primero(cats, isolate(input$cross)),
+                             multiple = TRUE, selected = intersect(isolate(input$cross), cats),
+                             options = opciones_ordenadas(t_("Variables nominales u ordinales…"))),
+              p(class = "c-hint", style = "margin-top:-8px",
+                t_("Sus categorías aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros. Una variable numérica se puede agrupar antes en tramos en Datos."))))
         }
       )
     })
@@ -273,10 +275,12 @@ mod_redes_server <- function(id, ctx) {
                       choices = c(stats::setNames("", t_("Por defecto")), stats::setNames(sel, names(todos)[match(sel, todos)])),
                       selected = keep("align", ""))))),
               fila(
-                div(title = t_("Factor del eje horizontal (1 = el primero)"),
-                    numericInput(ns("xaxis"), t_("Eje X"), value = keep("xaxis", 1), min = 1, step = 1, width = "75px")),
-                div(title = t_("Factor del eje vertical (2 = el segundo)"),
-                    numericInput(ns("yaxis"), t_("Eje Y"), value = keep("yaxis", 2), min = 1, step = 1, width = "75px")),
+                div(title = t_("Qué va en el eje horizontal: un factor (1 = el primero) o una variable numérica u ordinal"),
+                    selectInput(ns("xaxis"), t_("Eje X"), choices = opciones_eje(isolate(data())),
+                                selected = keep("xaxis", "1"), width = "170px")),
+                div(title = t_("Qué va en el eje vertical: un factor (2 = el segundo) o una variable numérica u ordinal"),
+                    selectInput(ns("yaxis"), t_("Eje Y"), choices = opciones_eje(isolate(data())),
+                                selected = keep("yaxis", "2"), width = "170px")),
                 div(title = t_("Factores con los que se calculan los conglomerados y las rotaciones"),
                     numericInput(ns("nfactors"), t_("Factores"), value = keep("nfactors", 2), min = 1, step = 1, width = "75px")),
                 div(title = t_("Pone cada eje con media 0 y desviación 1"),
@@ -290,7 +294,13 @@ mod_redes_server <- function(id, ctx) {
                         placeholder = "auto"),
               p(class = "c-hint", style = "margin-top:-8px",
                 tags$code("auto"), t_(" para que se elija solo (por defecto), un número (3), un rango (2:4) o varios (3, 5); "),
-                t_("también "), tags$code("auto, 2:6"), t_(". Con varios, el último colorea el gráfico. 0 = sin conglomerados."))),
+                t_("también "), tags$code("auto, 2:6"), t_(". Con varios, el último colorea el gráfico. 0 = sin conglomerados.")),
+              conditionalPanel("input.nclusters && input.nclusters.indexOf('auto') >= 0", ns = ns,
+                selectInput(ns("index"), t_("Criterio para elegir el número (con «auto»)"), t_n(cluster_criteria),
+                            selected = keep("index", "ch")),
+                conditionalPanel("input.index == 'bic'", ns = ns,
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    t_("El BIC estima clases o perfiles latentes para cada número de grupos: es más lento, no usa la ponderación y puede salir un solo grupo."))))),
             if ("clusters" %in% o) tagList(
               checkboxGroupInput(ns("clusters"), t_("Otros métodos de conglomerados (opcional)"),
                 choices = t_n(cluster_methods), selected = keep("clusters", NULL)),
@@ -299,19 +309,10 @@ mod_redes_server <- function(id, ctx) {
                               value = keep("force_clusters", FALSE))),
               p(class = "c-hint", style = "margin-top:-8px",
                 t_("El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. "),
-                t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo."))))),
-        # Nube de puntos: qué se dibuja además de los casos y cuántos puntos
-        if ("biplot" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
-          bslib::accordion_panel(t_("Qué se dibuja"),
-            checkboxInput(ns("biplot_act"), t_("Dibujar las variables activas"), value = keep("biplot_act", TRUE)),
-            checkboxInput(ns("biplot_pas"), t_("Dibujar las variables pasivas"), value = keep("biplot_pas", FALSE)),
-            conditionalPanel("input.biplot_act || input.biplot_pas", ns = ns,
-              checkboxInput(ns("biplot_fit"), t_("Solo las que se ven bien en el plano"), value = keep("biplot_fit", FALSE))),
-            p(class = "c-hint", style = "margin-top:-8px",
-              t_("Cada categoría sale como un punto y cada variable numérica como una flecha. En el gráfico, el botón «Vectores» las quita y las pone.")),
-            numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
-            p(class = "c-hint", style = "margin-top:-8px",
-              t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento).")))),
+                t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")),
+              conditionalPanel("input.clusters && input.clusters.indexOf('latent') >= 0", ns = ns,
+                p(class = "c-hint", style = "margin-top:-8px",
+                  t_("Las clases latentes (con correspondencias) y los perfiles latentes (con factorial) se estiman sin ponderación. Necesitan bastantes variables y casos.")))))),
         # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
         # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
         if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
@@ -359,6 +360,48 @@ mod_redes_server <- function(id, ctx) {
       )
     })
 
+    # «Opciones gráficas», debajo de la ponderación y encima de «Opciones de texto»
+    output$graph_opts <- renderUI({
+      o <- net_options(input$type %||% "factorial")
+      # Nube de puntos: cómo se ve el gráfico y cuántos puntos tiene
+      if ("biplot" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
+        bslib::accordion_panel(t_("Opciones gráficas"),
+          checkboxInput(ns("biplot_act"), t_("Dibujar las variables activas"), value = keep("biplot_act", TRUE)),
+          checkboxInput(ns("biplot_pas"), t_("Dibujar las variables pasivas"), value = keep("biplot_pas", FALSE)),
+          conditionalPanel("input.biplot_act || input.biplot_pas", ns = ns,
+            checkboxInput(ns("biplot_fit"), t_("Solo las que se ven bien en el plano"), value = keep("biplot_fit", FALSE))),
+          p(class = "c-hint", style = "margin-top:-8px",
+            t_("Cada categoría sale como un punto y cada variable numérica como una flecha. En el gráfico, el botón «Vectores» las quita y las pone.")),
+          uiOutput(ns("color_ui")),
+          radioButtons(ns("overlap"), t_("Puntos que se tapan"),
+            choices = t_n(c("Dejarlos como están" = "none", "Separarlos un poco" = "jitter",
+                            "Juntarlos: el tamaño dice cuántos son" = "patterns")),
+            selected = keep("overlap", "none")),
+          numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
+          p(class = "c-hint", style = "margin-top:-8px",
+            t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento)."))))
+    })
+
+    # «Colorear por»: los grupos o alguna de las variables del análisis
+    output$color_ui <- renderUI({
+      d <- data()
+      vs <- unique(c(input$vars, input$passive, setdiff(c(input$xaxis, input$yaxis), c("1", "2"))))
+      vs <- vs[vs %in% names(d)]
+      metodos <- intersect(input$clusters, cluster_methods)
+      ch <- c(stats::setNames("", t_("Grupos (K-medias)")),
+              stats::setNames(paste0("g:", metodos[metodos != ""]),
+                              vapply(metodos, function(m) paste0(t_("Grupos de"), " ", t_(names(cluster_methods)[cluster_methods == m])), "")),
+              if (length(vs)) labelled_choices(d, vs))
+      sel <- isolate(input$color) %||% ""
+      selectInput(ns("color"), t_("Colorear por"), ch, selected = if (sel %in% ch) sel else "")
+    })
+
+    # Si cambian las variables de los datos, las que se pueden poner en los ejes
+    observeEvent(data(), {
+      ch <- opciones_eje(data())
+      for (e in c("xaxis", "yaxis")) updateSelectInput(session, e, choices = ch, selected = isolate(input[[e]]))
+    }, ignoreInit = TRUE)
+
     # «Ajustar a» solo ofrece los planos marcados (más el de por defecto)
     observe({
       todos <- c(axes_methods, axes_rotations)
@@ -405,7 +448,7 @@ mod_redes_server <- function(id, ctx) {
            ftype = if (t == "factorial") input$f_type,
            passive = if (t == "factorial") setdiff(input$passive, input$vars),
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
-           sep = if (t == "multiple") input$sep, cross = if (t == "multiple") input$cross,
+           cross = if (t == "multiple") input$cross,
            pmax = if ("pmax" %in% o) {
              v <- suppressWarnings(as.numeric(input$pmax))
              if (length(v) != 1 || is.na(v)) 0.05 else min(max(v, 0), 1)       # vacío o fuera de 0-1: lo habitual
@@ -423,12 +466,17 @@ mod_redes_server <- function(id, ctx) {
            biplot_act = if ("biplot" %in% o) isTRUE(input$biplot_act),
            biplot_pas = if ("biplot" %in% o) isTRUE(input$biplot_pas),
            biplot_fit = if ("biplot" %in% o) isTRUE(input$biplot_fit),
+           overlap = if ("biplot" %in% o && isTRUE(input$overlap %in% c("jitter", "patterns"))) input$overlap,
            force_clusters = if ("clusters" %in% o && isTRUE(input$force_clusters)) TRUE,
+           index = if ("nclusters" %in% o && isTRUE(input$index %in% c("silhouette", "bic")) && nclusters_auto(input$nclusters)) input$index,
+           # solo lo que sigue estando: una variable del análisis o los grupos de un método marcado
+           color = if (t == "factorial" && isTRUE(input$color %in% c(input$vars, input$passive, input$xaxis, input$yaxis,
+                                                                  paste0("g:", input$clusters)))) input$color,
            axes = val("axes", c(input$axes, if (identical(input$f_type, "pca")) input$rot)),
            procrustes = if ("axes" %in% o && length(c(input$axes, input$rot)) && isTRUE(input$procrustes)) TRUE,
            align = if ("axes" %in% o && isTRUE(input$procrustes) && nzchar(input$align %||% "")) input$align,
-           xaxis = if ("axes" %in% o && isTRUE(input$xaxis != 1)) input$xaxis,
-           yaxis = if ("axes" %in% o && isTRUE(input$yaxis != 2)) input$yaxis,
+           xaxis = if ("axes" %in% o && isTRUE(input$xaxis != "1")) valor_eje(input$xaxis),
+           yaxis = if ("axes" %in% o && isTRUE(input$yaxis != "2")) valor_eje(input$yaxis),
            nfactors = if ("axes" %in% o && isTRUE(input$nfactors != 2)) input$nfactors,
            scale_axes = if ("axes" %in% o && isFALSE(input$scale_axes)) FALSE,
            name = if (t == "evolucion") input$t_name, start = if (t == "evolucion") input$t_start,
@@ -462,10 +510,14 @@ mod_redes_server <- function(id, ctx) {
                  t_(". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); "),
                  t_("los demás pueden fallar si hay muy pocos casos o variables.")))
         om <- net_clusters_omitidos(res$net, s)
-        falta <- paquetes_que_faltan(om)
+        falta <- paquetes_que_faltan(om, ftype = s$ftype)
+        ac <- net_aviso_criterio(res$net, s)
+        if (!is.null(ac)) showNotification(ac, type = "warning", duration = 15)
         if (length(falta)) showNotification(type = "warning", duration = 15,
           paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
                  t_(". Faltan paquetes de R: "), paste(falta, collapse = ", "), "."))
+        else if ("latent" %in% om) showNotification(type = "warning", duration = 15,
+          t_("No se han podido estimar las clases o perfiles latentes: suele deberse a que hay pocas variables o casos para ese número de grupos."))
         else if (length(om)) showNotification(type = "warning", duration = 15,
           paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
                  t_(". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias "),
@@ -484,7 +536,9 @@ mod_redes_server <- function(id, ctx) {
       if (is.null(current$net)) return(t_("Elige el tipo de análisis y las variables, y pulsa «Crear red»."))
       sm <- net_summary(current$net)
       if (current$spec$type == "factorial") {
-        return(paste0(t_("Nube de puntos (factorial) · "), fmt_int(sm$nodes), t_(" puntos")))
+        nc <- attr(current$net, "nodoCaso")
+        return(paste0(t_("Nube de puntos (factorial) · "), fmt_int(sm$nodes), t_(" puntos"),
+                      if (!is.null(nc)) paste0(" (", fmt_int(sum(!is.na(nc))), t_(" casos"), ")")))
       }
       if (current$spec$type == "evolucion") return(paste0(t_("Evolución temporal · "), fmt_int(sm$nodes), t_(" periodos")))
       if (current$spec$type == "trayectorias") {
@@ -629,7 +683,7 @@ mod_redes_server <- function(id, ctx) {
     })
 
     # Guardar en los datos las puntuaciones y los conglomerados de la nube que se está viendo
-    columnas_nube <- function(d, s) as.data.frame(d)[intersect(unique(c(s$vars, s$passive, s$weight)), names(d))]
+    columnas_nube <- function(d, s) as.data.frame(d)[intersect(unique(c(s$vars, scat_pasivas(s), s$weight)), names(d))]
     opciones_guardar <- reactiveVal(NULL)
     observeEvent(input$guardar, {
       req(current$net)
@@ -685,9 +739,9 @@ mod_redes_server <- function(id, ctx) {
 
     observeEvent(input$show_code, {
       req(current$spec)
-      showModal(modalDialog(title = t_("Código R de esta red"), size = "l", easyClose = TRUE,
-        p(class = "c-hint", t_("Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto).")),
-        tags$pre(class = "c-code", net_code(current$spec)), footer = modalButton(t_("Cerrar"))))
+      showModal(modal_codigo(session$ns, t_("Código R de esta red"),
+        t_("Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto)."),
+        caring = net_code_caring(current$spec, data()), nativo = net_code(current$spec, data(), current$net)))
     })
 
     observeEvent(input$add, {
@@ -725,87 +779,16 @@ default_net_title <- function(d, s) {
   else paste(base, "·", length(vars), "variables")
 }
 
-net_code <- function(s) {
-  q <- function(x) paste0('"', x, '"')
-  if (s$type == "evolucion") {
-    return(paste(c("# Evolución temporal generada con caring2 (netCoin::timeCoin)", "library(netCoin)",
-      "# 'datos' es el resultado del script de preparación",
-      paste0("periodos <- datos[!is.na(datos[[", q(s$start), "]]), ]"),
-      paste0("timeCoin(periodos, name = ", q(s$name), ", start = ", q(s$start), ", end = ", q(s$end),
-             if (nzchar(s$group %||% "")) paste0(", group = ", q(s$group)), ", language = \"es\")")), collapse = "\n"))
-  }
-  if (s$type == "trayectorias") {
-    return(paste(c("# Modelo de ecuaciones estructurales generado con caring2 (lavaan + netCoin)",
-      "library(lavaan); library(netCoin)", "# 'datos' es el resultado del script de preparación",
-      "modelo <- '", s$model %||% "", "'",
-      paste0("ajuste <- sem(modelo, data = datos, missing = \"ml\"",
-             if (nzchar(s$weight %||% "")) paste0(", sampling.weights = ", q(s$weight), ", estimator = \"MLR\""), ")"),
-      "summary(ajuste, standardized = TRUE, fit.measures = TRUE)",
-      "pathCoin(ajuste, language = \"es\")  # caring2 dibuja además las variables latentes y sus indicadores"), collapse = "\n"))
-  }
-  fun <- c(coincidencias = "surCoin", correlaciones = "netCorr", factorial = "surScat",
-           loglineal = "logCoin", regresion = "glmCoin", multiple = "allNet")[[s$type]]
-  args <- compact(list(
-    vars = if (length(s$vars)) paste0("c(", paste0('"', s$vars, '"', collapse = ", "), ")"),
-    dep = if (length(s$dep) && any(nzchar(s$dep))) paste0("c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
-    weight = if (nzchar(s$weight %||% "")) paste0('"', s$weight, '"'),
-    procedures = if (s$type %in% c("coincidencias", "multiple")) {
-      p <- net_procedures(s)
-      if (length(p) == 1) paste0('"', p, '"') else paste0("c(", paste0('"', p, '"', collapse = ", "), ")")
-    },
-    method = if (s$type == "correlaciones") {
-      m <- cor_metodos_spec(s)
-      if (length(m) == 1) paste0('"', m, '"') else paste0("c(", paste0('"', m, '"', collapse = ", "), ")")
-    },
-    pairwise = if (s$type == "correlaciones" && isTRUE(s$pairwise)) "TRUE",
-    twotails = if (s$type == "loglineal" && isTRUE(s$twotails)) "TRUE",
-    pmax = if (s$type != "factorial") as.character(net_pmax(s)),
-    hide_neg = if (s$type == "regresion") if (isFALSE(s$hide_neg)) "FALSE" else "TRUE",
-    isolated = if (s$type == "regresion") if (isFALSE(s$isolated)) "FALSE" else "TRUE",
-    community = if (nzchar(s$community %||% "")) paste0('"', s$community, '"'),
-    main = if (nzchar(s$title %||% "")) paste0('"', s$title, '"'),
-    language = '"es"'
-  ))
-  c(paste0("# Red generada con caring2 (netCoin::", fun, ")"),
-    "library(netCoin)",
-    "# 'datos' es el resultado del script de preparación",
-    paste0("especificacion <- list(type = \"", s$type, "\"",
-           paste0(",\n  ", names(args), " = ", unlist(args), collapse = ""), ")"),
-    "# caring2 traduce esta especificación en la llamada a netCoin:",
-    "red <- caring2:::net_build(datos, list(",
-    paste0("  type = \"", s$type, "\", vars = c(", paste0('"', s$vars, '"', collapse = ", "), ")",
-           if (length(s$ftype)) paste0(", ftype = \"", s$ftype, "\""),
-           if (length(s$passive)) paste0(", passive = c(", paste0('"', s$passive, '"', collapse = ", "), ")"),
-           if (nzchar(s$nclusters %||% "")) paste0(", nclusters = \"", s$nclusters, "\""),
-           if (length(s$clusters)) paste0(", clusters = ", if (length(s$clusters) > 1) paste0("c(", paste0('"', s$clusters, '"', collapse = ", "), ")") else paste0('"', s$clusters, '"')),
-           if (isTRUE(s$force_clusters)) ", force_clusters = TRUE",
-           if (length(s$axes)) paste0(", axes = ", if (length(s$axes) > 1) paste0("c(", paste0('"', s$axes, '"', collapse = ", "), ")") else paste0('"', s$axes, '"')),
-           if (isTRUE(s$procrustes)) ", procrustes = TRUE",
-           if (length(s$align)) paste0(", align = \"", s$align, "\""),
-           if (length(s$xaxis)) paste0(", xaxis = ", s$xaxis),
-           if (length(s$yaxis)) paste0(", yaxis = ", s$yaxis),
-           if (length(s$nfactors)) paste0(", nfactors = ", s$nfactors),
-           if (isFALSE(s$scale_axes)) ", scale_axes = FALSE",
-           if (length(s$maxn) && !is.na(s$maxn)) paste0(", maxn = ", s$maxn),
-           if (isTRUE(s$biplot_act)) ", biplot_act = TRUE",
-           if (isTRUE(s$biplot_pas)) ", biplot_pas = TRUE",
-           if (isTRUE(s$biplot_fit)) ", biplot_fit = TRUE",
-           if (length(s$dep) && any(nzchar(s$dep))) paste0(", dep = c(", paste0('"', s$dep, '"', collapse = ", "), ")"),
-           if (nzchar(s$weight %||% "")) paste0(", weight = \"", s$weight, "\""),
-           if (s$type != "factorial") paste0(", pmax = ", as.character(net_pmax(s))),
-           if (isFALSE(s$hide_neg)) ", hide_neg = FALSE",
-           if (isFALSE(s$isolated)) ", isolated = FALSE",
-           if (length(s$method)) paste0(", method = \"", s$method, "\""),
-           if (isTRUE(s$pairwise)) ", pairwise = TRUE",
-           if (nzchar(s$labels %||% "")) paste0(", labels = \"", s$labels, "\""),
-           if (isTRUE(s$twotails)) ", twotails = TRUE",
-           if (length(s$otros)) paste0(", otros = c(", paste0('"', unlist(s$otros), '"', collapse = ", "), ")"),
-           if (nzchar(s$community %||% "")) paste0(", community = \"", s$community, "\""),
-           if (length(s$layout) && any(nzchar(s$layout))) paste0(", layout = ",
-             if (length(s$layout) > 1) paste0("c(", paste0('"', s$layout, '"', collapse = ", "), ")") else paste0('"', s$layout, '"')),
-           "))"),
-    "plot(red)  # abre la red en el navegador") |> paste(collapse = "\n")
+# Las listas de los ejes: los factores y las variables con orden (numéricas u ordinales)
+opciones_eje <- function(d) {
+  v <- names(d)[vapply(d, function(x) is.numeric(x) || is.ordered(x), logical(1))]
+  list_ <- stats::setNames(as.character(1:10), paste("Factor", 1:10))
+  if (!length(v)) return(as.list(list_))
+  stats::setNames(list(as.list(list_), as.list(stats::setNames(v, vapply(v, function(x) var_label(d, x), "")))),
+                  c(t_("Factores"), t_("Variables")))
 }
+# Lo elegido en la lista, como va en la especificación: un número de factor o el nombre de la variable
+valor_eje <- function(x) { n <- suppressWarnings(as.integer(x)); if (is.na(n)) as.character(x) else n }
 
 # Con la primera categoría como base, marginsTable pone una fila «ref.» por cada variable cualitativa.
 # Se quitan esas filas y cada categoría que queda se rotula «Variable: Categoría vs. Referencia».

@@ -74,7 +74,7 @@ step_defs <- c(datos = "Datos", explorar = "Tablas", redes = "Análisis", inform
 
 # Opciones de cada paso: las mismas que ofrece su pantalla, para elegirlas también desde la barra
 datos_vistas <- c("Variables" = "variables", "Tabla de casos" = "casos", "Filtrar casos" = "filtro", "Revisar" = "revisar")
-explorar_modos <- c("Una variable" = "one", "Dos variables" = "two", "Tres variables" = "three")
+explorar_modos <- c("Una dimensión" = "one", "Dos dimensiones" = "two", "Tres dimensiones" = "three")
 step_options <- function(paso) {
   t_n(switch(paso,
     datos = datos_vistas,

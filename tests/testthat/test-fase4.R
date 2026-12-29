@@ -62,5 +62,5 @@ test_that("errores claros en ecuaciones estructurales", {
   expect_error(net_build(d, list(type = "trayectorias", model = "y ~ x")), "no existen")
   expect_error(net_build(d, list(type = "trayectorias", model = "edad =~ ideologia + ingresos")), "no puede coincidir")
   expect_error(net_build(d, list(type = "trayectorias", model = "confianza_ciencia ~ aficiones")), "no es numérica")
-  expect_match(net_code(list(type = "trayectorias", model = "y ~ x")), "sem\\(modelo")
+  expect_match(net_code(list(type = "trayectorias", model = "confianza_ciencia ~ edad"), d), "sem\\(modelo")
 })

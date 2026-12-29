@@ -45,7 +45,7 @@ tour_steps <- function(where = "proyecto") {
     paso("#project-datos-tools", t_("Herramientas"), t_("Renombrar muchas variables con una expresión regular, ordenarlas, cambiar el tipo o recodificar varias a la vez, invertir escalas, crear índices (con alfa de Cronbach), unir otro archivo y descargar el libro de códigos.")),
     paso("#project-datos-view", t_("Revisar los datos"), t_("En «Revisar» caring2 busca casos repetidos, variables vacías o códigos como 99 que en realidad son «No sabe».")),
     paso(".c-history", t_("Historial"), t_("Cada cambio queda aquí y se puede quitar. El archivo original nunca se modifica.")),
-    paso(".c-steps [data-step='explorar']", t_("Tablas"), t_("Elige una, dos o tres variables: caring2 propone el gráfico, la tabla y la prueba estadística. Si eliges varias a la vez, salen juntas en una tabla. Con «+ Añadir al informe» guardas el resultado.")),
+    paso(".c-steps [data-step='explorar']", t_("Tablas"), t_("Elige una, dos o tres dimensiones: caring2 propone el gráfico, la tabla y la prueba estadística. Si eliges varias a la vez, salen juntas en una tabla. Con «+ Añadir al informe» guardas el resultado.")),
     paso(".c-steps [data-step='redes']", t_("Análisis"), t_("Coincidencias, correlaciones, nube de puntos, evolución temporal, ecuaciones estructurales… calculadas con netCoin.")),
     paso(".c-steps [data-step='informes']", t_("Informes"), t_("Monta diapositivas o un informe con tus resultados y descárgalo en PowerPoint, Word, PDF o HTML, o compártelo con un enlace.")),
     paso("#project-code", t_("Código R"), t_("El script de R que reproduce todos los cambios que has hecho en los datos.")))

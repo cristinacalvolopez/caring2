@@ -214,6 +214,31 @@ test_that("Incidencias ofrece cuatro maneras de escribir los nodos, con la etiqu
     session$setInputs(vars = "aficiones", labels = "nombre_conjunto")
     expect_equal(spec()$labels, "nombre_conjunto")
   })
-  cod <- paste(net_code(list(type = "multiple", vars = "aficiones", labels = "etiqueta_conjunto", pmax = 0.05, weight = "")), collapse = "\n")
-  expect_match(cod, 'labels = "etiqueta_conjunto"', fixed = TRUE)
+  cod <- paste(net_code(list(type = "multiple", vars = "aficiones", labels = "etiqueta_conjunto", pmax = 0.05, weight = ""), d), collapse = "\n")
+  expect_match(cod, 'cine (Aficiones (respuesta múltiple))', fixed = TRUE)   # el texto de los nodos
+  expect_match(cod, 'red$options$nodeLabel <- "etiqueta"', fixed = TRUE)
+})
+
+test_that("Incidencias solo ofrece conjuntos, y avisa si no hay ninguno", {
+  d <- read_any(demo_sav())                     # tiene una variable de texto (aficiones) y ningún conjunto
+  con <- apply_recipe(d, list(list(op = "mrset", name = "medios", label = "Medios", type = "dicotomias",
+                                   vars = c("internet", "prensa", "tv"), value = "Sí")))
+  for (datos in list(d, con)) {
+    proj <- shiny::reactiveValues(recipe = list(), original = datos, dir = withr::local_tempdir())
+    ctx <- list(data = shiny::reactive(datos), proj = proj, state = shiny::reactiveValues(redes_preset = NULL),
+                can_edit = shiny::reactive(TRUE), results_changed = function() NULL)
+    shiny::testServer(mod_redes_server, args = list(ctx = ctx), {
+      session$setInputs(type = "multiple")
+      html <- as.character(output$var_inputs$html)
+      expect_match(html, "necesita al menos un conjunto", fixed = TRUE)
+      expect_false(grepl("aficiones|Separador de las opciones", html))
+      if (identical(datos, d)) {
+        expect_match(html, "Todavía no hay ningún conjunto", fixed = TRUE)
+        expect_false(grepl("Cruzar con", html, fixed = TRUE))
+      } else {
+        expect_match(html, "mr:medios", fixed = TRUE)
+        expect_match(html, "Cruzar con", fixed = TRUE)
+      }
+    })
+  }
 })

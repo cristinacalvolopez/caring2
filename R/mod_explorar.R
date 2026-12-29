@@ -22,7 +22,7 @@ mod_explorar_ui <- function(id) {
     div(class = "c-page-title",
       div(tags$h1(t_("Tablas")),
           div(class = "text-2", c2(t_("Elige las variables: caring2 propone el gráfico, la tabla y la prueba adecuados.")))),
-      seg_radio(ns("mode"), label = t_("Número de variables"), t_n(explorar_modos), selected = "one")
+      seg_radio(ns("mode"), label = t_("Número de dimensiones"), t_n(explorar_modos), selected = "one")
     ),
     div(class = "row g-4",
       div(class = "col-lg-3",
@@ -58,6 +58,7 @@ mod_explorar_ui <- function(id) {
                 actionButton(ns("about"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn"),
                 downloadButton(ns("dl_png"), "PNG", class = "btn-light-c", icon = NULL),
                 downloadButton(ns("dl_html"), t_("HTML interactivo"), class = "btn-light-c", icon = NULL),
+                actionButton(ns("show_code_plot"), t_("Código R"), class = "btn-light-c"),
                 actionButton(ns("add_plot"), t_("+ Añadir al informe"), class = "btn-primary"))),
             div(role = "figure", `aria-labelledby` = ns("title"), `aria-describedby` = ns("chart_desc"),
               conditionalPanel("input.view_mode == 'estatico'", ns = ns, plotOutput(ns("plot"), height = "460px")),
@@ -71,6 +72,7 @@ mod_explorar_ui <- function(id) {
               # sin gráfico no está su tarjeta, que es la que lleva «Sobre tus datos»: va con los botones de la tabla
               conditionalPanel("output.sin_grafico == 'si'", ns = ns,
                 actionButton(ns("about_tabla"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn")),
+              actionButton(ns("show_code"), t_("Código R"), class = "btn-light-c"),
               downloadButton(ns("dl_csv"), "CSV", class = "btn-light-c", icon = NULL),
               conditionalPanel("output.es_super == 'si' || output.es_cruces == 'si'", ns = ns,
                 downloadButton(ns("dl_xlsx"), "Excel", class = "btn-light-c", icon = NULL)),
@@ -500,6 +502,32 @@ mod_explorar_server <- function(id, ctx) {
            chart = input$chart, ic = isTRUE(input$ic), counts = isTRUE(input$counts), orden = input$orden %||% "original",
            finales = !isFALSE(input$finales), ordinales = isTRUE(input$ordinales))
     }
+
+    # «Código R» de la tabla que se ve (con la tabla en pestañas, la de la pestaña abierta)
+    observeEvent(input$show_code, {
+      r <- result()
+      req(is.null(r$error))
+      sp <- explore_spec()
+      if (es_cruces() && cruces_en_pestanas(r$cubo, sp$cols, sp$todos %||% "no")) {
+        v <- cruces_pestanas(r$cubo, sp$todos %||% "no")
+        sp$pestana <- if (isTRUE(input$cr_tab %in% v)) input$cr_tab else v[[1]]
+      }
+      showModal(modal_codigo(session$ns, t_("Código R de esta tabla"),
+        t_("Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto)."),
+        caring = codigo_caring(data(), sp, "tabla"), nativo = codigo_tabla(data(), sp)))
+    })
+
+    # «Código R» del gráfico que se ve
+    observeEvent(input$show_code_plot, {
+      r <- result()
+      req(is.null(r$error))
+      sp <- explore_spec()
+      codigo <- codigo_grafico(data(), sp)
+      if (is.null(codigo)) return(showNotification(t_("Este resultado no tiene gráfico."), type = "warning"))
+      showModal(modal_codigo(session$ns, t_("Código R de este gráfico"),
+        t_("La versión nativa dibuja el gráfico con ggplot2. Ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto)."),
+        caring = codigo_caring(data(), sp, "grafico"), nativo = codigo))
+    })
 
     add_result <- function(kind) {
       if (!ctx$can_edit()) return(showNotification(t_("Proyecto de solo lectura."), type = "error"))

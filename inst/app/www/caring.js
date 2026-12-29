@@ -8,6 +8,27 @@ window.t_ = function (s) {
   return a.length > 1 ? r.replace(/%s/g, function () { return i < a.length ? a[i++] : ""; }) : r;
 };
 
+// Botón «Copiar al portapapeles» de las ventanas «Código R» (bloque_codigo() en R/codigo_modal.R)
+window.caringCopiar = function (boton) {
+  var bloque = document.getElementById(boton.getAttribute("data-codigo"));
+  var texto = bloque.textContent;
+  function hecho() {
+    boton.textContent = t_("Copiado");
+    setTimeout(function () { boton.textContent = t_("Copiar al portapapeles"); }, 2000);
+  }
+  // sin https el navegador no da acceso al portapapeles: se copia a la manera antigua
+  function antiguo() {
+    var caja = document.createElement("textarea");
+    caja.value = texto;
+    boton.parentNode.appendChild(caja);
+    caja.select();
+    if (document.execCommand("copy")) hecho();
+    caja.remove();
+  }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(hecho, antiguo);
+  else antiguo();
+};
+
 (function () {
   var COOKIE = "caring_session";
 

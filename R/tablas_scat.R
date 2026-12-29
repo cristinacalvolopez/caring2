@@ -20,13 +20,16 @@ scat_grupo_corto <- function(x) sub("^(Grupo|Group|Pam|Hclust|Kmeans): *", "Grup
 scat_soluciones <- function(net, spec) {
   l <- attr(net, "loadings")
   if (is.null(l)) return(list())
-  fx <- axes_int(spec$xaxis, 1L); fy <- axes_int(spec$yaxis, 2L)
+  f <- c(scat_eje(spec$xaxis, 1L)$factor, scat_eje(spec$yaxis, 2L)$factor)
   pref <- if (l$type == "pca") "PC" else "F"
+  ejes <- ifelse(is.na(f), NA_character_, paste0(pref, f))        # NA: en ese eje va una variable
   planos <- names(net$layouts)
-  principal <- if (length(planos)) planos[1] else attr(net, "planeName") %||% paste0(pref, fx, "-", pref, fy)
-  out <- list(list(plano = principal, rot = NULL, ejes = paste0(pref, c(fx, fy)),
-                   nombre = paste0(if (l$type == "pca") t_("Componentes principales") else t_("Correspondencias múltiples"),
-                                   " (", pref, fx, t_(" y "), pref, fy, ")")))
+  # sin planos añadidos, netCoin nombra el principal con los rótulos de los ejes, sin el paréntesis
+  principal <- if (length(planos)) planos[1] else attr(net, "planeName") %||%
+    paste(sub(" *\\([^()]*\\) *$", "", as.character(net$options$axesLabels)[1:2]), collapse = "-")
+  nombre <- if (l$type == "pca") t_("Componentes principales") else t_("Correspondencias múltiples")
+  if (!all(is.na(ejes))) nombre <- paste0(nombre, " (", paste(ejes[!is.na(ejes)], collapse = t_(" y ")), ")")
+  out <- list(list(plano = principal, rot = NULL, ejes = ejes, nombre = nombre))
   for (p in planos[-1]) {
     m <- regmatches(p, regexec("^(varimax|quartimax|equamax)( ([0-9]+)-([0-9]+))?$", p))[[1]]
     if (!length(m)) next
@@ -51,7 +54,8 @@ scat_agrupaciones <- function(net) {
   base <- sub("\\(.*$", "", cols)
   k <- sub("^0+", "", sub("^.*\\((.*)\\)$", "\\1", cols))
   metodo <- c(Grupos = t_("K-medias sobre los factores"), Groups = t_("K-medias sobre los factores"),
-              kmeans = t_("K-medias sobre las variables"), pam = t_("PAM (k-medoides)"), hclust = t_("Jerárquico"))
+              kmeans = t_("K-medias sobre las variables"), pam = t_("PAM (k-medoides)"), hclust = t_("Jerárquico"),
+              LCA = t_("Clases latentes"), LPA = t_("Perfiles latentes"))
   nom <- ifelse(base %in% names(metodo), metodo[base], base)
   principal <- base %in% c("Grupos", "Groups")
   o <- c(rev(which(principal)), which(!principal))
@@ -69,9 +73,16 @@ scat_agrupacion_nombre <- function(net, col) { a <- scat_agrupaciones(net); name
 # Casos dibujados, con su peso, y las variables del análisis (activas y pasivas)
 scat_casos <- function(net, spec) {
   nd <- net$nodes
-  w <- attr(net, "nodeWeight") %||% rep(1, nrow(nd))
+  w <- attr(net, "nodeWeight")
+  casos <- rep(1, nrow(nd))                                        # casos que hay en cada punto
+  nc <- attr(net, "nodoCaso")
+  if (!is.null(nc)) {                                              # con los casos iguales juntos, varios
+    casos <- tabulate(nc, nrow(nd))
+    if (is.null(w) && !is.null(attr(net, "caseWeight"))) w <- as.vector(rowsum(attr(net, "caseWeight"), nc))
+  }
   act <- intersect(spec$vars, names(nd))
-  list(nd = nd, w = as.numeric(w), activas = act, vars = c(act, setdiff(intersect(spec$passive, names(nd)), act)))
+  list(nd = nd, w = as.numeric(w %||% casos), casos = casos, activas = act,
+       vars = c(act, setdiff(intersect(scat_pasivas(spec), names(nd)), act)))
 }
 
 wmedia <- function(x, w) sum(x * w) / sum(w)
@@ -82,7 +93,8 @@ scat_muestra_nota <- function(d, spec, net) {
   w <- spec$weight %||% ""
   paste(c(if (nzchar(w) && w %in% names(d)) paste0(t_("Cifras ponderadas por «"), var_label(d, w), "»."),
           if (!is.null(total)) paste0(t_("Calculado con la muestra de "), fmt_int(nrow(net$nodes)), t_(" de los "),
-            fmt_int(total), t_(" casos que se dibuja; sube el «Máximo de puntos» para usarlos todos."))), collapse = " ")
+            fmt_int(total), if (is.null(attr(net, "nodoCaso"))) t_(" casos que se dibuja; sube el «Máximo de puntos» para usarlos todos.")
+              else t_(" puntos que se dibuja; sube el «Máximo de puntos» para usarlos todos."))), collapse = " ")
 }
 
 # Tabla de texto para informes a partir de la descripción de columnas (id, name, tipo, fmt)
@@ -124,12 +136,13 @@ scat_contrib <- function(d, net, spec, sol = NULL) {
   l <- attr(net, "loadings")
   if (is.null(s)) return(NULL)
   m <- if (is.null(s$rot)) l$table else l$rotated[[s$rot]]
-  if (is.null(m) || !all(s$ejes %in% names(m))) return(NULL)
+  cuales <- which(!is.na(s$ejes))
+  if (is.null(m) || !length(cuales) || !all(s$ejes[cuales] %in% names(m))) return(NULL)
   m <- m[m$role == "active", , drop = FALSE]
   pca <- l$type == "pca"
   tab <- data.frame(c1 = vapply(m$variable, function(v) var_label(d, v), ""), stringsAsFactors = FALSE)
   cols <- list(col_txt("c1", "Variable", 220))
-  for (j in 1:2) {
+  for (j in cuales) {
     e <- s$ejes[j]
     cuad <- if (pca) m[[e]]^2 else m[[e]]
     tab[[paste0("m", j)]] <- m[[e]]
@@ -151,11 +164,15 @@ scat_varianza <- function(net, spec, sol = NULL) {
   l <- attr(net, "loadings")
   v <- l$variance
   if (!is.null(s$rot)) v <- v[v$solution == s$rot, , drop = FALSE]
-  v <- v[match(s$ejes, v$factor), , drop = FALSE]
-  tab <- data.frame(c1 = s$ejes, c2 = v$eigenvalue, c3 = v$percent, c4 = cumsum(v$percent), stringsAsFactors = FALSE)
-  list(tab = tab, cols = list(col_txt("c1", t_("Eje"), 100), col_num("c2", t_("Autovalor"), "valor", 3),
+  ejes <- s$ejes[!is.na(s$ejes)]
+  if (!length(ejes)) return(NULL)
+  v <- v[match(ejes, v$factor), , drop = FALSE]
+  tab <- data.frame(c1 = ejes, c2 = v$eigenvalue, c3 = v$percent, c4 = cumsum(v$percent), stringsAsFactors = FALSE)
+  cols <- list(col_txt("c1", t_("Eje"), 100), col_num("c2", t_("Autovalor"), "valor", 3),
     col_num("c3", if (l$type == "pca") t_("% de varianza") else t_("% de inercia"), "pct", 1, 120),
-    col_num("c4", t_("% de los dos ejes"), "acum", 1, 140)))
+    col_num("c4", t_("% de los dos ejes"), "acum", 1, 140))
+  if (length(ejes) < 2) cols <- cols[-4]                           # el otro eje es una variable
+  list(tab = tab, cols = cols)
 }
 
 # Perfil de los grupos -----------------------------------------------------------------------
@@ -179,7 +196,7 @@ scat_perfil <- function(d, net, spec, sol = NULL, grupo = NULL) {
   if (!is.null(m)) {
     peso <- por_columna(function(i) sum(cs$w[i]))[-1]
     m <- m[niveles, , drop = FALSE]
-    for (j in 1:2) fila(paste(t_("Eje"), s$ejes[j]), "", "Media", c(wmedia(m[, j], peso), m[, j]))
+    for (j in which(!is.na(s$ejes))) fila(paste(t_("Eje"), s$ejes[j]), "", "Media", c(wmedia(m[, j], peso), m[, j]))
   }
   for (v in cs$vars) {
     x <- cs$nd[[v]]
@@ -217,7 +234,7 @@ scat_rasgos <- function(d, net, spec, grupo = NULL) {
   if (is.null(g)) return(NULL)
   cs <- scat_casos(net, spec)
   gr <- droplevels(factor(cs$nd[[g]]))
-  N <- length(gr)
+  N <- sum(cs$casos)
   filas <- list()
   fila <- function(grupo, variable, valor, en, tot, error) {
     if (!is.finite(error) || error <= 0) return()
@@ -226,7 +243,7 @@ scat_rasgos <- function(d, net, spec, grupo = NULL) {
       c6 = en - tot, c7 = v, c8 = 2 * stats::pnorm(-abs(v)), stringsAsFactors = FALSE)
   }
   for (n in levels(gr)) {
-    i <- which(gr == n); ng <- length(i)
+    i <- which(gr == n); ng <- sum(cs$casos[i])
     corr <- (N - ng) / (N - 1) / ng
     nombre <- scat_grupo_corto(n)
     for (v in cs$vars) {
@@ -284,8 +301,10 @@ scat_categorias <- function(d, net, spec) {
     }))
   }))
   if (is.null(tab)) return(NULL)
+  eje <- function(j) if (!is.na(s$ejes[j])) s$ejes[j] else
+    var_label(d, scat_eje(if (j == 1) spec$xaxis else spec$yaxis, j)$var)
   list(tab = tab, cols = list(col_txt("c1", "Variable", 200), col_txt("c2", t_("Categoría"), 120), col_txt("c3", t_("Papel"), 70),
-    col_num("c4", "n", "n", 0, 70), col_num("c5", s$ejes[1], "coord", 3), col_num("c6", s$ejes[2], "coord", 3),
+    col_num("c4", "n", "n", 0, 70), col_num("c5", eje(1), "coord", 3), col_num("c6", eje(2), "coord", 3),
     col_num("c7", t_("Ajuste"), "coord", 3)))
 }
 # La columna «Papel» se puede ocultar

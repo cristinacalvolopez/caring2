@@ -217,7 +217,7 @@ mod_project_server <- function(id, con, state, base_url = reactive("")) {
       code <- recipe_to_code(proj$recipe, proj$info$archivo)
       showModal(modalDialog(title = t_("Código R de la preparación de datos"), size = "l", easyClose = TRUE,
         p(class = "c-hint", t_("Este script reproduce todos los cambios que has hecho sobre los datos.")),
-        tags$pre(class = "c-code", code),
+        bloque_codigo(session$ns("codigo_preparacion"), code),
         footer = tagList(downloadButton(ns("download_code"), t_("Descargar script"), class = "btn-primary", icon = NULL),
                          modalButton(t_("Cerrar")))))
     })
