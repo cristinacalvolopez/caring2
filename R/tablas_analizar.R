@@ -14,20 +14,24 @@ fmt_p_tabla <- function(p) ifelse(is.na(p), "", ifelse(p < .001, "< 0,001", fmt_
 # definición de `defs` (id = nombre de columna): detrás de cada celda queda el número, para ordenar bien,
 # y `cell` lo escribe como se ve. Cada definición es list(id, name, tipo, align, minWidth, show, cell);
 # `tipo` es la medida a la que pertenece (la que muestran u ocultan las casillas) y vacío si es fija.
+# Las columnas con el mismo `grupo` llevan ese título por encima, en una primera fila de cabecera.
 # `ocultas` son las medidas que no se muestran al dibujarla. Devuelve el widget y, por medida, los
 # ids de sus columnas (para mostrarlas u ocultarlas desde el navegador sin redibujar).
 tabla_medidas <- function(tab, defs, tipos, ocultas = character(), orden = NULL, pagina = 50) {
   cols <- lapply(defs, function(df) reactable::colDef(
     name = df$name, align = df$align %||% "right", minWidth = df$minWidth %||% 80, sortNALast = TRUE,
     show = isTRUE(df$show %||% TRUE) && !(df$tipo %||% "") %in% ocultas, cell = df$cell,
-    headerStyle = if (grepl("\n", df$name, fixed = TRUE)) list(whiteSpace = "pre-line")))
-  names(cols) <- vapply(defs, `[[`, "", "id")
-  widget <- reactable::reactable(tab, columns = cols, defaultSorted = orden,
+    headerStyle = if (grepl("\n", df$name, fixed = TRUE)) list(whiteSpace = "pre-line")
+                  else if (!is.null(df$grupo)) list(whiteSpace = "normal")))     # las categorías largas, en varias líneas
+  id <- vapply(defs, `[[`, "", "id")
+  names(cols) <- id
+  grupo <- vapply(defs, function(df) df$grupo %||% "", "")
+  grupos <- lapply(unique(grupo[nzchar(grupo)]), function(g) reactable::colGroup(name = g, columns = id[grupo == g]))
+  widget <- reactable::reactable(tab, columns = cols, columnGroups = if (length(grupos)) grupos, defaultSorted = orden,
     sortable = TRUE, pagination = nrow(tab) > pagina, defaultPageSize = pagina, compact = TRUE, striped = TRUE,
-    highlight = TRUE, language = reactable_es(),
+    highlight = TRUE, rownames = FALSE, language = reactable_es(),     # sin ello, los nombres de fila son otra columna
     defaultColDef = reactable::colDef(headerStyle = list(whiteSpace = "nowrap")))
   tp <- vapply(defs, function(df) df$tipo %||% "", "")
-  id <- vapply(defs, `[[`, "", "id")
   list(widget = widget, n = nrow(tab), ids = stats::setNames(lapply(names(tipos), function(t) id[tp == t]), names(tipos)))
 }
 
@@ -573,7 +577,7 @@ tabla_proveedores <- function() {
   l <- list(margenes = prov_margenes(), coeficientes = prov_coeficientes(), asociaciones = prov_loglineal(),
             relaciones = prov_relaciones(), frecuencias = prov_frecuencias(),
             correlaciones = prov_correlaciones(), descriptivos = prov_descriptivos())
-  l <- c(l, proveedores_scat())
+  l <- c(l, proveedores_scat(), proveedores_arbol())
   Map(function(p, k) c(p, list(clave = k)), l, names(l))
 }
 

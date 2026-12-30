@@ -1,27 +1,29 @@
-# Guardar en los datos las puntuaciones y los conglomerados de la nube de puntos ----------------------
-# El paso del historial («scores») no recalcula la nube: guarda, para cada combinación de respuestas en las
+# Guardar en los datos las puntuaciones y los conglomerados de la nube de puntos (o los segmentos del árbol) --
+# El paso del historial («scores») no recalcula el análisis: guarda, para cada combinación de respuestas en las
 # variables activas, su puntuación y su grupo. Con las mismas respuestas todos los métodos dan el mismo valor,
 # así que no depende del orden de las filas y los valores no cambian solos.
 # list(op = "scores", by = activas, requiere = pasivas y peso, claves = combinaciones,
-#      vars = list(list(to, label, grupo = grupo de variables, valores, niveles = solo en los conglomerados)))
+#      vars = list(list(to, label, grupo = grupo de variables, valores, niveles = solo en conglomerados y segmentos)),
+#      origen = "arbol" en los segmentos, perdidos = TRUE si en el árbol los perdidos son una categoría)
 
 # Una clave por caso con sus respuestas en `by`; NA si al caso le falta algo de `by` o de `requiere`
-clave_casos <- function(d, by, requiere = NULL) {
+clave_casos <- function(d, by, requiere = NULL, perdidos = FALSE) {
   k <- do.call(paste, c(lapply(unname(as.list(d[by])), as.character), sep = "\u001f"))
-  k[!stats::complete.cases(d[c(by, requiere)])] <- NA
+  completas <- c(if (!perdidos) by, requiere)          # con `perdidos`, a `by` le puede faltar algo
+  if (length(completas)) k[!stats::complete.cases(d[completas])] <- NA
   k
 }
 
 aplicar_puntuaciones <- function(d, s) {
   by <- as.character(unlist(s$by)); requiere <- as.character(unlist(s$requiere))
   for (v in c(by, requiere)) need_var(d, v)
-  i <- match(clave_casos(d, by, requiere), as.character(unlist(s$claves)))
+  i <- match(clave_casos(d, by, requiere, isTRUE(s$perdidos)), as.character(unlist(s$claves)))
   grupos <- vgroups(d)
   for (nv in s$vars) {
     valid_new_name(d, nv$to)
     x <- unlist(nv$valores)[i]
     niveles <- as.character(unlist(nv$niveles))
-    if (length(niveles)) x <- factor(niveles[x], levels = niveles)
+    if (length(niveles)) x <- factor(niveles[x], levels = niveles, ordered = isTRUE(nv$ordenada))
     attr(x, "label") <- nv$label
     d[[nv$to]] <- x
     g <- nv$grupo
@@ -34,22 +36,31 @@ aplicar_puntuaciones <- function(d, s) {
 codigo_puntuaciones <- function(s) {
   by <- as.character(unlist(s$by)); todas <- unique(c(by, as.character(unlist(s$requiere))))
   largo <- function(x) paste(deparse(x), collapse = "\n  ")
-  c("# Puntuaciones y conglomerados de la nube de puntos: a cada combinación de respuestas, su valor",
+  completas <- if (isTRUE(s$perdidos)) as.character(unlist(s$requiere)) else todas
+  c(if (identical(s$origen, "arbol")) "# Árbol de segmentación: a cada combinación de respuestas, lo de su nodo final"
+    else "# Puntuaciones y conglomerados de la nube de puntos: a cada combinación de respuestas, su valor",
     paste0("clave <- do.call(paste, c(lapply(unname(as.list(datos[", qv(by), "])), as.character), sep = \"\\037\"))"),
-    paste0("clave[!stats::complete.cases(datos[", qv(todas), "])] <- NA"),
+    if (length(completas)) paste0("clave[!stats::complete.cases(datos[", qv(completas), "])] <- NA"),
     paste0("claves <- ", largo(as.character(unlist(s$claves)))),
     unlist(lapply(s$vars, function(nv) {
       niveles <- as.character(unlist(nv$niveles))
       c(paste0(col(nv$to), " <- ", largo(unname(unlist(nv$valores))), "[match(clave, claves)]"),
-        if (length(niveles)) paste0(col(nv$to), " <- factor(", qv(niveles), "[", col(nv$to), "], levels = ", qv(niveles), ")"),
+        if (length(niveles)) paste0(col(nv$to), " <- factor(", qv(niveles), "[", col(nv$to), "], levels = ", qv(niveles),
+                                    if (isTRUE(nv$ordenada)) ", ordered = TRUE", ")"),
         paste0("attr(", col(nv$to), ", \"label\") <- ", q(nv$label)))
     })))
 }
 
-# Lo que se puede guardar de una nube: data.frame(id, clase, nombre propuesto, etiqueta, marcado)
+# Lo que se puede guardar de una nube (o de un árbol): data.frame(id, clase, nombre propuesto, etiqueta, marcado)
 puntuaciones_opciones <- function(d, net, spec) {
   fila <- function(id, clase, nombre, etiqueta, marcado)
     data.frame(id = id, clase = clase, nombre = nombre, etiqueta = etiqueta, marcado = marcado, stringsAsFactors = FALSE)
+  if (es_arbol(net)) {
+    libre <- function(x) { while (x %in% names(d)) x <- paste0(x, "_2"); x }
+    return(rbind(
+      fila("segmento", "segmento", libre("segmento"), paste0(t_("Segmentos"), ": ", var_label(d, spec$dep)), TRUE),
+      fila("prediccion", "prediccion", libre("prediccion"), paste0(t_("Predicción"), ": ", var_label(d, spec$dep)), FALSE)))
+  }
   l <- attr(net, "loadings")
   if (is.null(l)) return(NULL)
   pca <- identical(l$type, "pca")
@@ -104,10 +115,11 @@ renumerar <- function(todos, visto, en) {
 # Calcula con todos los casos lo elegido (`elegidas`: filas de puntuaciones_opciones() con el nombre final) y
 # devuelve el paso del historial.
 paso_puntuaciones <- function(d, net, spec, elegidas) {
-  if (!NROW(elegidas)) stop(t_("Marca al menos una puntuación o un grupo."))
+  if (!NROW(elegidas)) stop(if (es_arbol(net)) t_("Marca al menos una variable.") else t_("Marca al menos una puntuación o un grupo."))
   nombres <- trimws(elegidas$nombre)
   for (k in seq_along(nombres)) valid_new_name(d, nombres[k])
   if (anyDuplicated(nombres)) stop(t_("Hay nombres repetidos."))
+  if (es_arbol(net)) { elegidas$nombre <- nombres; return(paso_arbol(d, net, spec, elegidas)) }
   activas <- as.character(spec$vars)
   requiere <- unique(c(scat_pasivas(spec), if (length(spec$weight) && nzchar(spec$weight)) spec$weight))
   base <- spec
@@ -157,4 +169,44 @@ paso_puntuaciones <- function(d, net, spec, elegidas) {
                  valores = unname(x[una]), niveles = niveles))
   })
   list(op = "scores", by = activas, requiere = requiere, claves = claves[una], vars = vars)
+}
+
+# Lo que se guarda de un árbol (`elegidas`, como en paso_puntuaciones()):
+#   segmentos  variable nominal con un valor por nodo final, en el orden de sus números en el dibujo y rotulado
+#              con las categorías que lo definen
+#   predicción la media del nodo (AID) o su categoría más frecuente (CHAID, con el orden de la explicada)
+# Basta con las variables que dividen algún nodo.
+paso_arbol <- function(d, net, spec, elegidas) {
+  a <- attr(net, "arbol")
+  vars <- setdiff(as.character(spec$vars), spec$dep)
+  # mchaid ordena las explicativas a su manera y las rotula con la etiqueta: se buscan por ese rótulo
+  rotulos <- make.unique(unname(vapply(c(spec$dep, vars), function(v) var_label(d, v), "")), sep = " ")[-1]
+  dividen <- unique(unlist(lapply(net$paths, function(p) vapply(p, function(x) as.integer(x$v), 0L))))
+  usadas <- vars[sort(match(names(net$predictors)[dividen], rotulos))]
+  perdidos <- isTRUE(spec$missing)
+  # con quién entra en el árbol: con dato en la variable explicada (y peso) y, sin la casilla, en todas
+  requiere <- unique(c(spec$dep, if (length(spec$weight) && nzchar(spec$weight)) spec$weight,
+                       if (!perdidos) setdiff(vars, usadas)))
+  claves <- clave_casos(d, usadas, requiere, perdidos)[a$filas]
+  una <- !duplicated(claves) & !is.na(claves)
+  nueva <- function(k) {
+    if (elegidas$clase[k] == "segmento") {
+      grupo <- t_("Segmentos")
+      valores <- match(seq_along(a$numeros), order(a$numeros))[net$node]
+      niveles <- a$defs[order(a$numeros)]
+      ordenada <- NULL
+    } else {
+      grupo <- t_("Predicciones")
+      if (a$metodo == "AID") {
+        valores <- unname(net$nodes[net$node, "mean"]); niveles <- ordenada <- NULL
+      } else {
+        valores <- unname(apply(net$freq, 1, which.max))[net$node]
+        niveles <- colnames(net$freq); ordenada <- if (isTRUE(a$ordenada)) TRUE
+      }
+    }
+    compact(list(to = elegidas$nombre[k], label = elegidas$etiqueta[k], grupo = grupo,
+                 valores = unname(valores[una]), niveles = niveles, ordenada = ordenada))
+  }
+  list(op = "scores", origen = "arbol", perdidos = perdidos, by = usadas, requiere = requiere, claves = claves[una],
+       vars = lapply(seq_len(nrow(elegidas)), nueva))
 }

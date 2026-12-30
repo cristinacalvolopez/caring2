@@ -167,6 +167,35 @@ mod_redes_server <- function(id, ctx) {
             p(class = "c-hint", style = "margin-top:-8px",
               t_("No intervienen en los ejes: se describen sobre ellos (se ven al pulsar cada punto). Pueden ser categóricas o numéricas. Se excluyen los casos con datos perdidos en cualquiera de ellas.")))
         },
+        arbol = tagList(
+          selectInput(ns("a_dep"), t_("Variable que quieres explicar"), c(stats::setNames("", t_("Elige una…")), cats, nums),
+                      selected = sel_keep("a_dep", c(cats, nums), "")),
+          multi(c(cats, nums), t_("Variables explicativas"),
+                t_("Categóricas o numéricas. Las numéricas con muchos valores se cortan en cinco tramos.")),
+          div(class = "row g-2",
+            div(class = "col-6", numericInput(ns("a_minsplit"), t_("Casos para dividir"), value = keep("a_minsplit", NA), min = 2, step = 10)),
+            div(class = "col-6", numericInput(ns("a_minnode"), t_("Casos por nodo"), value = keep("a_minnode", NA), min = 1, step = 10))),
+          p(class = "c-hint", style = "margin-top:-8px",
+            t_("Vacías: 200 para dividir un nodo y 100 en cada nodo nuevo; con menos de 500 casos, 100 y 50.")),
+          div(class = "row g-2",
+            div(class = "col-6", numericInput(ns("a_merge"), t_("Para fusionar"), value = keep("a_merge", 0.95), min = 0.001, max = 0.999, step = 0.01)),
+            div(class = "col-6", numericInput(ns("a_split"), t_("Para dividir"), value = keep("a_split", 0.05), min = 0.001, max = 0.999, step = 0.01))),
+          p(class = "c-hint", style = "margin-top:-8px",
+            t_("Criterios de significación. Con 0,95 se fusionan dos categorías si su diferencia tiene p mayor que 0,05; con 0,05 se divide un nodo si la p ajustada es menor.")),
+          numericInput(ns("a_depth"), t_("Profundidad máxima"), value = keep("a_depth", NA), min = 1, step = 1),
+          p(class = "c-hint", style = "margin-top:-8px",
+            t_("Vacía: sin límite si la variable es categórica y tres niveles si es numérica.")),
+          checkboxInput(ns("a_missing"), t_("Los valores perdidos de las explicativas son una categoría más"), value = keep("a_missing", FALSE)),
+          bslib::accordion(open = FALSE, class = "mb-3",
+            bslib::accordion_panel(t_("Opciones avanzadas"),
+              selectizeInput(ns("a_force"), t_("Forzar las primeras divisiones (opcional)"),
+                             choices = isolate(elegidas_para_forzar()), selected = isolate(input$a_force), multiple = TRUE,
+                             options = opciones_ordenadas(t_("Variables explicativas, en orden…"))),
+              p(class = "c-hint", style = "margin-top:-8px",
+                t_("La primera divide el primer nivel del árbol, la segunda el segundo, aunque no sean las que más separan.")),
+              checkboxInput(ns("a_exhaust"), t_("Búsqueda exhaustiva de fusiones"), value = keep("a_exhaust", FALSE)),
+              p(class = "c-hint", style = "margin-top:-8px",
+                t_("Sigue juntando categorías hasta dejar dos y se queda con la mejor agrupación; no usa el criterio para fusionar."))))),
         regresion = tagList(
           selectizeInput(ns("dep"), t_("Variables que quieres explicar"),
                          choices = elegidas_primero(c(cats, nums), isolate(input$dep)), multiple = TRUE,
@@ -194,6 +223,18 @@ mod_redes_server <- function(id, ctx) {
                 t_("Sus categorías aparecen como nodos de otro color, para ver qué opciones marcan más unos grupos que otros. Una variable numérica se puede agrupar antes en tramos en Datos."))))
         }
       )
+    })
+
+    # Árbol: solo se pueden forzar las variables explicativas elegidas
+    elegidas_para_forzar <- function() {
+      d <- data()
+      v <- intersect(setdiff(input$vars, input$a_dep), names(d))
+      if (length(v)) labelled_choices(d, v) else character()
+    }
+    observeEvent(list(input$vars, input$a_dep), {
+      if (!identical(input$type, "arbol")) return()
+      ch <- elegidas_para_forzar()
+      updateSelectizeInput(session, "a_force", choices = ch, selected = intersect(isolate(input$a_force), ch))
     })
 
     # Constructor del modelo de ecuaciones estructurales: añade líneas al texto del modelo
@@ -363,6 +404,7 @@ mod_redes_server <- function(id, ctx) {
     # «Opciones gráficas», debajo de la ponderación y encima de «Opciones de texto»
     output$graph_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
+      if (identical(input$type, "arbol")) return(opciones_arbol())
       # Nube de puntos: cómo se ve el gráfico y cuántos puntos tiene
       if ("biplot" %in% o) bslib::accordion(open = FALSE, class = "mb-3",
         bslib::accordion_panel(t_("Opciones gráficas"),
@@ -380,6 +422,55 @@ mod_redes_server <- function(id, ctx) {
           numericInput(ns("maxn"), t_("Máximo de puntos a representar"), value = keep("maxn", 2000), min = 1, step = 500),
           p(class = "c-hint", style = "margin-top:-8px",
             t_("Si hay más casos, se dibuja una muestra al azar de este tamaño. Súbelo para verlos todos (con muchos miles de puntos, el gráfico irá más lento)."))))
+    })
+
+    # Modalidades del dibujo del árbol: dependen de si la variable explicada es numérica u ordinal
+    opciones_arbol <- function() {
+      d <- data()
+      y <- if (isTRUE(input$a_dep %in% names(d))) d[[input$a_dep]]
+      metodo <- if (is.numeric(y) || is.logical(y)) "AID" else "CHAID"
+      nodos <- arbol_nodos(metodo, is.ordered(y))
+      np <- isolate(input$a_nodeplot) %||% ""
+      bslib::accordion(open = FALSE, class = "mb-3",
+        bslib::accordion_panel(t_("Opciones gráficas"),
+          radioButtons(ns("a_treestyle"), t_("Estilo del árbol"), t_n(arbol_estilos), inline = TRUE,
+                       selected = keep("a_treestyle", "boxes")),
+          conditionalPanel("input.a_treestyle != 'classic'", ns = ns,
+            if (length(nodos) > 1) selectInput(ns("a_nodeplot"), t_("Qué se dibuja en cada nodo"), t_n(nodos),
+                                               selected = if (np %in% nodos) np else nodos[[1]])
+            else p(class = "c-hint", t_("Cada nodo lleva una barra de porcentajes. El diagrama de caja necesita una variable explicada ordinal o numérica.")),
+            if (length(nodos) > 1) tagList(
+              conditionalPanel("input.a_nodeplot != 'bar'", ns = ns,
+                selectInput(ns("a_whisker"), t_("Bigotes"), t_n(arbol_bigotes), selected = keep("a_whisker", "p5"))),
+              conditionalPanel(if (metodo == "AID") "true" else "input.a_nodeplot == 'box'", ns = ns,
+                checkboxInput(ns("a_shade"), t_("Color más intenso cuanto más se aleja del total"), value = keep("a_shade", TRUE)))))))
+    }
+
+    # Cambiar el dibujo no recalcula el árbol: se vuelve a dibujar el que hay
+    observeEvent(list(input$a_treestyle, input$a_nodeplot, input$a_whisker, input$a_shade), {
+      net <- current$net
+      if (!es_arbol(net) || !identical(input$a_dep, current$spec$dep)) return()
+      s <- current$spec
+      s[c("treestyle", "nodeplot", "whisker", "shade")] <- NULL
+      s <- c(s, compact(list(treestyle = input$a_treestyle, nodeplot = input$a_nodeplot,
+                             whisker = input$a_whisker, shade = input$a_shade)))
+      g <- arbol_grafico(s, attr(net, "arbol")$metodo, attr(net, "arbol")$ordenada)
+      if (identical(g, attr(net, "arbol")$grafico)) return()
+      attr(net, "arbol")$grafico <- g
+      f <- tempfile(fileext = ".html")
+      res <- tryCatch({ net_render_html(net, f); TRUE }, error = function(e) e)
+      if (inherits(res, "error")) return(showNotification(error_es(res), type = "error"))
+      unlink(current$html)
+      current$net <- net; current$spec <- s; current$html <- f
+    }, ignoreInit = TRUE)
+
+    # Árbol: gráfico interactivo o fijo (plot() de mchaid), con un botón para pasar de uno a otro
+    arbol_fijo <- reactiveVal(FALSE)
+    observeEvent(input$ver_fijo, arbol_fijo(!arbol_fijo()))
+    fijo <- reactive(arbol_fijo() && identical(current$spec$type, "arbol"))
+    imagen_arbol <- reactive({
+      req(fijo())
+      arbol_png(current$net, tempfile(fileext = ".png"))
     })
 
     # «Colorear por»: los grupos o alguna de las variables del análisis
@@ -425,7 +516,7 @@ mod_redes_server <- function(id, ctx) {
     output$adv_opts <- renderUI({
       o <- net_options(input$type %||% "factorial")
       tagList(
-        sliderInput(ns("cex"), t_("Tamaño del texto"), min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
+        if (!identical(input$type, "arbol")) sliderInput(ns("cex"), t_("Tamaño del texto"), min = 0.6, max = 2, value = keep("cex", 1), step = 0.1),
         if ("labels" %in% o) {
           # en las redes de variables solo hay dos maneras (la etiqueta o el nombre de la variable) y en Respuesta
           # múltiple cuatro (con o sin el conjunto), con la etiqueta por defecto
@@ -444,7 +535,13 @@ mod_redes_server <- function(id, ctx) {
       t <- input$type %||% "factorial"
       o <- net_options(t)
       val <- function(k, v) if (k %in% o) v
-      compact(list(type = t, vars = input$vars, dep = if (t == "regresion") input$dep,
+      compact(list(type = t, vars = input$vars, dep = if (t == "regresion") input$dep else if (t == "arbol") input$a_dep,
+           minsplit = if (t == "arbol") arbol_numero(input$a_minsplit), minnode = if (t == "arbol") arbol_numero(input$a_minnode),
+           depth = if (t == "arbol") arbol_numero(input$a_depth),
+           mergalpha = if (t == "arbol") arbol_alfa(input$a_merge), spltalpha = if (t == "arbol") arbol_alfa(input$a_split),
+           forcevars = if (t == "arbol") intersect(input$a_force, input$vars), exhaust = if (t == "arbol" && isTRUE(input$a_exhaust)) TRUE,
+           treestyle = if (t == "arbol") input$a_treestyle, nodeplot = if (t == "arbol") input$a_nodeplot,
+           whisker = if (t == "arbol") input$a_whisker, shade = if (t == "arbol") input$a_shade, missing = if (t == "arbol") isTRUE(input$a_missing),
            ftype = if (t == "factorial") input$f_type,
            passive = if (t == "factorial") setdiff(input$passive, input$vars),
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
@@ -485,12 +582,16 @@ mod_redes_server <- function(id, ctx) {
            order = if ("order" %in% o) as.integer(input$order %||% 2)))
     })
 
+    observeEvent(input$type, {
+      updateActionButton(session, "go", label = if (identical(input$type, "arbol")) t_("Crear árbol") else t_("Crear red"))
+    })
+
     observeEvent(input$go, {
       s <- spec()
       d <- data()
       if (!nzchar(s$title %||% "")) { s$title <- default_net_title(d, s); s$auto_title <- TRUE }
       current$error <- NULL
-      res <- withProgress(message = t_("Calculando la red…"), value = 0.3, tryCatch({
+      res <- withProgress(message = if (identical(s$type, "arbol")) t_("Calculando el árbol…") else t_("Calculando la red…"), value = 0.3, tryCatch({
         net <- suppressWarnings(net_build(d, s))
         incProgress(0.4, message = t_("Dibujando…"))
         f <- tempfile(fileext = ".html")
@@ -524,8 +625,9 @@ mod_redes_server <- function(id, ctx) {
                  t_("entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. "),
                  t_("Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos».")))
       }
+      if (identical(s$type, "arbol")) s$metodo <- attr(res$net, "arbol")$metodo   # decide las columnas de sus tablas
       current$net <- res$net; current$html <- res$html; current$spec <- s; current$title <- s$title
-      current$datos <- if (identical(s$type, "factorial")) columnas_nube(d, s)
+      current$datos <- if (s$type %in% c("factorial", "arbol")) columnas_nube(d, s)
       copia <- save_html_copy(res$html, s$title)
       if (!is.null(copia)) showNotification(paste(t_("Red guardada también en"), file.path(basename(dirname(copia)), basename(copia))),
                                             type = "message", duration = 4)
@@ -535,6 +637,11 @@ mod_redes_server <- function(id, ctx) {
     output$net_info <- renderText({
       if (is.null(current$net)) return(t_("Elige el tipo de análisis y las variables, y pulsa «Crear red»."))
       sm <- net_summary(current$net)
+      if (current$spec$type == "arbol") {
+        a <- attr(current$net, "arbol")
+        return(paste0(a$metodo, " · ", fmt_int(a$n), t_(" casos"), " · ", a$nodos, t_(" nodos finales"), " · ",
+                      t_("mínimos: %s para dividir y %s por nodo", a$minsplit, a$minnode)))
+      }
       if (current$spec$type == "factorial") {
         nc <- attr(current$net, "nodoCaso")
         return(paste0(t_("Nube de puntos (factorial) · "), fmt_int(sm$nodes), t_(" puntos"),
@@ -558,21 +665,30 @@ mod_redes_server <- function(id, ctx) {
       req(current$html)
       div(class = "d-flex flex-wrap gap-2",
         actionButton(ns("about"), t_("Sobre tus datos"), class = "btn-light-c c-about-btn"),
-        actionButton(ns("fullscreen"), t_("Pantalla completa"), class = "btn-light-c"),
-        downloadButton(ns("dl_html"), t_("Descargar HTML"), class = "btn-light-c", icon = NULL),
+        if (identical(current$spec$type, "arbol")) actionButton(ns("ver_fijo"),
+          if (fijo()) t_("Ver gráfico interactivo") else t_("Ver gráfico fijo"), class = "btn-light-c"),
+        if (!fijo()) actionButton(ns("fullscreen"), t_("Pantalla completa"), class = "btn-light-c"),
+        if (fijo()) downloadButton(ns("dl_png"), t_("Descargar imagen"), class = "btn-light-c", icon = NULL)
+        else downloadButton(ns("dl_html"), t_("Descargar HTML"), class = "btn-light-c", icon = NULL),
         actionButton(ns("show_code"), t_("Código R"), class = "btn-light-c"),
-        if (identical(current$spec$type, "factorial") && ctx$can_edit())
+        if (isTRUE(current$spec$type %in% c("factorial", "arbol")) && ctx$can_edit())
           actionButton(ns("guardar"), t_("Guardar en los datos…"), class = "btn-light-c"),
         actionButton(ns("add"), t_("+ Añadir al informe"), class = "btn-primary"))
     })
 
     output$net_view <- renderUI({
       if (!is.null(current$error)) {
-        return(div(class = "c-empty", tags$h3(t_("No se ha podido crear la red")), div(class = "c-msg-error", current$error)))
+        return(div(class = "c-empty", tags$h3(if (identical(input$type, "arbol")) t_("No se ha podido crear el árbol") else t_("No se ha podido crear la red")), div(class = "c-msg-error", current$error)))
       }
       if (is.null(current$html)) {
         return(div(class = "c-empty", HTML(as.character(net_placeholder_svg())),
                    p(t_("Aquí aparecerá la red interactiva."))))
+      }
+      if (fijo()) {
+        png <- imagen_arbol()
+        if (is.null(png)) return(div(class = "c-empty", p(t_("No se ha podido dibujar el gráfico fijo."))))
+        return(div(style = "overflow:auto; padding:12px; text-align:center",
+                   tags$img(src = data_uri(png, "image/png"), alt = current$title, style = "max-width:100%; height:auto")))
       }
       html <- paste(readLines(current$html, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
       # aislado de la aplicación (sin allow-same-origin): el HTML de la red no puede leer nada de la página que lo contiene
@@ -685,27 +801,39 @@ mod_redes_server <- function(id, ctx) {
     })
 
     # Guardar en los datos las puntuaciones y los conglomerados de la nube que se está viendo
-    columnas_nube <- function(d, s) as.data.frame(d)[intersect(unique(c(s$vars, scat_pasivas(s), s$weight)), names(d))]
+    columnas_nube <- function(d, s) as.data.frame(d)[intersect(unique(c(if (s$type == "arbol") s$dep, s$vars, scat_pasivas(s), s$weight)), names(d))]
     opciones_guardar <- reactiveVal(NULL)
     observeEvent(input$guardar, {
       req(current$net)
       d <- data()
       # si las variables de la nube han cambiado desde que se creó, lo guardado no sería lo que se ve
       if (!identical(columnas_nube(d, current$spec), current$datos))
-        return(showNotification(t_("Los datos han cambiado desde que se creó la nube: pulsa «Crear red» otra vez."), type = "warning"))
+        return(showNotification(if (identical(current$spec$type, "arbol")) t_("Los datos han cambiado desde que se creó el árbol: pulsa «Crear árbol» otra vez.")
+                                else t_("Los datos han cambiado desde que se creó la nube: pulsa «Crear red» otra vez."), type = "warning"))
       o <- puntuaciones_opciones(d, current$net, current$spec)
       req(o)
       opciones_guardar(o)
       filas <- function(clases) lapply(which(o$clase %in% clases), function(k) div(class = "row g-2 align-items-center",
         div(class = "col-7", checkboxInput(ns(paste0("gu_si_", k)), o$etiqueta[k], value = o$marcado[k])),
         div(class = "col-5", textInput(ns(paste0("gu_nom_", k)), NULL, value = o$nombre[k], width = "100%"))))
+      pie <- tagList(modalButton(t_("Cancelar")), actionButton(ns("guardar_ok"), t_("Guardar"), class = "btn-primary"))
+      if (es_arbol(current$net)) return(showModal(modalDialog(title = t_("Guardar en los datos"), size = "l", easyClose = TRUE,
+        p(class = "c-hint", t_("Cada marca crea una variable, con el nombre de la derecha. Sirven en Tablas y en Análisis, y el paso se puede quitar del historial.")),
+        tags$h3(style = "font-size:15px", t_("Segmentos")), filas("segmento"),
+        p(class = "c-hint", t_("Variable nominal: cada valor es un nodo final del árbol, descrito por las categorías que lo definen.")),
+        tags$h3(style = "font-size:15px", t_("Predicciones")), filas("prediccion"),
+        p(class = "c-hint", if (attr(current$net, "arbol")$metodo == "AID") t_("A cada caso, la media de su nodo.")
+                            else t_("A cada caso, la categoría más frecuente de su nodo.")),
+        p(class = "c-hint", paste0(t_("Se calculan con los casos del análisis."),
+                                   " ", t_("Si luego añades casos con respuestas que aún no había, quedarán sin valor."))),
+        footer = pie)))
       showModal(modalDialog(title = t_("Guardar en los datos"), size = "l", easyClose = TRUE,
         p(class = "c-hint", t_("Cada marca crea una variable, con el nombre de la derecha. Sirven en Tablas y en Análisis, y el paso se puede quitar del historial.")),
         tags$h3(style = "font-size:15px", t_("Puntuaciones")), filas(c("factor", "rotado")),
         if (any(o$clase == "grupo")) tagList(tags$h3(style = "font-size:15px", t_("Conglomerados")), filas("grupo")),
         p(class = "c-hint", paste0(t_("Se calculan con todos los casos del análisis. Se agrupan en «Puntuaciones» y «Conglomerados»."),
                                    " ", t_("Si luego añades casos con respuestas que aún no había, quedarán sin valor."))),
-        footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("guardar_ok"), t_("Guardar"), class = "btn-primary"))))
+        footer = pie))
     })
     observeEvent(input$guardar_ok, {
       o <- opciones_guardar()
@@ -718,7 +846,8 @@ mod_redes_server <- function(id, ctx) {
       if (inherits(paso, "error")) return(showNotification(error_es(paso), type = "error"))
       if (!ctx$add_step(paso)) return()
       removeModal()
-      showNotification(t_("Guardadas %s variables. Están en Datos, en los grupos «Puntuaciones» y «Conglomerados».", length(paso$vars)),
+      showNotification(if (identical(paso$origen, "arbol")) t_("Guardado en Datos: %s.", paste(vapply(paso$vars, function(v) paste0("«", v$to, "» (", v$grupo, ")"), ""), collapse = ", "))
+                       else t_("Guardadas %s variables. Están en Datos, en los grupos «Puntuaciones» y «Conglomerados».", length(paso$vars)),
                        type = "message", duration = 8)
     })
 
@@ -739,9 +868,14 @@ mod_redes_server <- function(id, ctx) {
       content = function(file) file.copy(current$html, file)
     )
 
+    output$dl_png <- downloadHandler(
+      filename = function() paste0(safe_filename(current$title), ".png"),
+      content = function(file) file.copy(imagen_arbol(), file)
+    )
+
     observeEvent(input$show_code, {
       req(current$spec)
-      showModal(modal_codigo(session$ns, t_("Código R de esta red"),
+      showModal(modal_codigo(session$ns, if (identical(current$spec$type, "arbol")) t_("Código R de este árbol") else t_("Código R de esta red"),
         t_("Para reproducirla, ejecuta primero el script de preparación de datos (botón «Código R» de la barra del proyecto)."),
         caring = net_code_caring(current$spec, data()), nativo = net_code(current$spec, data(), current$net)))
     })
@@ -772,6 +906,7 @@ default_net_title <- function(d, s) {
   base <- t_(net_types[[s$type]]$titulo)
   if (s$type == "evolucion") return(paste(base, "·", if (length(s$name) && s$name %in% names(d)) var_label(d, s$name) else ""))
   if (s$type == "trayectorias") return(base)
+  if (s$type == "arbol") return(paste(base, "·", if (length(s$dep) && s$dep %in% names(d)) var_label(d, s$dep) else ""))
   if (s$type == "regresion" && length(s$dep) && any(nzchar(s$dep))) return(paste(base, "·", paste(vapply(s$dep, function(v) var_label(d, v), ""), collapse = ", ")))
   vars <- s$vars
   nombre <- function(v) if (startsWith(v, "mr:")) mr_label(mrsets(d)[[sub("^mr:", "", v)]] %||% list(name = v)) else var_label(d, v)

@@ -10,7 +10,7 @@
 #     Rscript -e 'options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/noble/latest"))' ...
 # (ver LEEME_ADMINISTRADOR.md en la carpeta de entrega).
 #
-# rD3plot y netCoin se instalan desde GitHub (github.com/Modesto-Escobar), que va por
+# rD3plot, netCoin y mchaid se instalan desde GitHub (github.com/Modesto-Escobar), que va por
 # delante de CRAN, y se actualizan cada vez que se ejecuta este script (también al
 # arrancar con iniciar.R) si allí hay una versión más nueva. Sin conexión se sigue
 # con la instalada.
@@ -102,6 +102,7 @@ github_version <- function(repo) {
 # Si no hay ninguna versión instalada y GitHub falla, se usa la de CRAN (desde el código
 # fuente: los dos son solo R y así no se coge un compilado antiguo).
 desde_cran <- function(pkg) {
+  if (pkg == "mchaid") stop("No se ha podido instalar mchaid desde GitHub: comprueba la conexión.")
   message("Se instala ", pkg, " desde CRAN.")
   try(install.packages(pkg, repos = repos, type = "source"))
   if (!instalado(pkg)) stop("No se ha podido instalar ", pkg, ".")
@@ -129,6 +130,7 @@ desde_github <- function(repo) {
 }
 desde_github("Modesto-Escobar/rD3plot")
 desde_github("Modesto-Escobar/netCoin")
+desde_github("Modesto-Escobar/mchaid")          # árbol de segmentación (CHAID/AID); no está en CRAN
 
 if (is.null(chromote::find_chrome())) {
   message("Aviso: no se ha encontrado Google Chrome ni Chromium. caring2 funciona igual, ",

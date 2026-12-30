@@ -1234,10 +1234,44 @@ codigo_sem <- function(d, s, net) {
        despues = paste0("red$options$note <- ", r_valor(net$options$note)))
 }
 
+# Árbol de segmentación: se preparan los datos como arbol_build() y se llama a mchaid o maid
+codigo_arbol <- function(d, s, net) {
+  a <- attr(net, "arbol")
+  dep <- s$dep
+  vars <- setdiff(as.character(unlist(s$vars)), dep)
+  w <- if (nzchar(s$weight %||% "")) s$weight
+  nombres <- make.unique(unname(vapply(c(dep, vars), function(v) var_label(d, v), "")), sep = " ")
+  args <- a$args
+  fun <- if (a$metodo == "AID") "maid" else "mchaid"
+  dibujo <- compact(c(list(main = a$main, note = a$note, language = idioma()), a$grafico))
+  lista <- function(x) paste(names(x), vapply(x, r_valor, ""), sep = " = ", collapse = ", ")
+  paste(c(paste0("# Árbol de segmentación generado con caring2 (mchaid::", fun, ")"),
+    "# Ejecuta antes el script de preparación de datos, que deja `datos`.", "library(mchaid)", "",
+    paste0("dd <- as.data.frame(datos)[", r_texto(c(dep, vars)), "]"),
+    "for (v in names(dd)) if (is.character(dd[[v]])) dd[[v]] <- factor(dd[[v]])",
+    if (!is.null(w)) paste0("pesos <- as.numeric(", col(w), ")"),
+    paste0("ok <- !is.na(dd[[1]])", if (!is.null(w)) " & !is.na(pesos) & pesos > 0",
+           if (!isTRUE(s$missing)) " & complete.cases(dd)"),
+    "dd <- droplevels(dd[ok, , drop = FALSE])",
+    "# En el árbol se ven las etiquetas",
+    paste0("names(dd) <- ", r_texto(nombres)),
+    if (!is.null(w)) c("# mchaid toma los pesos como número de casos: se ajustan para que sumen los de la muestra",
+                       "dd$.peso <- pesos[ok] / mean(pesos[ok])"),
+    "", "set.seed(1)   # los empates se deshacen al azar",
+    paste0("arbol <- ", fun, "(`", nombres[1], "` ~ ", if (is.null(w)) "." else ". - .peso", ", data = dd, ",
+           if (!is.null(w)) "weights = .peso, ", lista(args), ")"),
+    "", paste0("plot(arbol, ", lista(dibujo), ")"),
+    paste0("tree_html(arbol, ", lista(dibujo), ")   # el interactivo, en el navegador"),
+    "", "summary(arbol, definitions = TRUE)",
+    if (a$metodo == "CHAID") "classification(arbol)",
+    if (is.null(w)) c("set.seed(1)", "importance(arbol, nrep = 20L)")), collapse = "\n")
+}
+
 # «Código R» de la red que se ve. `net` es la red ya calculada (si falta, se calcula).
 net_code <- function(s, d, net = NULL) {
   if (s$type == "multiple") return(codigo_incidencias(d, s))
   hecha <- function() net %||% suppressWarnings(net_build(d, s))
+  if (s$type == "arbol") return(codigo_arbol(d, s, hecha()))
   x <- switch(s$type,
     factorial = codigo_nube(d, s),
     regresion = codigo_regresion(d, s),
@@ -1262,10 +1296,11 @@ net_code_caring <- function(s, d) {
   esp <- s[setdiff(names(s), c("auto_title", "signif", "pmax"))]
   vacio <- function(x) !length(x) || (is.atomic(x) && all(is.na(x) | !nzchar(as.character(x))))
   esp <- esp[!vapply(esp, vacio, logical(1))]
-  if (s$type != "factorial") esp$pmax <- net_pmax(s)
+  if (!s$type %in% c("factorial", "arbol")) esp$pmax <- net_pmax(s)
+  esp$metodo <- NULL
   ids <- as.character(unlist(s$vars))
   conj <- sub("^mr:", "", ids[startsWith(ids, "mr:")])
-  paste(c(paste0("# ", if (s$type == "trayectorias") "Modelo" else "Red", " con caring2: la misma llamada que hace la aplicación"),
+  paste(c(paste0("# ", if (s$type == "trayectorias") "Modelo" else if (s$type == "arbol") "Árbol" else "Red", " con caring2: la misma llamada que hace la aplicación"),
     "# Ejecuta antes el script de preparación de datos, que deja `datos`.",
     if (length(conj)) c("", "# Los conjuntos de respuesta múltiple que se usan, anotados en los datos",
                         paste0("attr(datos, \"mrsets\") <- ", r_valor(mrsets(d)[conj]))),
@@ -1273,5 +1308,5 @@ net_code_caring <- function(s, d) {
     if (s$type == "factorial") "set.seed(1)   # con muestra, conglomerados o puntos separados hay azar",
     paste0("red <- caring2:::net_build(datos, list(\n  ",
            paste(names(esp), vapply(esp, r_valor, ""), sep = " = ", collapse = ",\n  "), "))"),
-    "plot(red)  # abre la red en el navegador"), collapse = "\n")
+    if (s$type == "arbol") "plot(red, language = \"es\")" else "plot(red)  # abre la red en el navegador"), collapse = "\n")
 }

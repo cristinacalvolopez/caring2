@@ -1,6 +1,6 @@
 Package: caring2
 Title: caring2: Coincidencias en Encuestas
-Version: 1.1.3
+Version: 1.1.4
 Authors@R: c(
     person("Cristina", "Calvo-López", role = c("aut", "cre"), email = "gas@usal.es",
            comment = c(ORCID = "0000-0001-5039-1263")),
@@ -36,6 +36,7 @@ Imports:
     readxl,
     data.table,
     netCoin (>= 2.1.52),
+    mchaid (>= 0.9.7),
     survey,
     magick,
     openxlsx,
@@ -73,5 +74,6 @@ Suggests:
     RPostgres
 Remotes:
     github::Modesto-Escobar/rD3plot,
-    github::Modesto-Escobar/netCoin
+    github::Modesto-Escobar/netCoin,
+    github::Modesto-Escobar/mchaid
 Config/testthat/edition: 3

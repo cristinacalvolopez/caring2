@@ -359,6 +359,7 @@ ex_valores_control <- function(spec, r) {
 explain_network <- function(d, spec, net) {
   if (is.null(net) || is.null(spec)) return(p(t_("Crea primero una red.")))
   t <- spec$type
+  if (identical(t, "arbol")) return(explain_arbol(d, spec, net))
   sm <- net_summary(net)
   pond <- if (length(spec$weight) && nzchar(spec$weight)) paste0(t_(" Los cálculos están ponderados por "), ex_var(d, spec$weight), ".") else ""
   vars <- spec$vars %||% character()

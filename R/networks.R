@@ -21,6 +21,10 @@ net_types <- list(
     titulo = "Correlaciones",
     desc = "Red entre variables numéricas (netCorr)",
     vars = "numéricas", min = 2),
+  arbol = list(
+    titulo = "Árbol de segmentación",
+    desc = "Qué variables separan mejor los valores de otra (CHAID o AID, paquete mchaid)",
+    vars = "una dependiente y varias explicativas", min = 1),
   regresion = list(
     titulo = "Regresión múltiple",
     desc = "Qué variables explican otra (glmCoin)",
@@ -327,6 +331,7 @@ scat_args <- function(d, spec, common) {
 #            axes, procrustes)
 net_build <- function(d, spec) {
   type <- spec$type
+  if (identical(type, "arbol")) return(arbol_build(d, spec))     # no es una red (R/arbol.R)
   vars <- spec$vars %||% character()
   if (type != "multiple") for (v in c(vars, spec$dep)) need_var(d, v)
   w <- if (length(spec$weight) && nzchar(spec$weight)) spec$weight else NULL
@@ -932,6 +937,7 @@ sem_fit_text <- function(fit) {
 }
 
 net_summary <- function(net) {
+  if (es_arbol(net)) return(list(nodes = attr(net, "arbol")$nodos, links = 0))
   if (inherits(net, "timeCoin")) return(list(nodes = nrow(net$periods), links = 0))
   n <- if (!is.null(net$nodes)) nrow(net$nodes) else NA
   l <- if (!is.null(net$links)) nrow(net$links) else 0
@@ -948,6 +954,7 @@ net_summary <- function(net) {
 
 # Genera la red como un único HTML autocontenido (sin archivos externos).
 net_render_html <- function(net, out_file) {
+  if (es_arbol(net)) return(arbol_render_html(net, out_file))
   tmp <- tempfile("red-")
   # netCoin abre la página en el navegador cuando R es interactivo: aquí solo se quiere el
   # archivo (la red se ve dentro de caring2; pantalla completa y descarga usan este HTML).
@@ -997,6 +1004,7 @@ inline_html <- function(dir) {
 # Genera el HTML interactivo y una imagen PNG sin controles. Devuelve las rutas.
 net_render <- function(net, html_file, png_file = NULL) {
   net_render_html(net, html_file)
+  if (es_arbol(net)) return(list(html = html_file, png = if (!is.null(png_file)) arbol_png(net, png_file)))
   png <- NULL
   if (!is.null(png_file)) {
     clean <- net

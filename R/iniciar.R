@@ -62,7 +62,7 @@ abrir_navegador <- function(u) {
 
 # Como en instalar.R, pero sin instalar nada que falte: eso ya lo hizo la instalación.
 # Sin conexión, o si algo falla, se sigue con la versión instalada.
-actualizar_github <- function(repos = c("Modesto-Escobar/rD3plot", "Modesto-Escobar/netCoin")) {
+actualizar_github <- function(repos = c("Modesto-Escobar/rD3plot", "Modesto-Escobar/netCoin", "Modesto-Escobar/mchaid")) {
   for (repo in repos) {
     pkg <- basename(repo)
     tryCatch({
