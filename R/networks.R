@@ -138,10 +138,17 @@ cor_metodos_spec <- function(spec) {
 }
 
 community_methods <- c(
-  "Ninguno" = "", "Louvain" = "louvain", "Fast greedy" = "fast_greedy",
+  "Ninguno" = "", "Louvain" = "louvain", "Leiden" = "leiden", "Fast greedy" = "fast_greedy",
   "Walktrap" = "walktrap", "Propagación de etiquetas" = "label_prop",
-  "Leiden" = "leiden_eigen", "Edge betweenness" = "edge_betweenness"
+  "Vector propio principal" = "leading_eigen", "Edge betweenness" = "edge_betweenness"
 )
+
+# El nombre con el que se ve un método en pantalla
+community_nombre <- function(m) {
+  # en los análisis guardados antes, el vector propio principal es «leiden_eigen»
+  n <- names(community_methods)[match(sub("^leiden_eigen$", "leading_eigen", m), community_methods)]
+  if (is.na(n)) m else t_(n)
+}
 
 # Métodos de conglomerados adicionales de la nube de puntos (se pueden marcar varios a la vez)
 cluster_methods <- c(
@@ -379,6 +386,7 @@ net_build <- function(d, spec) {
       args <- scat_args(d, spec, common)
       dd <- args$data
       net <- biplot_rotulado(do.call(netCoin::surScat, args), d, isTRUE(spec$biplot_fit))
+      net <- scat_comunidades(net, d, spec, args)
       if (identical(spec$overlap, "patterns")) attr(net, "nodoCaso") <- scat_nodo_de_caso(net, dd, args$variables, w)
       scat_colorear(net, spec$color)
     },

@@ -1126,18 +1126,25 @@ codigo_regresion <- function(d, s) {
 }
 
 # Nube de puntos: surScat con los mismos argumentos que usa la pantalla (scat_args)
-codigo_nube <- function(d, s) {
+codigo_nube <- function(d, s, net = NULL) {
   w <- if (nzchar(s$weight %||% "")) s$weight
   common <- r_comunes(s)
   args <- scat_args(d, s, common)
   columnas <- names(args$data)
-  args$data <- NULL
+  # Las comunidades que han salido en pantalla, con los mismos argumentos (com_args)
   despues <- character()
+  hechas <- Filter(function(m) length(columnas_de_metodo(names(net$nodes), m)) > 0, comunidades_pedidas(s))
+  if (length(hechas)) {
+    com <- com_args(d, s, args)
+    despues <- c("# Comunidades de casos: cada una añade una columna de grupos", vapply(hechas, function(m)
+      r_llamada("addCommunities", c(com, list(community = m)), c("red", paste0("datos[", r_texto(columnas), "]"))), ""))
+  }
+  args$data <- NULL
   if (length(s$color) && nzchar(s$color)) {          # «Colorear por»
-    despues <- if (startsWith(s$color, "g:")) {
+    despues <- c(despues, if (startsWith(s$color, "g:")) {
       m <- sub("^g:", "", s$color)
       paste0("red$options$nodeColor <- utils::tail(grep(\"^", if (m == "latent") "L[CP]A" else m, "\\\\(\", names(red$nodes), value = TRUE), 1)")
-    } else paste0("red$options$nodeColor <- ", r_texto(s$color), "   # color de los puntos")
+    } else paste0("red$options$nodeColor <- ", r_texto(s$color), "   # color de los puntos"))
   }
   if (length(args$biplot)) {
     largo <- 40                                        # como biplot_rotulado()
@@ -1273,7 +1280,7 @@ net_code <- function(s, d, net = NULL) {
   hecha <- function() net %||% suppressWarnings(net_build(d, s))
   if (s$type == "arbol") return(codigo_arbol(d, s, hecha()))
   x <- switch(s$type,
-    factorial = codigo_nube(d, s),
+    factorial = codigo_nube(d, s, if (length(comunidades_pedidas(s))) hecha()),
     regresion = codigo_regresion(d, s),
     evolucion = codigo_evolucion(d, s),
     trayectorias = codigo_sem(d, s, hecha()),

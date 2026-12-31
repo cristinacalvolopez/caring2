@@ -95,8 +95,16 @@ puntuaciones_opciones <- function(d, net, spec) {
   out
 }
 
-# Número de grupo de cada etiqueta («Grupo: 2», «Pam: 2»)
-numero_grupo <- function(x) as.integer(gsub("^.*\\D", "", as.character(x)))
+# Número de grupo de cada etiqueta («Grupo: 2», «Pam: 2»). El grupo residual de las comunidades
+# («Louvain: resto») va detrás del último numerado
+numero_grupo <- function(x) {
+  s <- as.character(x)
+  n <- suppressWarnings(as.integer(gsub("^.*\\D", "", s)))
+  resto <- es_grupo_resto(s)
+  if (any(resto)) n[resto] <- max(c(0L, suppressWarnings(as.integer(gsub("^.*\\D", "", c(s, levels(x)))))), na.rm = TRUE) + 1L
+  n
+}
+es_grupo_resto <- function(x) grepl(": (resto|rest|resta)$", x)
 
 # Con muestra dibujada, netCoin numera PAM y jerárquico según los casos de la muestra: se deja la numeración
 # que se vio. `todos`: el número de cada caso con todos; `visto`: el de los casos dibujados (posiciones `en`).
@@ -126,6 +134,7 @@ paso_puntuaciones <- function(d, net, spec, elegidas) {
   base$maxn <- nrow(d)
   base$biplot_act <- base$biplot_pas <- base$procrustes <- base$overlap <- NULL   # un punto por caso, sin mover
   base$passive <- scat_pasivas(spec)
+  base$comunidades <- NULL                                          # ver «grupo», abajo
   base$axes <- intersect(spec$axes, axes_rotations)
   nube <- function(s) suppressWarnings(suppressMessages(net_build(d, s)))
   todos <- nube(base)
@@ -157,11 +166,16 @@ paso_puntuaciones <- function(d, net, spec, elegidas) {
       grupo = {
         columna <- sub("^g:", "", id)
         visto <- numero_grupo(net$nodes[[columna]])
+        resto <- visto[es_grupo_resto(net$nodes[[columna]])]
         en <- match(id_nodo(net), casos)
         nc <- attr(net, "nodoCaso")                       # casos iguales juntos: cada caso, con el grupo de su punto
         if (!is.null(nc)) { visto <- visto[nc]; en <- match(names(nc), casos)[!is.na(visto)]; visto <- visto[!is.na(visto)] }
-        g <- renumerar(numero_grupo(todos$nodes[[columna]]), visto, en)
-        niveles <- paste(t_("Grupo"), seq_len(max(g)))
+        # Las comunidades cambian si se calculan con otros casos: se guardan las que se ven, y los casos cuyas
+        # respuestas no están entre los dibujados quedan sin grupo
+        g <- if (sub("\\(.*$", "", columna) %in% comunidad_metodos) visto[match(claves, claves[en])]
+             else renumerar(numero_grupo(todos$nodes[[columna]]), visto, en)
+        niveles <- paste(t_("Grupo"), seq_len(max(g, na.rm = TRUE)))
+        if (length(resto)) niveles[resto[1]] <- t_("Resto")
         g
       })
     compact(list(to = nombres[k], label = elegidas$etiqueta[k],

@@ -12,7 +12,11 @@ scat_vistas <- c("Factorial: varianza y contribuciones" = "factorial", "Grupos (
 scat_de_grupos <- c("scat_perfil", "scat_rasgos", "scat_cruce")
 
 # Nombre corto de un grupo («Hclust: 2» → «Grupo 2»)
-scat_grupo_corto <- function(x) sub("^(Grupo|Group|Pam|Hclust|Kmeans): *", "Grupo ", x, ignore.case = TRUE)
+scat_grupo_corto <- function(x) {
+  x <- sub(paste0("^(Grupo|Group|Pam|Hclust|Kmeans|", paste(comunidad_metodos, collapse = "|"), "): *"), "Grupo ", x, ignore.case = TRUE)
+  x[grepl("^Grupo (resto|rest|resta)$", x)] <- t_("Resto")
+  x
+}
 
 # Las soluciones factoriales de la red (la principal y las rotaciones): nombre del plano en netCoin,
 # columnas de las saturaciones que corresponden a sus dos ejes y rotación (NULL en la principal).
@@ -55,7 +59,8 @@ scat_agrupaciones <- function(net) {
   k <- sub("^0+", "", sub("^.*\\((.*)\\)$", "\\1", cols))
   metodo <- c(Grupos = t_("K-medias sobre los factores"), Groups = t_("K-medias sobre los factores"),
               kmeans = t_("K-medias sobre las variables"), pam = t_("PAM (k-medoides)"), hclust = t_("Jerárquico"),
-              LCA = t_("Clases latentes"), LPA = t_("Perfiles latentes"))
+              LCA = t_("Clases latentes"), LPA = t_("Perfiles latentes"),
+              stats::setNames(paste0(t_("Comunidades"), " (", t_(names(comunidad_metodos)), ")"), comunidad_metodos))
   nom <- ifelse(base %in% names(metodo), metodo[base], base)
   principal <- base %in% c("Grupos", "Groups")
   o <- c(rev(which(principal)), which(!principal))

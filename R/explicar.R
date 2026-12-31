@@ -374,7 +374,7 @@ explain_network <- function(d, spec, net) {
           else if (pm > 0.05) paste0(t_("; se dibujan con un criterio amplio (p < "), pmax_txt(pm), t_("), para ver también las relaciones débiles"))
           else paste0(t_("; solo se dibujan las <strong>estadísticamente significativas</strong> (p < "), pmax_txt(pm), ")")
   if (isTRUE(spec$bonferroni)) crit <- paste0(crit, t_(", con la <strong>corrección de Bonferroni</strong> (más exigente cuando hay muchas comparaciones)"))
-  comunidades <- if (nzchar(spec$community %||% "")) ex_p(t_("Las <strong>comunidades</strong> (método "), spec$community, t_(") agrupan los nodos más conectados entre sí; "),
+  comunidades <- if (nzchar(spec$community %||% "")) ex_p(t_("Las <strong>comunidades</strong> (método "), community_nombre(spec$community), t_(") agrupan los nodos más conectados entre sí; "),
                                                          t_("se pueden ver como zonas de color en la red."))
   filtro_grado <- if (isTRUE(as.numeric(spec$degree %||% 0) > 0)) ex_p(t_("Se ocultan los nodos con menos de "), spec$degree, t_(" enlaces."))
   minimo <- if (isTRUE(as.numeric(spec$min_freq %||% 0) > 0)) ex_p(t_("Solo entran las categorías con al menos "), spec$min_freq, t_(" casos."))
@@ -396,6 +396,7 @@ explain_network <- function(d, spec, net) {
                if ("latent" %in% spec$clusters) ex_p(if (identical(spec$ftype, "pca")) t_("Los <strong>perfiles latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus medias, y reparten a cada caso en el más probable.")
                                                      else t_("Las <strong>clases latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus probabilidades de respuesta, y reparten a cada caso en la más probable."),
                                                      t_(" Se estiman sin ponderación.")),
+               if (length(spec$comunidades)) ex_p(t_("Las <strong>comunidades</strong> de casos se forman uniendo cada caso con los que más se le parecen en las variables activas y agrupando los que quedan muy conectados entre sí. El número de grupos sale solo y los muy pequeños se juntan en «resto».")),
                if (isTRUE(spec$biplot_act) || isTRUE(spec$biplot_pas)) ex_p(t_("Las <strong>variables</strong> están dibujadas sobre el plano: cada categoría es un punto, situado en el centro de los casos que la tienen, "),
                                                                   t_("y cada variable numérica, una flecha que señala hacia dónde crece. Lo que queda cerca del centro informa poco.")),
                if (identical(spec$overlap, "patterns")) ex_p(t_("Los casos con las mismas respuestas están <strong>juntos en un punto</strong>: cuanto mayor, más casos.")),

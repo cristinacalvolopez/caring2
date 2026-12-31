@@ -345,15 +345,29 @@ mod_redes_server <- function(id, ctx) {
             if ("clusters" %in% o) tagList(
               checkboxGroupInput(ns("clusters"), t_("Otros métodos de conglomerados (opcional)"),
                 choices = t_n(cluster_methods), selected = keep("clusters", NULL)),
-              conditionalPanel("input.clusters && (input.clusters.indexOf('pam') >= 0 || input.clusters.indexOf('hclust') >= 0)", ns = ns,
-                checkboxInput(ns("force_clusters"), t_("Calcular PAM y jerárquico aunque haya más de 5000 casos (lento y con mucha memoria)"),
-                              value = keep("force_clusters", FALSE))),
               p(class = "c-hint", style = "margin-top:-8px",
                 t_("El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. "),
                 t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")),
               conditionalPanel("input.clusters && input.clusters.indexOf('latent') >= 0", ns = ns,
                 p(class = "c-hint", style = "margin-top:-8px",
-                  t_("Las clases latentes (con correspondencias) y los perfiles latentes (con factorial) se estiman sin ponderación. Necesitan bastantes variables y casos.")))))),
+                  t_("Las clases latentes (con correspondencias) y los perfiles latentes (con factorial) se estiman sin ponderación. Necesitan bastantes variables y casos.")))),
+            if ("clusters" %in% o) tagList(
+              checkboxGroupInput(ns("comunidades"), t_("Comunidades de casos (opcional)"), inline = TRUE,
+                choiceNames = as.list(unname(t_(names(comunidad_metodos)))), choiceValues = unname(comunidad_metodos),
+                selected = keep("comunidades", NULL)),
+              p(class = "c-hint", style = "margin-top:-8px",
+                t_("Se une cada caso con los que más se le parecen en las variables activas y se buscan los grupos muy conectados entre sí. Cada algoritmo marcado añade una columna de grupos; cuántos salen no se elige.")),
+              conditionalPanel("input.comunidades && input.comunidades.length", ns = ns,
+                selectInput(ns("com_medida"), t_("Cómo se mide el parecido"), t_n(com_medidas), selected = keep("com_medida", "cosine")),
+                conditionalPanel("input.com_medida != 'euclidean'", ns = ns,
+                  radioButtons(ns("com_enlace"), t_("Con qué casos se une cada caso"), t_n(com_enlaces), selected = keep("com_enlace", "min"))),
+                conditionalPanel("input.com_enlace != 'k' && input.com_medida != 'euclidean'", ns = ns,
+                  numericInput(ns("com_min"), t_("Parecido mínimo (de 0 a 1)"), value = keep("com_min", 0.3), min = 0, max = 1, step = 0.05)),
+                conditionalPanel("input.com_enlace == 'k' || input.com_medida == 'euclidean'", ns = ns,
+                  numericInput(ns("com_k"), t_("Número de vecinos (vacío = una décima parte)"), value = keep("com_k", NA), min = 1, step = 1)))),
+            if ("clusters" %in% o) conditionalPanel("(input.clusters && (input.clusters.indexOf('pam') >= 0 || input.clusters.indexOf('hclust') >= 0)) || (input.comunidades && input.comunidades.length)", ns = ns,
+              checkboxInput(ns("force_clusters"), t_("Calcular PAM, jerárquico y comunidades aunque haya más de 5000 casos (lento y con mucha memoria)"),
+                            value = keep("force_clusters", FALSE))))),
         # Todas las limitaciones de lo que se dibuja, juntas en un panel plegado y en este orden: primero las que
         # afectan a las relaciones (enlaces) y después las que afectan a los nodos (en la nube de puntos, los puntos).
         if (any(c(filtros_relaciones, filtros_nodos) %in% o)) {
@@ -479,9 +493,11 @@ mod_redes_server <- function(id, ctx) {
       vs <- unique(c(input$vars, input$passive, setdiff(c(input$xaxis, input$yaxis), c("1", "2"))))
       vs <- vs[vs %in% names(d)]
       metodos <- intersect(input$clusters, cluster_methods)
+      coms <- intersect(input$comunidades, comunidad_metodos)
       ch <- c(stats::setNames("", t_("Grupos (K-medias)")),
               stats::setNames(paste0("g:", metodos[metodos != ""]),
                               vapply(metodos, function(m) paste0(t_("Grupos de"), " ", t_(names(cluster_methods)[cluster_methods == m])), "")),
+              if (length(coms)) stats::setNames(paste0("g:", coms), paste0(t_("Comunidades"), " (", com_nombre(coms), ")")),
               if (length(vs)) labelled_choices(d, vs))
       sel <- isolate(input$color) %||% ""
       selectInput(ns("color"), t_("Colorear por"), ch, selected = if (sel %in% ch) sel else "")
@@ -565,10 +581,15 @@ mod_redes_server <- function(id, ctx) {
            biplot_fit = if ("biplot" %in% o) isTRUE(input$biplot_fit),
            overlap = if ("biplot" %in% o && isTRUE(input$overlap %in% c("jitter", "patterns"))) input$overlap,
            force_clusters = if ("clusters" %in% o && isTRUE(input$force_clusters)) TRUE,
+           comunidades = val("clusters", input$comunidades),
+           com_medida = if ("clusters" %in% o && length(input$comunidades) && isTRUE(input$com_medida != "cosine")) input$com_medida,
+           com_enlace = if ("clusters" %in% o && length(input$comunidades) && identical(input$com_enlace, "k")) "k",
+           com_min = if ("clusters" %in% o && length(input$comunidades)) input$com_min,
+           com_k = if ("clusters" %in% o && length(input$comunidades)) input$com_k,
            index = if ("nclusters" %in% o && isTRUE(input$index %in% c("silhouette", "bic")) && nclusters_auto(input$nclusters)) input$index,
            # solo lo que sigue estando: una variable del análisis o los grupos de un método marcado
            color = if (t == "factorial" && isTRUE(input$color %in% c(input$vars, input$passive, input$xaxis, input$yaxis,
-                                                                  paste0("g:", input$clusters)))) input$color,
+                                                                  paste0("g:", c(input$clusters, input$comunidades))))) input$color,
            axes = val("axes", c(input$axes, if (identical(input$f_type, "pca")) input$rot)),
            procrustes = if ("axes" %in% o && length(c(input$axes, input$rot)) && isTRUE(input$procrustes)) TRUE,
            align = if ("axes" %in% o && isTRUE(input$procrustes) && nzchar(input$align %||% "")) input$align,
@@ -610,6 +631,7 @@ mod_redes_server <- function(id, ctx) {
           paste0(t_("No se han calculado los planos: "), paste(t_(names(c(axes_methods, axes_rotations))[match(oa, c(axes_methods, axes_rotations))]), collapse = "; "),
                  t_(". NMF necesita datos sin valores negativos (no sirve con variables tipificadas ni con negativos); "),
                  t_("los demás pueden fallar si hay muy pocos casos o variables.")))
+        for (f in attr(res$net, "comunidadesFallos")) showNotification(paste0(t_("Comunidades: "), f), type = "warning", duration = 15)
         om <- net_clusters_omitidos(res$net, s)
         falta <- paquetes_que_faltan(om, ftype = s$ftype)
         ac <- net_aviso_criterio(res$net, s)
@@ -623,7 +645,7 @@ mod_redes_server <- function(id, ctx) {
           paste0(t_("No se han calculado: "), paste(t_(names(cluster_methods)[match(om, cluster_methods)]), collapse="; "),
                  t_(". Suele deberse a que hay más de 5000 casos: PAM y el jerárquico necesitan todas las distancias "),
                  t_("entre casos y tardarían demasiado. K-medias sí se calcula con cualquier número de casos. "),
-                 t_("Puedes forzarlos marcando «Calcular PAM y jerárquico aunque haya más de 5000 casos».")))
+                 t_("Puedes forzarlos marcando «Calcular PAM, jerárquico y comunidades aunque haya más de 5000 casos».")))
       }
       if (identical(s$type, "arbol")) s$metodo <- attr(res$net, "arbol")$metodo   # decide las columnas de sus tablas
       current$net <- res$net; current$html <- res$html; current$spec <- s; current$title <- s$title
