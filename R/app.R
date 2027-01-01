@@ -130,6 +130,7 @@ app_server <- function(input, output, session) {
     try(cleanup_guests(con), silent = TRUE)
     try(purge_old_trash(con), silent = TRUE)
     try(purge_rate_limits(con), silent = TRUE)
+    try(purge_mail_files(), silent = TRUE)
   }
 
   # Enlace público de un informe o presentación (?ver=…): se muestra sin pedir cuenta ni cookie
@@ -174,6 +175,7 @@ app_server <- function(input, output, session) {
     }
     u <- if (is.null(q$recuperar)) session_user(con, input$auth_token)
     if (!is.null(u)) {
+      record_visit(con, u, "sesion")
       state$user <- u
       state$token <- input$auth_token
       state$page <- "projects"
@@ -189,6 +191,7 @@ app_server <- function(input, output, session) {
     token <- create_session(con, user$id, days)
     session$sendCustomMessage("caring-set-cookie",
       list(token = token, days = if (remember) days, secure = caring_config()$secure_cookies))
+    record_visit(con, user, "contraseña")
     state$user <- user
     state$token <- token
     state$notice <- NULL
@@ -311,7 +314,8 @@ app_server <- function(input, output, session) {
   observeEvent(input$share_add, {
     r <- share_project(con, share_owner(), input$share_email, input$share_perm)
     if (!r$ok) return(showNotification(r$error, type = "error"))
-    audit(con, state$user$id, "proyecto_compartido", input$share_email)
+    audit(con, state$user$id, "proyecto_compartido",
+          paste(session$userData$share_pid, get_user_by_email(con, input$share_email)$id))
     updateTextInput(session, "share_email", value = "")
     share_v(share_v() + 1)
   })

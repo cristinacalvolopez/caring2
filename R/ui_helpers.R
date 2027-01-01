@@ -283,7 +283,7 @@ privacy_text <- function() {
     p(c2(t_("caring2 guarda los archivos que subes y los resultados que generas solo para que puedas trabajar con ellos."))),
     tags$ul(
       tags$li(t_("Tus proyectos solo los ves tú y las personas con las que los compartas.")),
-      tags$li(t_("El equipo de administración ve tu nombre, correo y el espacio que usas, pero no el contenido de tus datos.")),
+      tags$li(t_("El equipo de administración ve tu nombre, correo, el espacio que usas y cuántas veces entras, pero no el contenido de tus datos.")),
       tags$li(t_("Los proyectos de invitado se borran automáticamente pasadas 24 horas.")),
       tags$li(t_("Puedes descargar o borrar tus proyectos y tu cuenta en cualquier momento desde «Mi cuenta».")),
       tags$li(t_("Los proyectos y documentos que borras pasan a la papelera y se eliminan del todo a los 30 días.")),

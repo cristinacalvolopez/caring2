@@ -47,7 +47,7 @@ create_user <- function(con, email, nombre, password, rol = "usuario", estado = 
   db_run(con, "INSERT INTO users (id, email, nombre, password_hash, rol, estado, creado)
                VALUES (?, ?, ?, ?, ?, ?, ?)",
          list(id, email, trimws(nombre), hash_password(password), rol, estado, now_utc()))
-  audit(con, id, "registro", email)
+  audit(con, id, "registro")
   list(ok = TRUE, id = id)
 }
 
@@ -71,7 +71,7 @@ convert_guest <- function(con, id, email, nombre, password, estado = "activo") {
   db_run(con, "UPDATE users SET email = ?, nombre = ?, password_hash = ?, rol = 'usuario', estado = ?
                WHERE id = ? AND rol = 'invitado'",
          list(email, trimws(nombre), hash_password(password), estado, id))
-  audit(con, id, "registro_desde_invitado", email)
+  audit(con, id, "registro_desde_invitado")
   list(ok = TRUE, id = id)
 }
 
@@ -140,6 +140,25 @@ delete_session <- function(con, token) {
   if (!is.null(token) && nzchar(token)) {
     db_run(con, "DELETE FROM sessions WHERE token_hash = ?", list(hash_token(token)))
   }
+}
+
+# Entradas en la aplicación ------------------------------------------------------
+
+# Apunta en el registro una entrada: con contraseña, volviendo con la sesión abierta o sin cuenta
+# (toda entrada de un invitado). Las de los 30 minutos siguientes a una ya apuntada no cuentan, para
+# que las recargas y reconexiones no sumen. No se guarda la dirección IP.
+record_visit <- function(con, user, via = c("contraseña", "sesion"), minutos = 30) {
+  via <- if (identical(user$rol, "invitado")) "sin_cuenta" else match.arg(via)
+  reciente <- db_get(con, "SELECT COUNT(*) AS n FROM audit_log WHERE accion = 'entrada' AND user_id = ? AND fecha > ?",
+                     list(user$id, now_utc(-minutos * 60)))$n
+  if (reciente == 0) audit(con, user$id, "entrada", via)
+  invisible(reciente == 0)
+}
+
+# Entradas sin cuenta de los últimos días. Sus filas siguen aunque el invitado ya se haya borrado.
+guest_visits <- function(con, dias = 30) {
+  db_get(con, "SELECT COUNT(*) AS n FROM audit_log WHERE accion = 'entrada' AND detalle = 'sin_cuenta' AND fecha > ?",
+         list(now_utc(-dias * 86400)))$n
 }
 
 # Cierra todas las sesiones de una cuenta menos (si se da) la del token indicado.
@@ -288,14 +307,27 @@ send_mail <- function(to, subject, body) {
 }
 
 
-list_users <- function(con) {
+# Sin servidor de correo, cada mensaje queda en <storage>/correo con la dirección y un enlace personal.
+# Se borran a los dos días, cuando ya ha caducado cualquier enlace.
+purge_mail_files <- function(storage = caring_config()$storage, horas = 48) {
+  f <- list.files(file.path(storage, "correo"), pattern = "\\.txt$", full.names = TRUE)
+  viejos <- f[which(file.mtime(f) < Sys.time() - horas * 3600)]
+  unlink(viejos)
+  invisible(length(viejos))
+}
+
+list_users <- function(con, dias = 30) {
   db_get(con, "
     SELECT u.id, u.nombre, u.email, u.rol, u.estado, u.cuota_mb, u.creado, u.ultimo_acceso,
-           COUNT(p.id) AS proyectos, COALESCE(SUM(p.bytes), 0) AS bytes
+           COUNT(p.id) AS proyectos, COALESCE(SUM(p.bytes), 0) AS bytes,
+           (SELECT COUNT(*) FROM audit_log a
+             WHERE a.accion = 'entrada' AND a.user_id = u.id AND a.fecha > ?) AS entradas,
+           (SELECT COUNT(*) FROM audit_log a
+             WHERE a.accion = 'entrada' AND a.user_id = u.id) AS entradas_total
     FROM users u LEFT JOIN projects p ON p.owner_id = u.id
     WHERE u.rol != 'invitado'
     GROUP BY u.id
-    ORDER BY u.creado DESC")
+    ORDER BY u.creado DESC", list(now_utc(-dias * 86400)))
 }
 
 update_user_admin <- function(con, id, rol = NULL, estado = NULL, cuota_mb = NULL) {

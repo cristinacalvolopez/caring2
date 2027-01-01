@@ -37,6 +37,7 @@ mod_admin_server <- function(id, con, state, base_url) {
       div(class = "c-kpis",
         kp(t_("Usuarios registrados"), fmt_int(nrow(u)), t_("%s invitados ahora", guests)),
         kp(t_("Activos (30 días)"), fmt_int(act), t_("sin contar invitados")),
+        kp(t_("Entradas sin cuenta (30 días)"), fmt_int(guest_visits(con)), t_("una como mucho cada 30 minutos")),
         kp(t_("Proyectos guardados"), fmt_int(sum(u$proyectos)), t_("%s compartidos", shared)),
         kp(t_("Espacio usado"), fmt_bytes(sum(u$bytes)), t_("cuota por defecto %s MB", get_setting(con, "cuota_mb"))))
     })
@@ -46,7 +47,7 @@ mod_admin_server <- function(id, con, state, base_url) {
       u$ultimo <- vapply(u$ultimo_acceso, function(x) if (is.na(x)) t_("Nunca") else time_ago(x), "")
       u$espacio <- vapply(u$bytes, fmt_bytes, "")
       u$rol_txt <- t_(c(admin = "Administración", usuario = "Usuario")[u$rol])
-      reactable::reactable(u[c("nombre", "email", "rol_txt", "proyectos", "espacio", "ultimo", "estado")],
+      reactable::reactable(u[c("nombre", "email", "rol_txt", "proyectos", "espacio", "entradas", "entradas_total", "ultimo", "estado")],
         selection = "single", searchable = TRUE, highlight = TRUE, compact = TRUE,
         onClick = reactable::JS(sprintf(
           "function(rowInfo) { rowInfo.toggleRowSelected(true); Shiny.setInputValue('%s', rowInfo.index + 1, {priority: 'event'}); }",
@@ -56,7 +57,9 @@ mod_admin_server <- function(id, con, state, base_url) {
           .selection = reactable::colDef(show = FALSE),
           nombre = reactable::colDef(name = t_("Nombre")), email = reactable::colDef(name = t_("Correo"), minWidth = 160),
           rol_txt = reactable::colDef(name = t_("Rol")), proyectos = reactable::colDef(name = t_("Proyectos"), align = "right"),
-          espacio = reactable::colDef(name = t_("Espacio"), align = "right"), ultimo = reactable::colDef(name = t_("Último acceso")),
+          espacio = reactable::colDef(name = t_("Espacio"), align = "right"),
+          entradas = reactable::colDef(name = t_("Entradas (30 días)"), align = "right"),
+          entradas_total = reactable::colDef(name = t_("Entradas (total)"), align = "right"), ultimo = reactable::colDef(name = t_("Último acceso")),
           estado = reactable::colDef(name = t_("Estado"), cell = function(x) span(class = paste("c-chip",
             switch(x, activo = "ok", pendiente = "warn", "err")), t_(x)))))
     })
@@ -90,7 +93,7 @@ mod_admin_server <- function(id, con, state, base_url) {
       me <- identical(s$id, state$user$id)
       update_user_admin(con, s$id, rol = if (me) NULL else input$rol, estado = if (me) NULL else input$estado,
                         cuota_mb = input$cuota)
-      audit(con, state$user$id, "admin_usuario_modificado", s$email)
+      audit(con, state$user$id, "admin_usuario_modificado", s$id)
       v(v() + 1)
       showNotification(t_("Usuario actualizado."), type = "message")
     })
@@ -131,7 +134,7 @@ mod_admin_server <- function(id, con, state, base_url) {
         return(showNotification(t_("No se ha podido enviar el correo, así que la invitación no se ha creado. Revisa la configuración del correo (ver la consola del servidor) e inténtalo otra vez."),
                                 type = "error", duration = 15))
       }
-      audit(con, state$user$id, "admin_invitacion", input$inv_email)
+      audit(con, state$user$id, "admin_invitacion", r$id)
       removeModal(); v(v() + 1)
       showNotification(t_("Invitación enviada."), type = "message")
     })

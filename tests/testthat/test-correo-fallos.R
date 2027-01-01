@@ -35,3 +35,15 @@ test_that("recuperar contraseña: la respuesta no cambia si falla el envío, per
   acc <- db_get(con, "SELECT accion FROM audit_log WHERE user_id = ?", list(r$id))$accion
   expect_true("recuperar_solicitado" %in% acc)
 })
+
+test_that("los correos guardados en disco se borran a los dos días", {
+  storage <- withr::local_tempdir()
+  expect_equal(purge_mail_files(storage), 0)                            # sin carpeta no pasa nada
+  dir.create(file.path(storage, "correo"))
+  f <- file.path(storage, "correo", c("viejo.txt", "reciente.txt"))
+  file.create(f)
+  Sys.setFileTime(f[1], Sys.time() - 49 * 3600)
+  Sys.setFileTime(f[2], Sys.time() - 47 * 3600)
+  expect_equal(purge_mail_files(storage), 1)
+  expect_equal(file.exists(f), c(FALSE, TRUE))
+})

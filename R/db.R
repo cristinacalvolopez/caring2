@@ -61,6 +61,7 @@ db_migrate <- function(con) {
        accion TEXT NOT NULL,
        detalle TEXT,
        fecha TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS audit_log_entradas ON audit_log (accion, user_id, fecha)",
     "CREATE TABLE IF NOT EXISTS comments (
        id TEXT PRIMARY KEY,
        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -88,7 +89,16 @@ db_migrate <- function(con) {
   for (s in stmts) DBI::dbExecute(con, s)
   # columnas añadidas después (bases de datos creadas con versiones anteriores)
   add_column(con, "projects", "borrado", "TEXT")       # fecha en que se movió a la papelera
+  quitar_correos_registro(con)
   invisible(TRUE)
+}
+
+# Hasta la 1.1.5 el registro guardaba correos, que seguían ahí después de borrar la cuenta. Cada uno se
+# cambia por el identificador de la cuenta; si ya no existe, se queda en blanco.
+quitar_correos_registro <- function(con) {
+  DBI::dbExecute(con, "UPDATE audit_log
+    SET detalle = (SELECT u.id FROM users u WHERE u.email = lower(trim(audit_log.detalle)))
+    WHERE detalle LIKE '%@%'")
 }
 
 add_column <- function(con, table, column, type) {
@@ -109,6 +119,8 @@ db_run <- function(con, sql, params = list()) {
   if (length(params)) DBI::dbExecute(con, sql, params = params) else DBI::dbExecute(con, sql)
 }
 
+# En `detalle` van identificadores, nunca correos ni nombres: el registro se conserva aunque la cuenta
+# se borre.
 audit <- function(con, user_id, accion, detalle = NA_character_) {
   db_run(con, "INSERT INTO audit_log (user_id, accion, detalle, fecha) VALUES (?, ?, ?, ?)",
          list(user_id %||% NA_character_, accion, as.character(detalle), now_utc()))
