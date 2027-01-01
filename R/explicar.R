@@ -486,11 +486,12 @@ explain_network <- function(d, spec, net) {
                                  t_("la parte de esa variable que explica el modelo (de 0 a 1)."))),
         ex_sec(t_("Las flechas"), ex_p(t_("Van de la causa supuesta al efecto (o de la variable latente a sus indicadores). El número es el <strong>coeficiente estandarizado (β)</strong>, "),
                                    t_("entre −1 y 1: más lejos de 0 cuanto más fuerte. El <strong>grosor</strong> también es |β| y el <strong>color</strong>, su signo "),
-                                   t_("(verde, positivo; rojo, negativo).")),
+                                   t_("(naranja, positivo; azul, negativo).")),
                ex_p(t_("Al pulsar una flecha ves también el coeficiente sin estandarizar (b), su error típico y su p."))),
         ex_sec(t_("El ajuste del modelo"), ex_p(t_("Indica si el modelo reproduce bien los datos: el <strong>χ²</strong> debería no ser significativo (p ≥ 0,05), "),
                                             t_("el <strong>CFI</strong> 0,90 o más (mejor 0,95) y el <strong>RMSEA</strong> 0,08 o menos (mejor 0,05).")),
-               if (nzchar(fit)) div(class = "c-about-res", tags$strong(t_("Resultado: ")), fit)))
+               if (nzchar(fit)) div(class = "c-about-res", tags$strong(t_("Resultado: ")), fit)),
+        if (length(avisos <- c(attr(net, "sem")$nominales, attr(net, "sem")$avisos))) ex_sec(t_("A tener en cuenta"), lapply(avisos, ex_p)))
     },
     p(t_("No hay explicación para este tipo de red.")))
 }

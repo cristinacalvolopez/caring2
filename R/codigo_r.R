@@ -1223,6 +1223,9 @@ codigo_sem <- function(d, s, net) {
     "links$`|beta|` <- abs(links$beta)",
     paste0("links$texto <- formatC(links$beta, format = \"f\", digits = 2, decimal.mark = \"",
            if (identical(idioma(), "en")) "." else ",", "\")"),
+    if (length(pedidas)) c("# una correlación no tiene dirección: una flecha en cada sentido y el valor en una sola",
+      "cor <- links[links$relacion == \"Correlación\", ]",
+      "links <- rbind(links, transform(cor, Source = cor$Target, Target = cor$Source, texto = rep(\"\", nrow(cor))))"),
     "latentes <- unique(pe$lhs[pe$op == \"=~\"])",
     "nombres <- unique(c(links$Source, links$Target))",
     "nodes <- data.frame(nombre = nombres, tipo = ifelse(nombres %in% latentes, \"Latente\", \"Observada\"))",
@@ -1234,11 +1237,13 @@ codigo_sem <- function(d, s, net) {
     layout = disposicion, cex = if (!is.null(s$cex) && s$cex != 1) s$cex))
   primero <- c("nodes = nodes", "links = links")
   if (is.null(disposicion)) {
-    lineas <- c(lineas, "", "# Disposición de izquierda a derecha", codigo_funcion("sem_layout"))
+    lineas <- c(lineas, "", "# Disposición de izquierda a derecha", codigo_funcion("sem_separar"), codigo_funcion("sem_layout"))
     primero <- c(primero, "layout = sem_layout(nodes$nombre, links, latentes)")
   }
   list(lineas = lineas, fun = "netCoin", primero = primero, args = args,
-       despues = paste0("red$options$note <- ", r_valor(net$options$note)))
+       despues = c(paste0("red$options$note <- ", r_valor(net$options$note)),
+                   "# caring2 dibuja las flechas negativas en azul y las positivas en naranja; aquí salen en rojo y",
+                   "# verde: para cambiarlo, pulsa la barra de color del gráfico y elige la escala azul-blanco-naranja"))
 }
 
 # Árbol de segmentación: se preparan los datos como arbol_build() y se llama a mchaid o maid

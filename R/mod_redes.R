@@ -249,7 +249,7 @@ mod_redes_server <- function(id, ctx) {
     })
     observeEvent(input$sb_add_lat, {
       nm <- trimws(input$sb_lat %||% "")
-      if (!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nm)) return(showNotification(t_("El nombre de la variable latente debe empezar por una letra y no llevar espacios."), type = "error"))
+      if (!grepl(paste0("^", sem_nombre, "$"), nm, perl = TRUE)) return(showNotification(t_("El nombre de la variable latente debe empezar por una letra y no llevar espacios."), type = "error"))
       if (nm %in% names(data())) return(showNotification(t_("Ese nombre ya es el de una variable de los datos: elige otro."), type = "error"))
       if (length(input$sb_ind) < 2) return(showNotification(t_("Elige al menos dos indicadores (mejor tres o más)."), type = "error"))
       add_model_line(paste(nm, "=~", paste(input$sb_ind, collapse = " + ")))

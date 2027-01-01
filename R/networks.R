@@ -31,7 +31,7 @@ net_types <- list(
     vars = "una o varias dependientes y varias independientes", min = 1),
   trayectorias = list(
     titulo = "Ecuaciones estructurales",
-    desc = "Modelo de rutas, con variables latentes si hace falta (pathCoin con lavaan)",
+    desc = "Modelo de rutas, con variables latentes si hace falta (lavaan y netCoin)",
     vars = "un modelo", min = 0),
   evolucion = list(
     titulo = "Evolución temporal",
@@ -465,15 +465,19 @@ net_build <- function(d, spec) {
     trayectorias = {
       fit <- sem_fit(d, spec$model, w)
       g <- sem_graph(fit, sem_parse(spec$model))
+      res <- sem_resumen(fit, sem_parse(spec$model), d, !is.null(w))
       if (is.null(net_layout(spec$layout))) common$layout <- g$layout
       args <- c(list(nodes = g$nodes, links = g$links, name = "nombre", color = "tipo", shape = "tipo",
                      lwidth = "|beta|", lcolor = "beta", linkBipolar = TRUE, showArrows = TRUE,
                      ltext = "texto"), common)
       args$community <- NULL; args$degreeFilter <- NULL; args$note <- NULL
       net <- do.call(netCoin::netCoin, args)
-      net$options$note <- paste0("<p>", t_("Ajuste del modelo: "), sem_fit_text(fit), "</p>",
+      net$options$note <- paste0("<p>", t_("Ajuste del modelo: "), sem_fit_text(res$ajuste), "</p>",
+                                 paste(sprintf("<p>%s</p>", htmltools::htmlEscape(c(res$nominales, res$avisos))), collapse = ""),
                                  if (nzchar(spec$note %||% "")) paste0("<p>", htmltools::htmlEscape(spec$note), "</p>"))
-      attr(net, "fit_text") <- sem_fit_text(fit)
+      attr(net, "fit_text") <- sem_fit_text(res$ajuste)
+      attr(net, "sem") <- res
+      attr(net, "escala_enlaces") <- "BuWhOr"
       net
     },
     stop(t_("Tipo de red desconocido"))
@@ -822,12 +826,15 @@ time_periods <- function(d, spec) {
 #   latente =~ indicadores · dependiente ~ explicativas · a ~~ b
 # con multiplicadores numéricos o etiquetas (0.5*x, a*x). No se permiten «:=», restricciones
 # (==, <, >) ni funciones: lavaan las evaluaría como código de R.
+# Nombre de variable en el modelo: una letra (con o sin acento) y después letras, números, «_» o «.»
+sem_nombre <- "\\p{L}[\\p{L}\\p{M}\\p{N}_.]*"
+
 sem_parse <- function(model) {
-  txt <- gsub("#[^\n]*", "", model %||% "")
+  txt <- gsub("#[^\n]*", "", enc2utf8(model %||% ""))
   partes <- trimws(unlist(strsplit(txt, "[\n;]")))
   partes <- partes[nzchar(partes)]
   if (!length(partes)) stop(t_("Escribe el modelo: al menos una relación (por ejemplo, satisfaccion ~ edad + ingresos)."))
-  nombre <- "[A-Za-z][A-Za-z0-9_.]*"
+  nombre <- sem_nombre
   termino <- paste0("(([0-9]+(\\.[0-9]+)?|NA|", nombre, ")\\s*\\*\\s*)?(", nombre, "|1)")
   patron <- paste0("^(", nombre, ")\\s*(=~|~~|~)\\s*(", termino, "(\\s*\\+\\s*", termino, ")*)$")
   out <- lapply(partes, function(l) {
@@ -840,6 +847,47 @@ sem_parse <- function(model) {
     list(lhs = m[2], op = m[3], rhs = rhs[rhs != "1"], line = l)
   })
   out
+}
+
+# Cuando R arranca sin UTF-8 (puede pasar en un servidor) lavaan no entiende las letras con acento: los
+# nombres que las llevan se le pasan con un alias. Devuelve las líneas y, por alias, el nombre original.
+sem_alias <- function(lineas) {
+  m <- gregexpr(sem_nombre, lineas, perl = TRUE)
+  nombres <- unique(unlist(regmatches(lineas, m)))
+  raros <- nombres[vapply(nombres, function(x) any(utf8ToInt(x) > 127), logical(1))]
+  alias <- if (length(raros)) paste0("v_caring", seq_along(raros)) else character()
+  regmatches(lineas, m) <- lapply(regmatches(lineas, m), function(x) {
+    i <- match(x, raros)
+    x[!is.na(i)] <- alias[i[!is.na(i)]]
+    x
+  })
+  list(lineas = lineas, alias = stats::setNames(raros, alias))
+}
+
+# De alias a nombre original
+sem_original <- function(x, alias) {
+  i <- match(x, names(alias))
+  x[!is.na(i)] <- unname(alias)[i[!is.na(i)]]
+  x
+}
+
+# Estimaciones, parámetros y R² de lavaan con los nombres originales
+sem_pe <- function(fit) {
+  pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
+  pe$lhs <- sem_original(pe$lhs, attr(fit, "alias")); pe$rhs <- sem_original(pe$rhs, attr(fit, "alias"))
+  pe
+}
+
+sem_partable <- function(fit) {
+  pt <- lavaan::parTable(fit)
+  pt$lhs <- sem_original(pt$lhs, attr(fit, "alias")); pt$rhs <- sem_original(pt$rhs, attr(fit, "alias"))
+  pt
+}
+
+sem_r2 <- function(fit) {
+  r2 <- tryCatch(lavaan::lavInspect(fit, "r2"), error = function(e) NULL)
+  if (!length(r2)) return(numeric())
+  stats::setNames(as.numeric(r2), sem_original(names(r2), attr(fit, "alias")))
 }
 
 sem_fit <- function(d, model, weight = NULL) {
@@ -859,8 +907,9 @@ sem_fit <- function(d, model, weight = NULL) {
       else stop(t_("La variable %s es categórica con muchas categorías: no puede entrar en el modelo.", v))
     } else if (!is.numeric(x)) stop(t_("La variable %s no es numérica.", v))
   }
-  args <- list(model = paste(vapply(ps, `[[`, "", "line"), collapse = "
-"), data = dd, missing = "ml")
+  al <- sem_alias(vapply(ps, `[[`, "", "line"))
+  names(dd) <- ifelse(names(dd) %in% al$alias, names(al$alias)[match(names(dd), al$alias)], names(dd))
+  args <- list(model = paste(al$lineas, collapse = "\n"), data = dd, missing = "ml")
   if (!is.null(weight)) {
     dd$.peso <- d[[weight]]
     args$data <- dd[!is.na(dd$.peso) & dd$.peso > 0, , drop = FALSE]
@@ -873,30 +922,33 @@ sem_fit <- function(d, model, weight = NULL) {
   }), warning = function(w) { avisos <<- c(avisos, conditionMessage(w)); invokeRestart("muffleWarning") })
   if (!isTRUE(lavaan::lavInspect(fit, "converged"))) stop(t_("El modelo no converge. Prueba con menos variables o revisa las relaciones."))
   attr(fit, "avisos") <- avisos
+  attr(fit, "alias") <- al$alias
+  attr(fit, "datos") <- args$data
   fit
 }
 
 # Red del modelo a partir de las estimaciones de lavaan (como pathCoin, pero también con
 # las variables latentes, sus indicadores y las correlaciones que se piden en el modelo).
 sem_graph <- function(fit, ps) {
-  pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
-  pedidas <- unlist(lapply(Filter(function(p) p$op == "~~", ps), function(p) paste(p$lhs, p$rhs)))
-  keep <- pe$op %in% c("~", "=~") | (pe$op == "~~" & pe$lhs != pe$rhs &
-                                       (paste(pe$lhs, pe$rhs) %in% pedidas | paste(pe$rhs, pe$lhs) %in% pedidas))
-  pe <- pe[keep, , drop = FALSE]
-  if (!nrow(pe)) stop(t_("El modelo no tiene relaciones que dibujar."))
+  rel <- sem_relaciones(sem_pe(fit), ps)
+  if (!nrow(rel)) stop(t_("El modelo no tiene relaciones que dibujar."))
   links <- data.frame(
-    Source = ifelse(pe$op == "~", pe$rhs, pe$lhs),
-    Target = ifelse(pe$op == "~", pe$lhs, pe$rhs),
-    relacion = c("~" = "Regresión", "=~" = "Carga factorial", "~~" = "Correlación")[pe$op],
-    b = round(pe$est, 3), se = round(pe$se, 3), z = round(pe$z, 2), pvalue = round(pe$pvalue, 4),
-    beta = round(pe$std.all, 3), stringsAsFactors = FALSE)
+    Source = rel$Source, Target = rel$Target, relacion = rel$relacion,
+    b = round(rel$b, 3), se = round(rel$se, 3), z = round(rel$z, 2), pvalue = round(rel$p, 4),
+    beta = round(rel$beta, 3), stringsAsFactors = FALSE)
   links$`|beta|` <- abs(links$beta)
   links$texto <- fmt_num(links$beta, 2)
-  latentes <- unique(pe$lhs[pe$op == "=~"])
+  # una correlación no tiene dirección: una flecha en cada sentido y el valor escrito en una sola
+  cor <- links[links$relacion == "Correlación", , drop = FALSE]
+  if (nrow(cor)) {
+    vuelta <- cor
+    vuelta$Source <- cor$Target; vuelta$Target <- cor$Source; vuelta$texto <- ""
+    links <- rbind(links, vuelta)
+  }
+  latentes <- unique(rel$Source[rel$relacion == "Carga factorial"])
   nombres <- unique(c(links$Source, links$Target))
   nodes <- data.frame(nombre = nombres, tipo = ifelse(nombres %in% latentes, "Latente", "Observada"), stringsAsFactors = FALSE)
-  r2 <- tryCatch(lavaan::lavInspect(fit, "r2"), error = function(e) NULL)
+  r2 <- sem_r2(fit)
   nodes$R2 <- if (length(r2)) round(unname(r2[nodes$nombre]), 3) else NA
   list(nodes = nodes, links = links, layout = sem_layout(nodes$nombre, links, latentes))
 }
@@ -933,15 +985,40 @@ sem_layout <- function(nombres, links, latentes) {
     y[en] <- if (length(en) == 1) 0 else seq(1, -1, length.out = length(en)) * min(1, length(en) / 4)
   }
   mx <- max(x)
-  cbind(if (mx > 0) x / mx * 2 - 1 else x, y)
+  if (mx > 0) x <- x / mx * 2 - 1
+  sem_separar(x, y, links$Source, links$Target)
 }
 
-sem_fit_text <- function(fit) {
-  f <- tryCatch(lavaan::fitMeasures(fit, c("chisq", "df", "pvalue", "cfi", "rmsea")), error = function(e) NULL)
-  if (is.null(f)) return("")
-  paste0("χ²(", fmt_int(f[["df"]]), ") = ", fmt_num(f[["chisq"]]), " · ", p_txt(f[["pvalue"]]),
-         " · CFI = ", fmt_num(f[["cfi"]], 3), " · RMSEA = ", fmt_num(f[["rmsea"]], 3),
-         " · n = ", fmt_int(lavaan::lavInspect(fit, "nobs")))
+# Aparta los nodos que caen sobre una flecha que no es suya: en una mediación (x → m → y y además x → y)
+# los tres quedan en línea y la flecha directa no se ve. Se mueve lo menos posible: arriba o abajo y, si la
+# flecha es vertical (dos variables de la misma columna), a un lado. Devuelve las coordenadas.
+sem_separar <- function(x, y, de, a, margen = 0.15) {
+  i <- match(de, names(x)); j <- match(a, names(x))
+  encima <- function(v, x, y) {                # cuántas flechas ajenas pasan por el nodo v
+    dx <- x[j] - x[i]; dy <- y[j] - y[i]
+    l2 <- dx^2 + dy^2
+    t <- ((x[v] - x[i]) * dx + (y[v] - y[i]) * dy) / l2
+    d <- abs((x[v] - x[i]) * dy - (y[v] - y[i]) * dx) / sqrt(l2)
+    sum(i != v & j != v & t > 0.01 & t < 0.99 & d < margen, na.rm = TRUE)
+  }
+  todos <- function(x, y) vapply(seq_along(x), encima, numeric(1), x = x, y = y)
+  conflictos <- function(x, y) sum(todos(x, y)) + sum(stats::dist(cbind(x, y)) < margen)
+  # movimientos, del preferido al último
+  pasos <- data.frame(x = c(0, 0, -0.3, 0.3, 0, 0, 0, 0), y = c(0.4, -0.4, 0, 0, 0.8, -0.8, 1.2, -1.2))
+  for (vez in seq_len(2 * length(x))) {
+    tapan <- which(todos(x, y) > 0)
+    if (!length(tapan)) break
+    pruebas <- expand.grid(v = tapan, k = seq_len(nrow(pasos)))
+    quedan <- mapply(function(v, k) {
+      x[v] <- x[v] + pasos$x[k]; y[v] <- y[v] + pasos$y[k]
+      conflictos(x, y)
+    }, pruebas$v, pruebas$k)
+    if (min(quedan) >= conflictos(x, y)) break
+    m <- which.min(quedan)
+    v <- pruebas$v[m]; k <- pruebas$k[m]
+    x[v] <- x[v] + pasos$x[k]; y[v] <- y[v] + pasos$y[k]
+  }
+  cbind(x, y)
 }
 
 net_summary <- function(net) {
@@ -949,6 +1026,8 @@ net_summary <- function(net) {
   if (inherits(net, "timeCoin")) return(list(nodes = nrow(net$periods), links = 0))
   n <- if (!is.null(net$nodes)) nrow(net$nodes) else NA
   l <- if (!is.null(net$links)) nrow(net$links) else 0
+  # En las ecuaciones estructurales cada correlación lleva dos flechas, pero es una sola relación
+  if (!is.null(attr(net, "sem"))) l <- nrow(attr(net, "sem")$relaciones)
   # En la regresión, glmCoin guarda todos los enlaces y nodos y marca como «hidden» los que se filtran
   # (no significativos, negativos, sin enlaces): solo cuentan los visibles.
   if (!is.null(net$equations)) {
@@ -960,6 +1039,15 @@ net_summary <- function(net) {
 
 # Renderizado -------------------------------------------------------------------------
 
+# rD3plot colorea los enlaces con signo de rojo (negativos) a verde (positivos) y no tiene un argumento
+# para cambiarlo: se cambia en la página ya generada. `escala` es una de las de rD3plot («BuWhOr» va de
+# azul, negativos, a naranja, positivos). Se puede elegir otra pulsando la barra de color del gráfico.
+escala_enlaces <- function(html, escala) {
+  if (is.null(escala)) return(html)
+  sub('options.colorScalelinkColor = "RdWhGn";', sprintf('options.colorScalelinkColor = "%s";', escala),
+      html, fixed = TRUE)
+}
+
 # Genera la red como un único HTML autocontenido (sin archivos externos).
 net_render_html <- function(net, out_file) {
   if (es_arbol(net)) return(arbol_render_html(net, out_file))
@@ -969,7 +1057,7 @@ net_render_html <- function(net, out_file) {
   old <- options(browser = function(url, ...) invisible(NULL))
   on.exit({ options(old); unlink(tmp, recursive = TRUE) })
   suppressMessages(utils::capture.output(plot(net, dir = tmp)))
-  html <- inline_html(tmp)
+  html <- escala_enlaces(inline_html(tmp), attr(net, "escala_enlaces"))
   writeLines(html, out_file, useBytes = TRUE)
   invisible(out_file)
 }

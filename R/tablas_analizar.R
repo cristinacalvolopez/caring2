@@ -577,7 +577,7 @@ tabla_proveedores <- function() {
   l <- list(margenes = prov_margenes(), coeficientes = prov_coeficientes(), asociaciones = prov_loglineal(),
             relaciones = prov_relaciones(), frecuencias = prov_frecuencias(),
             correlaciones = prov_correlaciones(), descriptivos = prov_descriptivos())
-  l <- c(l, proveedores_scat(), proveedores_arbol())
+  l <- c(l, proveedores_scat(), proveedores_arbol(), proveedores_sem())
   Map(function(p, k) c(p, list(clave = k)), l, names(l))
 }
 
