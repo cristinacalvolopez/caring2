@@ -64,6 +64,11 @@ h1, h2, h3, h4 { font-weight: 700; }
 /* Tarjetas */
 .c-card { background: #fff; border: 1px solid var(--c-border); border-radius: 5px; }
 .c-card-pad { padding: 20px; }
+/* «Analizar» (paso Análisis): bajo el tipo de análisis y a la vista al desplazarse; sin marcar si falta algo */
+.c-analizar { position: sticky; top: calc(var(--c-topbar-h) + 8px); z-index: 5; padding: 10px 12px; min-height: 66px;
+  box-shadow: 0 -8px 0 var(--c-bg), 0 3px 8px rgba(0,0,0,.08); }
+.c-analizar .btn:disabled { background: #fff; color: var(--c-text-2); border: 1px dashed var(--c-text-2); opacity: 1; }
+.c-analizar .c-falta { font-size: 13px; color: var(--c-text-2); margin: 6px 0 0; }
 .c-card h2, .c-card h3 { font-size: 18px; margin: 0 0 6px; }
 .c-toolbar { background: #fff; border: 1px solid var(--c-border); border-radius: 5px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
 .c-toolbar .shiny-input-container { margin: 0; }

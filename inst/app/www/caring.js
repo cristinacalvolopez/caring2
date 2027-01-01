@@ -168,7 +168,10 @@ window.caringCopiar = function (boton) {
       arriba.addEventListener("click", alPrincipio);
       document.body.appendChild(arriba);
     }
-    arriba.hidden = window.scrollY < window.innerHeight * 1.5 || !!document.querySelector(".c-public");
+    // en Análisis, con menús y tablas largos, sale antes que en el resto
+    var analizar = document.querySelector(".c-analizar");
+    var pantallas = analizar && analizar.offsetParent ? 0.5 : 1.5;
+    arriba.hidden = window.scrollY < window.innerHeight * pantallas || !!document.querySelector(".c-public");
   }
   function pedirRevision() { if (!pendiente) { pendiente = true; window.requestAnimationFrame(revisarScroll); } }
   window.addEventListener("scroll", pedirRevision, { passive: true });
@@ -243,6 +246,17 @@ window.caringCopiar = function (boton) {
     // las teclas (flechas de la presentación) llegan al marco solo si tiene el foco
     f.addEventListener("load", function () { try { f.focus(); f.contentWindow.focus(); } catch (e) {} });
     d.body.appendChild(f);
+  });
+
+  // Al pulsar «Analizar», si los resultados no están a la vista (en el móvil quedan debajo del menú), se va a ellos.
+  Shiny.addCustomMessageHandler("caring-ver-resultado", function (m) {
+    setTimeout(function () {
+      var r = document.getElementById(m.id), barra = document.querySelector(".c-topbar-fixed");
+      if (!r) return;
+      var arriba = r.getBoundingClientRect().top;
+      if (arriba < (barra ? barra.offsetHeight : 0) || arriba > window.innerHeight * 0.6)
+        r.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
   });
 
   // Oculta o muestra columnas de una tabla reactable sin volver a dibujarla (conserva el orden elegido).

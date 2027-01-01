@@ -1,5 +1,39 @@
 # Paso 3 · Redes ----------------------------------------------------------------------------
 
+# Qué le falta a un análisis para poder hacerse, según sus argumentos obligatorios (NULL = nada). x son las
+# entradas del formulario; solo cuentan las variables que valen para el tipo elegido (al cambiar de análisis
+# pueden quedar elegidas las del anterior).
+falta_para_analizar <- function(d, tipo, x) {
+  cats <- categorical_vars(d); nums <- numeric_vars(d)
+  elegidas <- function(v, entre) intersect(as.character(v), entre)
+  al_menos <- function(entre) {
+    n <- net_types[[tipo]]$min
+    if (length(elegidas(x$vars, entre)) < n) t_("Falta: elegir al menos %s variables.", n)
+  }
+  switch(tipo,
+    factorial = al_menos(switch(x$f_type %||% "", mca = cats, pca = nums, c(cats, nums))),
+    coincidencias = , loglineal = al_menos(cats),
+    correlaciones = al_menos(nums),
+    multiple = {
+      conjuntos <- names(mr_shown_sets(d))
+      if (!length(conjuntos)) t_("Falta: un conjunto de respuesta múltiple (se crea en Datos).")
+      else if (!length(elegidas(x$vars, paste0("mr:", conjuntos)))) t_("Falta: elegir un conjunto de respuesta múltiple.")
+    },
+    arbol = , regresion = {
+      dep <- elegidas(if (tipo == "arbol") x$a_dep else x$dep, c(cats, nums))
+      indep <- setdiff(elegidas(x$vars, c(cats, nums)), dep)
+      if (!length(dep) && !length(indep)) t_("Falta: elegir qué quieres explicar y con qué variables.")
+      else if (!length(dep)) t_("Falta: elegir la variable que quieres explicar.")
+      else if (!length(indep)) t_("Falta: elegir alguna variable explicativa.")
+    },
+    trayectorias = {
+      lineas <- sub("#.*", "", unlist(strsplit(x$model %||% "", "\n")))
+      if (!any(nzchar(trimws(lineas)))) t_("Falta: escribir el modelo.")
+    },
+    evolucion = if (!all(nzchar(c(x$t_name %||% "", x$t_start %||% "", x$t_end %||% "")) %in% TRUE))
+      t_("Falta: elegir el nombre, el inicio y el fin."))
+}
+
 mod_redes_ui <- function(id) {
   ns <- NS(id)
   types <- names(net_types)
@@ -12,6 +46,8 @@ mod_redes_ui <- function(id) {
             choices = stats::setNames(types, t_(vapply(net_types, function(x) x$titulo, "")))),
           uiOutput(ns("type_desc"))
         ),
+        # «Analizar», encima de las opciones y siempre a la vista (ver .c-analizar en caring.css)
+        div(class = "c-card c-analizar mb-3", uiOutput(ns("go_ui"))),
         div(class = "c-card c-card-pad",
           uiOutput(ns("var_inputs")),
           uiOutput(ns("main_opts")),
@@ -23,12 +59,11 @@ mod_redes_ui <- function(id) {
               textInput(ns("note"), t_("Nota al pie")),
               uiOutput(ns("adv_opts"))
             )
-          ),
-          actionButton(ns("go"), t_("Crear red"), class = "btn-primary btn-lg-c w-100")
+          )
         )
       ),
       div(class = "col-xl-9 col-lg-8",
-        div(class = "c-card",
+        div(class = "c-card", id = ns("resultado"),
           div(class = "d-flex flex-wrap justify-content-between align-items-center gap-2",
               style = "padding:14px 20px; border-bottom:1px solid #E3E3E3",
             div(tags$h2(style = "font-size:22px", textOutput(ns("net_title"), inline = TRUE)),
@@ -603,11 +638,23 @@ mod_redes_server <- function(id, ctx) {
            order = if ("order" %in% o) as.integer(input$order %||% 2)))
     })
 
-    observeEvent(input$type, {
-      updateActionButton(session, "go", label = if (identical(input$type, "arbol")) t_("Crear árbol") else t_("Crear red"))
+    # El botón solo se activa con los argumentos obligatorios; si no, se dice debajo lo que falta. Se vuelve a
+    # dibujar únicamente cuando cambia ese texto (reactiveVal no avisa si el valor es el mismo).
+    falta <- reactiveVal(NULL)
+    observe(falta(falta_para_analizar(data(), input$type %||% "factorial",
+      list(vars = input$vars, f_type = input$f_type, dep = input$dep, a_dep = input$a_dep, model = input$model,
+           t_name = input$t_name, t_start = input$t_start, t_end = input$t_end))))
+    output$go_ui <- renderUI({
+      f <- falta()
+      boton <- actionButton(ns("go"), t_("Analizar"), class = "btn-primary btn-lg-c w-100")
+      if (is.null(f)) return(boton)
+      tagList(tagAppendAttributes(boton, disabled = NA, `aria-describedby` = ns("falta")),
+              p(class = "c-falta", id = ns("falta"), role = "status", f))
     })
 
     observeEvent(input$go, {
+      # si los resultados no se están viendo (móvil, o muy abajo), la página va hasta ellos
+      session$onFlushed(function() session$sendCustomMessage("caring-ver-resultado", list(id = ns("resultado"))))
       s <- spec()
       d <- data()
       if (!nzchar(s$title %||% "")) { s$title <- default_net_title(d, s); s$auto_title <- TRUE }
@@ -657,7 +704,7 @@ mod_redes_server <- function(id, ctx) {
 
     output$net_title <- renderText(current$title %||% t_("Red"))
     output$net_info <- renderText({
-      if (is.null(current$net)) return(t_("Elige el tipo de análisis y las variables, y pulsa «Crear red»."))
+      if (is.null(current$net)) return(t_("Elige el tipo de análisis y las variables, y pulsa «Analizar»."))
       sm <- net_summary(current$net)
       if (current$spec$type == "arbol") {
         a <- attr(current$net, "arbol")
@@ -830,8 +877,8 @@ mod_redes_server <- function(id, ctx) {
       d <- data()
       # si las variables de la nube han cambiado desde que se creó, lo guardado no sería lo que se ve
       if (!identical(columnas_nube(d, current$spec), current$datos))
-        return(showNotification(if (identical(current$spec$type, "arbol")) t_("Los datos han cambiado desde que se creó el árbol: pulsa «Crear árbol» otra vez.")
-                                else t_("Los datos han cambiado desde que se creó la nube: pulsa «Crear red» otra vez."), type = "warning"))
+        return(showNotification(if (identical(current$spec$type, "arbol")) t_("Los datos han cambiado desde que se creó el árbol: pulsa «Analizar» otra vez.")
+                                else t_("Los datos han cambiado desde que se creó la nube: pulsa «Analizar» otra vez."), type = "warning"))
       o <- puntuaciones_opciones(d, current$net, current$spec)
       req(o)
       opciones_guardar(o)
