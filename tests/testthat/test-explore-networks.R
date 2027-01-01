@@ -148,8 +148,11 @@ test_that("nube de puntos: tipo, variables pasivas y número de conglomerados", 
   }
   expect_true(inherits(suppressWarnings(net_build(d, list(type = "factorial", ftype = "pca",
     vars = c("edad", "ingresos"), passive = "genero"))), "netCoin"))
-  expect_error(net_build(d, list(type = "factorial", ftype = "pca", vars = c("genero", "edad"))), "no son numéricas")
-  expect_error(net_build(d, list(type = "factorial", ftype = "mca", vars = c("edad", "ingresos"))), "no son categóricas")
+  # el análisis lo deciden las activas, no lo que traiga la receta (las guardadas antes traen «ftype»)
+  tipo <- function(...) attr(suppressWarnings(net_build(d, list(type = "factorial", ...))), "loadings")$type
+  expect_equal(tipo(vars = c("edad", "ingresos")), "pca")
+  expect_equal(tipo(vars = v, ftype = "pca"), "mca")
+  expect_equal(tipo(vars = c("genero", "edad", "ingresos")), "famd")
 })
 
 test_that("nube de puntos: métodos de conglomerados adicionales, seleccionables y combinables", {

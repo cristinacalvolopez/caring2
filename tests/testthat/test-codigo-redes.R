@@ -54,6 +54,8 @@ test_that("el código de cada tipo de red da lo mismo que la pantalla", {
                          biplot_act = TRUE, biplot_pas = TRUE, biplot_fit = TRUE, axes = "tsne", maxn = 500)),
     nube3 = c(pca, list(overlap = "jitter", clusters = "kmeans", axes = c("varimax", "cmds"), procrustes = TRUE,
                         biplot_act = TRUE, yaxis = 3, nfactors = 3, scale_axes = FALSE)),
+    nube4 = list(type = "factorial", ftype = "famd", vars = c("genero", "internet", "edad", "ingresos"), nclusters = "3",
+                 passive = "prensa", biplot_act = TRUE, weight = "peso"),
     sem = list(type = "trayectorias", model = "conf =~ confianza_ciencia + satisfaccion + ideologia\nconf ~ edad + ingresos\nedad ~~ ingresos"),
     sem2 = list(type = "trayectorias", model = "confianza_ciencia ~ edad + genero", weight = "peso", layout = "circle"))
   for (k in names(casos)) {

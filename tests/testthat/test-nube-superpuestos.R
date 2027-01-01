@@ -73,7 +73,7 @@ test_that("una variable en un eje: tablas del otro eje, y también las dos a la 
 test_that("el módulo y el código R: ejes como listas y puntos que se tapan", {
   d <- read_any(demo_sav())
   dir <- withr::local_tempdir()
-  r <- probar_tabla_modulo(list(type = "factorial", f_type = "mca", vars = c("genero", "internet", "educacion", "tv"),
+  r <- probar_tabla_modulo(list(type = "factorial", vars = c("genero", "internet", "educacion", "tv"),
                                 nclusters = "3", xaxis = "edad", yaxis = "2", nfactors = 2, overlap = "patterns"),
                            list(scat_perfil = NULL), dir)
   sp <- load_result(dir, r$res[[1]]$id)$object$spec

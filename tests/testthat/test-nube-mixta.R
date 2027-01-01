@@ -1,0 +1,68 @@
+# Nube de puntos con variables activas de los dos tipos: análisis factorial de datos mixtos (Pagès, 2004)
+
+mixta <- list(type = "factorial", ftype = "famd", nclusters = "3", vars = c("genero", "internet", "edad", "ingresos"))
+
+test_that("el tipo de análisis sale de las variables activas", {
+  d <- read_any(demo_sav())
+  expect_equal(scat_tipo(d, c("edad", "ingresos")), "pca")
+  expect_equal(scat_tipo(d, c("genero", "internet")), "mca")
+  expect_equal(scat_tipo(d, c("genero", "edad")), "famd")
+  expect_null(scat_tipo(d, character()))
+  expect_equal(scat_args(d, mixta, list())$type, "famd")
+})
+
+test_that("datos mixtos: nube, tablas, explicación y puntuaciones", {
+  d <- read_any(demo_sav())
+  spec <- c(mixta, list(passive = "prensa", biplot_act = TRUE))
+  net <- suppressWarnings(net_build(d, spec))
+  expect_equal(attr(net, "loadings")$type, "famd")
+  expect_match(scat_solucion(net, spec)$nombre, "datos mixtos")
+  expect_equal(scat_varianza(net, spec)$tab$c1, c("F1", "F2"))
+  contrib <- scat_contrib(d, net, spec)
+  expect_equal(nrow(contrib$tab), 4)
+  expect_equal(sum(contrib$tab$p1), 100)
+  categorias <- scat_categorias(d, net, spec)
+  expect_false(var_label(d, "edad") %in% categorias$tab$c1)
+  expect_true(var_label(d, "genero") %in% categorias$tab$c1)
+  expect_false(is.null(scat_perfil(d, net, spec)))
+  expect_match(as.character(explain_network(d, spec, net)), "datos mixtos")
+
+  ops <- puntuaciones_opciones(d, net, spec)
+  expect_true(all(c("F1", "F2") %in% ops$nombre))
+  paso <- paso_puntuaciones(d, net, spec, ops[ops$marcado, ])
+  expect_equal(length(paso$vars), 3)
+})
+
+test_that("datos mixtos: sin rotaciones, clases latentes ni BIC", {
+  d <- read_any(demo_sav())
+  spec <- modifyList(mixta, list(nclusters = "auto", index = "bic", clusters = c("latent", "hclust"), axes = "varimax"))
+  args <- scat_args(d, spec, list())
+  expect_null(args$clusterIndex)
+  expect_equal(args$clusters, "hclust")
+  expect_null(args$layouts)
+  net <- suppressWarnings(net_build(d, spec))
+  expect_equal(net_clusters_omitidos(net, spec), "latent")
+  expect_match(net_aviso_criterio(net, spec), "Calinski")
+})
+
+test_that("la pantalla admite activas de los dos tipos y ofrece solo lo que vale con ellas", {
+  d <- read_any(demo_sav())
+  proj <- shiny::reactiveValues(recipe = list(), original = d, dir = withr::local_tempdir())
+  ctx <- list(data = shiny::reactive(d), proj = proj, state = shiny::reactiveValues(redes_preset = NULL),
+              can_edit = shiny::reactive(TRUE), results_changed = function() NULL)
+  shiny::testServer(mod_redes_server, args = list(ctx = ctx), {
+    session$setInputs(type = "factorial", vars = c("genero", "edad"), clusters = "latent", rot = "varimax", nclusters = "3")
+    expect_equal(output$activas, "famd")
+    expect_equal(spec()$ftype, "famd")
+    expect_false("varimax" %in% spec()$axes)
+    expect_false(grepl("g:latent", as.character(output$color_ui$html), fixed = TRUE))
+    session$setInputs(vars = c("edad", "ingresos"))
+    expect_equal(output$activas, "pca")
+    expect_true("varimax" %in% spec()$axes)
+    session$setInputs(vars = c("genero", "internet"))
+    expect_equal(spec()$ftype, "mca")
+    session$setInputs(vars = c("genero", "edad"), go = 1)
+    expect_null(current$error)
+    expect_equal(attr(current$net, "loadings")$type, "famd")
+  })
+})

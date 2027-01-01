@@ -3,7 +3,7 @@
 net_types <- list(
   factorial = list(
     titulo = "Nube de puntos (factorial)",
-    desc = "Casos en un plano: correspondencias (cualitativas) o factorial (cuantitativas), con conglomerados y variables pasivas (surScat)",
+    desc = "Casos en un plano, con variables activas cualitativas, cuantitativas o ambas, con conglomerados y variables pasivas (surScat)",
     vars = "categóricas o numéricas", min = 2),
   multiple = list(
     titulo = "Incidencias",
@@ -255,17 +255,25 @@ net_layout <- function(x) {
   as.list(stats::setNames(x, ifelse(is.na(lab), x, lab)))
 }
 
+# Qué análisis corresponde a las variables activas (argumento type de surScat): componentes principales si todas
+# son numéricas, correspondencias si ninguna lo es y, si las hay de los dos tipos, análisis factorial de datos
+# mixtos (Pagès, 2004). NULL si no hay ninguna.
+scat_tipo <- function(d, vars) {
+  vars <- intersect(as.character(unlist(vars)), names(d))
+  if (!length(vars)) return(NULL)
+  num <- vapply(vars, function(v) is.numeric(d[[v]]), logical(1))
+  if (all(num)) "pca" else if (any(num)) "famd" else "mca"
+}
+
 # Los argumentos con los que se llama a surScat (con sus comprobaciones). Los usa también el «Código R».
 scat_args <- function(d, spec, common) {
   vars <- spec$vars %||% character()
   w <- if (length(spec$weight) && nzchar(spec$weight)) spec$weight else NULL
   min_need <- net_types$factorial$min
-  # ftype: "mca" (correspondencias, activas cualitativas) o "pca" (factorial, activas cuantitativas);
-  # sin él (informes antiguos) surScat lo decide según las variables. Las pasivas no construyen los ejes.
-  ftype <- spec$ftype
-  if (identical(ftype, "mca")) check_types(d, vars, "cat", min_need)
-  else if (identical(ftype, "pca")) check_types(d, vars, "num", min_need)
   if (length(vars) < min_need) stop(t_("Elige al menos %s variables activas.", min_need))
+  for (v in vars) need_var(d, v)
+  # El análisis lo deciden las activas, tal como están ahora en los datos. Las pasivas no construyen los ejes.
+  spec$ftype <- ftype <- scat_tipo(d, vars)
   ex <- scat_eje(spec$xaxis, 1L); ey <- scat_eje(spec$yaxis, 2L)
   if (identical(ex, ey)) stop(t_("El eje horizontal y el vertical deben ser distintos."))
   for (v in stats::na.omit(c(ex$var, ey$var))) {
@@ -287,7 +295,9 @@ scat_args <- function(d, spec, common) {
   if (length(mx) == 1 && !is.na(mx) && mx >= 1) args$maxN <- mx
   nc <- parse_nclusters(spec$nclusters)
   if (!is.null(nc)) args$nclusters <- nc
-  if (isTRUE(spec$index %in% c("silhouette", "bic")) && nclusters_auto(spec$nclusters)) {
+  # El BIC sale de las clases o perfiles latentes, que no existen con datos mixtos: queda Calinski-Harabasz
+  if (isTRUE(spec$index %in% c("silhouette", "bic")) && nclusters_auto(spec$nclusters) &&
+      !(spec$index == "bic" && ftype == "famd")) {
     pide <- if (spec$index == "silhouette") "cluster" else if (identical(ftype, "pca")) "mclust" else "poLCA"
     if (!requireNamespace(pide, quietly = TRUE))
       stop(t_("Para elegir el número de grupos con este criterio hace falta el paquete «%s».", pide))
@@ -298,14 +308,14 @@ scat_args <- function(d, spec, common) {
   # y solo tienen sentido si hay grupos (no con 0 o 1; con «auto» se calculan para el K elegido);
   # ninguno marcado = ninguno.
   extra <- extra_clusters(spec)
+  if (ftype == "famd") extra <- setdiff(extra, "latent")
   if (length(extra)) {
     # netCoin llama «lca» o «lpa» a las latentes, según sean cualitativas o numéricas las activas
-    args$clusters <- replace(extra, extra == "latent",
-                             if (identical(ftype, "pca") || (is.null(ftype) && all(vapply(d[vars], is.numeric, logical(1))))) "lpa" else "lca")
+    args$clusters <- replace(extra, extra == "latent", if (ftype == "pca") "lpa" else "lca")
     # Con más de 5000 casos surScat omite pam y hclust, salvo que se fuerce (lento y con mucha memoria)
     if (isTRUE(spec$force_clusters)) args$force_execution <- TRUE
   }
-  # Otros planos (spec$axes) además del de por defecto (MCA o PCA). Con Procrustes, cada uno se duplica
+  # Otros planos (spec$axes) además del de por defecto (MCA, PCA o FAMD). Con Procrustes, cada uno se duplica
   # ajustado (rotación, traslación y escala) al plano de por defecto, que es el primero.
   ax <- extra_axes(spec)
   if (length(ax)) {
@@ -626,8 +636,8 @@ extra_clusters <- function(spec) {
 extra_axes <- function(spec) {
   ax <- tolower(as.character(spec$axes))
   ax[ax == "mds"] <- "cmds"
-  # Las rotaciones solo existen con componentes principales: con correspondencias surScat las ignoraría
-  pos <- if (identical(spec$ftype, "mca")) axes_methods else c(axes_methods, axes_rotations)
+  # Las rotaciones solo existen con componentes principales: en los otros análisis surScat las ignoraría
+  pos <- if (isTRUE(spec$ftype %in% c("mca", "famd"))) axes_methods else c(axes_methods, axes_rotations)
   intersect(pos, ax)
 }
 
@@ -728,6 +738,8 @@ scat_colorear <- function(net, color) {
 # Lo que conviene avisar sobre el criterio elegido para el número de grupos (NULL si nada)
 net_aviso_criterio <- function(net, spec) {
   if (!identical(spec$index, "bic") || !nclusters_auto(spec$nclusters)) return(NULL)
+  if (identical(spec$ftype, "famd"))
+    return(t_("Con variables activas de los dos tipos no hay BIC: se ha usado Calinski-Harabasz."))
   if (!length(scat_agrupaciones(net))) return(t_("Con el criterio BIC sale un solo grupo: no hay conglomerados que colorear."))
   usado <- names(attr(net, "clusterIndex"))[2]
   if (length(usado) && !identical(usado, "bic"))

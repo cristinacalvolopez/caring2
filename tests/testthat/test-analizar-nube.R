@@ -46,7 +46,7 @@ test_that("nube de puntos: correspondencias, categorías y muestra dibujada", {
 test_that("nube de puntos: las tablas se dibujan, se guardan y se rehacen", {
   dir <- withr::local_tempdir()
   claves <- c("scat_contrib", "scat_perfil", "scat_varianza", "scat_rasgos", "scat_categorias", "scat_cruce")
-  r <- probar_tabla_modulo(list(type = "factorial", f_type = "mca", vars = c("genero", "internet", "prensa", "tv"),
+  r <- probar_tabla_modulo(list(type = "factorial", vars = c("genero", "internet", "prensa", "tv"),
                                 nclusters = "3", clusters = "hclust"),
                            stats::setNames(vector("list", 6), claves) |> lapply(function(x) NULL), dir)
   expect_match(r$html, "Tablas que se muestran")

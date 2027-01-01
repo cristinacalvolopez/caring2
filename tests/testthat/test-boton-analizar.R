@@ -9,10 +9,10 @@ test_that("cada análisis dice lo que le falta y calla cuando está todo", {
     expect_match(falta(tipo, vars = cats[1]), "al menos 2")
     expect_null(falta(tipo, vars = cats[1:2]))
   }
-  expect_null(falta("factorial", vars = nums, f_type = "pca"))
+  expect_null(falta("factorial", vars = nums))
+  expect_null(falta("factorial", vars = c(cats[1], nums[1])))       # de los dos tipos (datos mixtos)
   # las que quedan elegidas de otro análisis no cuentan
   expect_match(falta("correlaciones", vars = cats), "al menos 2")
-  expect_match(falta("factorial", vars = cats, f_type = "pca"), "al menos 2")
   expect_null(falta("correlaciones", vars = nums))
 
   expect_match(falta("arbol"), "con qué variables")

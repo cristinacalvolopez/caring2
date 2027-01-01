@@ -68,7 +68,7 @@ test_that("guardar desde el módulo de Análisis añade el paso", {
               state = shiny::reactiveValues(redes_preset = NULL), can_edit = shiny::reactive(TRUE),
               results_changed = function() NULL, add_step = function(s) { pasos <<- c(pasos, list(s)); TRUE })
   shiny::testServer(mod_redes_server, args = list(ctx = ctx), {
-    session$setInputs(type = "factorial", f_type = "mca", vars = c("genero", "internet", "prensa", "tv"), nclusters = "3", go = 1)
+    session$setInputs(type = "factorial", vars = c("genero", "internet", "prensa", "tv"), nclusters = "3", go = 1)
     session$setInputs(guardar = 1)
     session$setInputs(gu_si_1 = TRUE, gu_si_2 = FALSE, gu_si_3 = TRUE, gu_nom_1 = "eje1", gu_nom_3 = "tipos", guardar_ok = 1)
   })

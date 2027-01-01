@@ -75,7 +75,7 @@ test_that("la pantalla ofrece «Colorear por» y el criterio, y solo envía lo q
   ctx <- list(data = shiny::reactive(d), proj = proj, state = shiny::reactiveValues(redes_preset = NULL),
               can_edit = shiny::reactive(TRUE), results_changed = function() NULL)
   shiny::testServer(mod_redes_server, args = list(ctx = ctx), {
-    session$setInputs(type = "factorial", f_type = "mca", vars = c("genero", "educacion"), clusters = "latent",
+    session$setInputs(type = "factorial", vars = c("genero", "educacion"), clusters = "latent",
                       nclusters = "auto", index = "bic", color = "genero")
     html <- as.character(output$color_ui$html)
     for (x in c("Colorear por", "g:latent", "Género")) expect_match(html, x, fixed = TRUE)

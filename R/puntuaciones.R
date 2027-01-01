@@ -65,11 +65,15 @@ puntuaciones_opciones <- function(d, net, spec) {
   if (is.null(l)) return(NULL)
   pca <- identical(l$type, "pca")
   fx <- scat_eje(spec$xaxis, 1L)$factor; fy <- scat_eje(spec$yaxis, 2L)$factor    # NA: hay una variable
-  tope <- if (pca) length(spec$vars) else sum(vapply(d[spec$vars], nlevels, 1L)) - 1L
+  # factores que hay: en datos mixtos, uno por variable numérica y categorías menos una por cada categórica
+  tope <- switch(l$type, pca = length(spec$vars),
+    famd = sum(vapply(d[spec$vars], function(x) if (is.numeric(x)) 1 else nlevels(droplevels(factor(x))) - 1, 1)),
+    sum(vapply(d[spec$vars], nlevels, 1L)) - 1L)
   n <- min(max(axes_int(spec$nfactors, 2L), fx, fy, na.rm = TRUE), tope)
   pref <- if (pca) "CP" else "F"
   out <- lapply(seq_len(n), function(i) fila(paste0("f", i), "factor", paste0(pref, i),
-    paste0(t_("Puntuación"), " ", pref, i, " (", if (pca) t_("componentes principales") else t_("correspondencias"), ")"),
+    paste0(t_("Puntuación"), " ", pref, i, " (",
+           switch(l$type, pca = t_("componentes principales"), famd = t_("datos mixtos"), t_("correspondencias")), ")"),
     i %in% c(fx, fy)))
   # las rotaciones: cada componente rotado, una vez, aunque salga en varios planos
   vistos <- character()

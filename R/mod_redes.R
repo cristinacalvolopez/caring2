@@ -11,7 +11,7 @@ falta_para_analizar <- function(d, tipo, x) {
     if (length(elegidas(x$vars, entre)) < n) t_("Falta: elegir al menos %s variables.", n)
   }
   switch(tipo,
-    factorial = al_menos(switch(x$f_type %||% "", mca = cats, pca = nums, c(cats, nums))),
+    factorial = al_menos(c(cats, nums)),
     coincidencias = , loglineal = al_menos(cats),
     correlaciones = al_menos(nums),
     multiple = {
@@ -177,23 +177,14 @@ mod_redes_server <- function(id, ctx) {
         loglineal = multi(cats, t_("Variables"), t_("Categóricas. Mejor pocas variables (3–6).")),
         correlaciones = multi(nums, t_("Variables"), t_("Numéricas. Cada variable será un nodo.")),
         factorial = {
-          # Dos modelos distintos: correspondencias múltiples (cualitativas) y componentes principales (cuantitativas)
-          ft <- input$f_type
-          if (!isTRUE(ft %in% c("mca", "pca"))) ft <- if (length(cats) >= 2 || !length(nums)) "mca" else "pca"
-          act <- if (ft == "mca") cats else nums
           todas_vars <- c(cats, nums)
           tagList(
-            radioButtons(ns("f_type"), t_("Tipo de análisis"), selected = ft,
-              choiceValues = c("mca", "pca"),
-              choiceNames = c(t_("Correspondencias (variables cualitativas)"),
-                              t_("Factorial (variables cuantitativas)"))),
-            selectizeInput(ns("vars"), t_("Variables activas"), choices = elegidas_primero(act, prev), multiple = TRUE,
-                           selected = intersect(prev, act),
-                           options = opciones_ordenadas(t_("Elige variables…"))),
-            { session$userData$vars_choices <- act; group_adder_ui(ns("vars_grp"), d) },
+            selectizeInput(ns("vars"), t_("Variables activas"), choices = elegidas_primero(todas_vars, prev), multiple = TRUE,
+                           selected = intersect(prev, todas_vars),
+                           options = opciones_ordenadas(t_("Categóricas o numéricas…"))),
+            { session$userData$vars_choices <- todas_vars; group_adder_ui(ns("vars_grp"), d) },
             p(class = "c-hint", style = "margin-top:-8px",
-              if (ft == "mca") t_("Categóricas. Construyen los ejes. Las numéricas se pueden agrupar en tramos en Datos.")
-              else t_("Numéricas. Construyen los ejes.")),
+              t_("Construyen los ejes. Pueden ser categóricas (correspondencias), numéricas (componentes principales) o de los dos tipos (análisis de datos mixtos).")),
             selectizeInput(ns("passive"), t_("Variables pasivas (opcional)"),
                            choices = elegidas_primero(todas_vars, isolate(input$passive)), multiple = TRUE,
                            selected = intersect(isolate(input$passive), todas_vars),
@@ -259,6 +250,11 @@ mod_redes_server <- function(id, ctx) {
         }
       )
     })
+
+    # Nube de puntos: qué análisis sale de las activas elegidas («pca», «mca» o «famd»); algunas opciones
+    # solo se ofrecen con uno de ellos
+    output$activas <- renderText(scat_tipo(data(), input$vars) %||% "")
+    outputOptions(output, "activas", suspendWhenHidden = FALSE)
 
     # Árbol: solo se pueden forzar las variables explicativas elegidas
     elegidas_para_forzar <- function() {
@@ -341,7 +337,7 @@ mod_redes_server <- function(id, ctx) {
           bslib::accordion(open = FALSE, class = "mb-3",
             bslib::accordion_panel(t_("Ejes"),
               chk("axes", axes_methods, t_("Otros planos")),
-              conditionalPanel("input.f_type == 'pca'", ns = ns, chk("rot", axes_rotations)),
+              conditionalPanel("output.activas == 'pca'", ns = ns, chk("rot", axes_rotations)),
               conditionalPanel("(input.axes && input.axes.length) || (input.rot && input.rot.length)", ns = ns,
                 fila(
                   div(title = t_("Añade una copia de cada plano, rotada, trasladada y reescalada para parecerse al plano elegido"),
@@ -376,7 +372,10 @@ mod_redes_server <- function(id, ctx) {
                             selected = keep("index", "ch")),
                 conditionalPanel("input.index == 'bic'", ns = ns,
                   p(class = "c-hint", style = "margin-top:-8px",
-                    t_("El BIC estima clases o perfiles latentes para cada número de grupos: es más lento, no usa la ponderación y puede salir un solo grupo."))))),
+                    t_("El BIC estima clases o perfiles latentes para cada número de grupos: es más lento, no usa la ponderación y puede salir un solo grupo.")),
+                  conditionalPanel("output.activas == 'famd'", ns = ns,
+                    p(class = "c-hint", style = "margin-top:-8px",
+                      t_("Con variables activas de los dos tipos no hay BIC: se usará Calinski-Harabasz.")))))),
             if ("clusters" %in% o) tagList(
               checkboxGroupInput(ns("clusters"), t_("Otros métodos de conglomerados (opcional)"),
                 choices = t_n(cluster_methods), selected = keep("clusters", NULL)),
@@ -384,8 +383,12 @@ mod_redes_server <- function(id, ctx) {
                 t_("El color y la columna «Grupos» salen siempre de K-medias sobre los factores. Cada método marcado añade otra columna de grupos para compararlos. "),
                 t_("Con «auto» se calculan para el número de grupos que se elija. No se aplican con 0 o 1 grupo.")),
               conditionalPanel("input.clusters && input.clusters.indexOf('latent') >= 0", ns = ns,
-                p(class = "c-hint", style = "margin-top:-8px",
-                  t_("Las clases latentes (con correspondencias) y los perfiles latentes (con factorial) se estiman sin ponderación. Necesitan bastantes variables y casos.")))),
+                conditionalPanel("output.activas != 'famd'", ns = ns,
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    t_("Las clases latentes (con correspondencias) y los perfiles latentes (con componentes principales) se estiman sin ponderación. Necesitan bastantes variables y casos."))),
+                conditionalPanel("output.activas == 'famd'", ns = ns,
+                  p(class = "c-hint", style = "margin-top:-8px",
+                    t_("Con variables activas de los dos tipos no se calculan clases ni perfiles latentes."))))),
             if ("clusters" %in% o) tagList(
               checkboxGroupInput(ns("comunidades"), t_("Comunidades de casos (opcional)"), inline = TRUE,
                 choiceNames = as.list(unname(t_(names(comunidad_metodos)))), choiceValues = unname(comunidad_metodos),
@@ -528,6 +531,7 @@ mod_redes_server <- function(id, ctx) {
       vs <- unique(c(input$vars, input$passive, setdiff(c(input$xaxis, input$yaxis), c("1", "2"))))
       vs <- vs[vs %in% names(d)]
       metodos <- intersect(input$clusters, cluster_methods)
+      if (identical(scat_tipo(d, input$vars), "famd")) metodos <- setdiff(metodos, "latent")
       coms <- intersect(input$comunidades, comunidad_metodos)
       ch <- c(stats::setNames("", t_("Grupos (K-medias)")),
               stats::setNames(paste0("g:", metodos[metodos != ""]),
@@ -586,6 +590,7 @@ mod_redes_server <- function(id, ctx) {
       t <- input$type %||% "factorial"
       o <- net_options(t)
       val <- function(k, v) if (k %in% o) v
+      ftype <- if (t == "factorial") scat_tipo(data(), input$vars)
       compact(list(type = t, vars = input$vars, dep = if (t == "regresion") input$dep else if (t == "arbol") input$a_dep,
            minsplit = if (t == "arbol") arbol_numero(input$a_minsplit), minnode = if (t == "arbol") arbol_numero(input$a_minnode),
            depth = if (t == "arbol") arbol_numero(input$a_depth),
@@ -593,7 +598,7 @@ mod_redes_server <- function(id, ctx) {
            forcevars = if (t == "arbol") intersect(input$a_force, input$vars), exhaust = if (t == "arbol" && isTRUE(input$a_exhaust)) TRUE,
            treestyle = if (t == "arbol") input$a_treestyle, nodeplot = if (t == "arbol") input$a_nodeplot,
            whisker = if (t == "arbol") input$a_whisker, shade = if (t == "arbol") input$a_shade, missing = if (t == "arbol") isTRUE(input$a_missing),
-           ftype = if (t == "factorial") input$f_type,
+           ftype = ftype,
            passive = if (t == "factorial") setdiff(input$passive, input$vars),
            weight = input$weight, title = input$title, note = input$note, cex = input$cex,
            cross = if (t == "multiple") input$cross,
@@ -625,7 +630,7 @@ mod_redes_server <- function(id, ctx) {
            # solo lo que sigue estando: una variable del análisis o los grupos de un método marcado
            color = if (t == "factorial" && isTRUE(input$color %in% c(input$vars, input$passive, input$xaxis, input$yaxis,
                                                                   paste0("g:", c(input$clusters, input$comunidades))))) input$color,
-           axes = val("axes", c(input$axes, if (identical(input$f_type, "pca")) input$rot)),
+           axes = val("axes", c(input$axes, if (identical(ftype, "pca")) input$rot)),
            procrustes = if ("axes" %in% o && length(c(input$axes, input$rot)) && isTRUE(input$procrustes)) TRUE,
            align = if ("axes" %in% o && isTRUE(input$procrustes) && nzchar(input$align %||% "")) input$align,
            xaxis = if ("axes" %in% o && isTRUE(input$xaxis != "1")) valor_eje(input$xaxis),
@@ -642,7 +647,7 @@ mod_redes_server <- function(id, ctx) {
     # dibujar únicamente cuando cambia ese texto (reactiveVal no avisa si el valor es el mismo).
     falta <- reactiveVal(NULL)
     observe(falta(falta_para_analizar(data(), input$type %||% "factorial",
-      list(vars = input$vars, f_type = input$f_type, dep = input$dep, a_dep = input$a_dep, model = input$model,
+      list(vars = input$vars, dep = input$dep, a_dep = input$a_dep, model = input$model,
            t_name = input$t_name, t_start = input$t_start, t_end = input$t_end))))
     output$go_ui <- renderUI({
       f <- falta()
@@ -680,6 +685,10 @@ mod_redes_server <- function(id, ctx) {
                  t_("los demás pueden fallar si hay muy pocos casos o variables.")))
         for (f in attr(res$net, "comunidadesFallos")) showNotification(paste0(t_("Comunidades: "), f), type = "warning", duration = 15)
         om <- net_clusters_omitidos(res$net, s)
+        if (identical(s$ftype, "famd") && "latent" %in% om) {
+          showNotification(t_("Con variables activas de los dos tipos no se calculan clases ni perfiles latentes."), type = "warning", duration = 15)
+          om <- setdiff(om, "latent")
+        }
         falta <- paquetes_que_faltan(om, ftype = s$ftype)
         ac <- net_aviso_criterio(res$net, s)
         if (!is.null(ac)) showNotification(ac, type = "warning", duration = 15)

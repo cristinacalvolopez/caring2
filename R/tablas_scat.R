@@ -31,7 +31,8 @@ scat_soluciones <- function(net, spec) {
   # sin planos añadidos, netCoin nombra el principal con los rótulos de los ejes, sin el paréntesis
   principal <- if (length(planos)) planos[1] else attr(net, "planeName") %||%
     paste(sub(" *\\([^()]*\\) *$", "", as.character(net$options$axesLabels)[1:2]), collapse = "-")
-  nombre <- if (l$type == "pca") t_("Componentes principales") else t_("Correspondencias múltiples")
+  nombre <- switch(l$type, pca = t_("Componentes principales"), famd = t_("Análisis de datos mixtos"),
+                   t_("Correspondencias múltiples"))
   if (!all(is.na(ejes))) nombre <- paste0(nombre, " (", paste(ejes[!is.na(ejes)], collapse = t_(" y ")), ")")
   out <- list(list(plano = principal, rot = NULL, ejes = ejes, nombre = nombre))
   for (p in planos[-1]) {
@@ -132,7 +133,7 @@ col_num <- function(id, name, tipo = "", digits = 2, minWidth = 90) {
 
 # Contribuciones -----------------------------------------------------------------------------
 # Por cada eje: la saturación (componentes principales) o la medida de discriminación η²
-# (correspondencias) y la contribución, el % del eje que se debe a cada variable activa
+# (correspondencias y datos mixtos; en estos, r² en las numéricas) y la contribución, el % del eje que se debe a cada variable activa
 # (su cuadrado de saturación, o su η², sobre la suma de los de todas las activas).
 scat_contrib_tipos <- c(medida = "Saturación o discriminación (η²)", contrib = "Contribución (%)", h2 = "Comunalidad")
 
@@ -284,12 +285,12 @@ ajuste_plano <- function(y, x1, x2, w) {
   max(0, 1 - sum(w * stats::lm.wfit(cbind(1, x1, x2), y, w)$residuals^2) / total)
 }
 
-# Coordenadas de las categorías (correspondencias) -------------------------------------------
+# Coordenadas de las categorías (correspondencias y datos mixtos) ----------------------------
 # Cada categoría, en el punto medio (ponderado) de los casos dibujados que la tienen
 scat_categorias_tipos <- c(n = "Casos (n)", coord = "Coordenadas", papel = "Activa o pasiva")
 
 scat_categorias <- function(d, net, spec) {
-  if (!identical(attr(net, "loadings")$type, "mca")) return(NULL)
+  if (!isTRUE(attr(net, "loadings")$type %in% c("mca", "famd"))) return(NULL)
   cs <- scat_casos(net, spec)
   s <- scat_solucion(net, spec)
   if (!all(c("fx", "fy") %in% names(cs$nd))) return(NULL)
@@ -424,7 +425,7 @@ proveedores_scat <- function() list(
   scat_contrib = prov_scat("scat_contrib", t_("Contribuciones de las variables"), scat_contrib_tipos,
     function(d, net, spec) scat_contrib(d, net, spec, spec$scat_sol),
     paste(t_("Qué variables activas construyen cada eje representado. La saturación es la correlación de la variable con el eje"),
-          t_("(en correspondencias, η²: la parte de la variación del eje que explica la variable). La contribución es el porcentaje"),
+          t_("(en correspondencias y datos mixtos, η²: la parte de la variación del eje que explica la variable; en las numéricas, r²). La contribución es el porcentaje"),
           t_("del eje que se debe a cada variable: las de cada columna suman 100.")),
     t_("No se han podido preparar las contribuciones."),
     nota = function(d, net, spec) paste0(t_("Solución: "), scat_solucion(net, spec, spec$scat_sol)$nombre, ".")),
@@ -432,7 +433,7 @@ proveedores_scat <- function() list(
     function(d, net, spec) scat_categorias_cols(scat_categorias(d, net, spec)),
     paste(t_("Posición de cada categoría en el gráfico: el punto medio de los casos que la tienen."),
           t_("El ajuste (0 a 1) dice cuánto de la categoría recoge el plano: cerca de 0, su posición informa poco.")),
-    t_("Solo hay coordenadas de categorías en el análisis de correspondencias."),
+    t_("Solo hay coordenadas de categorías cuando hay variables activas categóricas."),
     nota = function(d, net, spec) scat_muestra_nota(d, spec, net)),
   scat_perfil = prov_scat("scat_perfil", t_("Medias de los grupos"), scat_perfil_tipos,
     function(d, net, spec) scat_perfil(d, net, spec, spec$scat_sol, spec$scat_grupo),
@@ -461,7 +462,7 @@ scat_controles <- function(ns, net, spec, previo = list()) {
   ch_sol <- stats::setNames(names(sols), vapply(sols, `[[`, "", "nombre"))
   extras <- function(id, claves) if (length(claves)) shiny::checkboxGroupInput(ns(id), t_("Tablas adicionales"), inline = TRUE,
     choices = stats::setNames(claves, t_(unname(scat_extras[claves]))), selected = intersect(previo$extra, claves))
-  de_factores <- if (identical(attr(net, "loadings")$type, "mca")) "scat_categorias"
+  de_factores <- if (isTRUE(attr(net, "loadings")$type %in% c("mca", "famd"))) "scat_categorias"
   de_grupos <- c(if (length(grupos)) "scat_rasgos", if (length(grupos) > 1) "scat_cruce")
   vista <- function(v, ...) shiny::conditionalPanel(
     paste0(if (v == "grupos") "input.scat_vista == 'grupos'" else "input.scat_vista != 'grupos'"), ns = ns, ...)

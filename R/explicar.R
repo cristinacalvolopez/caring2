@@ -382,8 +382,11 @@ explain_network <- function(d, spec, net) {
   pasa <- ex_p(t_("Pasa el ratón o pulsa sobre un nodo o un enlace para ver sus valores; en el panel de la red puedes buscar, filtrar y cambiar el tamaño y el color."))
   switch(t,
     factorial = {
-      tipo <- if (identical(spec$ftype, "pca")) t_("un <strong>análisis factorial (componentes principales)</strong>, porque las variables activas son cuantitativas")
-              else t_("un <strong>análisis de correspondencias múltiples</strong>, porque las variables activas son cualitativas")
+      ft <- scat_tipo(d, vars) %||% "mca"
+      tipo <- switch(ft,
+        pca = t_("un <strong>análisis factorial (componentes principales)</strong>, porque las variables activas son cuantitativas"),
+        famd = t_("un <strong>análisis factorial de datos mixtos</strong> (Pagès, 2004), porque hay variables activas cuantitativas y cualitativas"),
+        t_("un <strong>análisis de correspondencias múltiples</strong>, porque las variables activas son cualitativas"))
       nc <- tryCatch(parse_nclusters(spec$nclusters), error = function(e) NULL)
       tagList(
         ex_sec(t_("Qué se analiza"), ex_p(t_("Se hace "), tipo, t_(". Variables <strong>activas</strong> (construyen los ejes): "), ex_vars(d, vars), ".", pond),
@@ -393,7 +396,7 @@ explain_network <- function(d, spec, net) {
                if (length(spec$color) && !startsWith(spec$color, "g:")) ex_p(t_("El <strong>color</strong> indica la respuesta en "), ex_vars(d, spec$color), ".")
                else if (length(nc) && !identical(nc, 0L)) ex_p(t_("El <strong>color</strong> indica el <strong>conglomerado</strong>: grupos de casos parecidos entre sí"),
                                                          if (is.character(nc)) t_(" (el número de grupos lo elige el propio análisis)") else "", "."),
-               if ("latent" %in% spec$clusters) ex_p(if (identical(spec$ftype, "pca")) t_("Los <strong>perfiles latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus medias, y reparten a cada caso en el más probable.")
+               if ("latent" %in% spec$clusters && ft != "famd") ex_p(if (ft == "pca") t_("Los <strong>perfiles latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus medias, y reparten a cada caso en el más probable.")
                                                      else t_("Las <strong>clases latentes</strong> suponen que hay unos pocos tipos de casos, cada uno con sus probabilidades de respuesta, y reparten a cada caso en la más probable."),
                                                      t_(" Se estiman sin ponderación.")),
                if (length(spec$comunidades)) ex_p(t_("Las <strong>comunidades</strong> de casos se forman uniendo cada caso con los que más se le parecen en las variables activas y agrupando los que quedan muy conectados entre sí. El número de grupos sale solo y los muy pequeños se juntan en «resto».")),
