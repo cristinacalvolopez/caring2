@@ -214,14 +214,14 @@ test_that("dar nombre a los perdidos en varias variables", {
   for (v in names(r)) expect_equal(as.character(env$datos[[v]]), as.character(r[[v]]))
   expect_equal(levels(env$datos$b), c("x", "y"))
   m <- as.character(datos_tools_menu(function(x) x))
-  expect_match(m, "Dar nombre a los perdidos")
+  expect_match(m, "Convertir perdidos en categoría")
 })
 
 test_that("el menú de herramientas tiene el grupo Fusionar y marcar perdidos en varias", {
   m <- as.character(datos_tools_menu(function(x) x))
-  expect_match(m, "Asignar perdidos en variables")
+  expect_match(m, "Convertir valores en perdidos")
   pos <- function(t) regexpr(t, m, fixed = TRUE)[1]
-  expect_true(pos("Transformar") < pos("Asignar perdidos") && pos("Asignar perdidos") < pos("Fusionar"))
+  expect_true(pos("Transformar") < pos("Convertir valores en perdidos") && pos("Convertir valores en perdidos") < pos("Fusionar"))
   expect_true(pos("Fusionar") < pos("Unir otro archivo") && pos("Unir otro archivo") < pos("Libro de códigos"))
 })
 

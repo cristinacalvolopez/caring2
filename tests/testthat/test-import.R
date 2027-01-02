@@ -68,3 +68,19 @@ test_that("un .sav con la fecha de cabecera mal escrita (como los del CIS) se le
   g <- tempfile(fileext = ".sav"); haven::write_sav(data.frame(x = 1:2), g)
   expect_equal(as.vector(read_sav_fecha(g)$x), c(1, 2))
 })
+
+test_that("las etiquetas que solo repiten un número con decimales no convierten un peso en categórica", {
+  pesos <- c(2.87887, 0.97922, 1, 2.87887)
+  d <- data.frame(
+    PESO = haven::labelled(pesos, c(`2,87887` = 2.87887, `,97922` = 0.97922, `1,00000` = 1), label = "Ponderación"),
+    # con texto, sigue siendo categórica aunque los códigos tengan decimales
+    nota = haven::labelled(c(1.5, 2, 1.5, 2), c(`Uno y medio` = 1.5, Dos = 2)),
+    # etiquetas iguales al código entero: como siempre
+    escala = haven::labelled(c(1, 2, 1, 2), c(`1` = 1, `2` = 2)))
+  x <- standardize_data(d)
+  expect_equal(var_type(x$PESO), "numérica")
+  expect_equal(as.vector(x$PESO), pesos)
+  expect_equal(attr(x$PESO, "label"), "Ponderación")
+  expect_equal(levels(x$nota), c("Uno y medio", "Dos"))
+  expect_true(is.factor(x$escala))
+})

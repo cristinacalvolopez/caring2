@@ -84,10 +84,12 @@ historial_server <- function(input, output, session, ctx, data) {
     r <- proj$recipe
     req(i >= 1, i <= length(r))
     if (a != "info" && !ctx$can_edit()) return(showNotification(t_("Este proyecto es de solo lectura."), type = "error"))
+    # al quitar o desactivar el paso del CIS, sus grupos salen de los pasos de grupos posteriores
+    ajustar <- function(poner) if (identical(r[[i]]$op, "cis")) cis_en_grupos(r, i, proj$original, proj$dir, poner) else r
     switch(a,
-      remove = guardar(r[-i], t_("No se puede quitar este paso porque otros dependen de él:")),
+      remove = guardar(ajustar(FALSE)[-i], t_("No se puede quitar este paso porque otros dependen de él:")),
       toggle = {
-        nr <- r; nr[[i]]$off <- if (activo(r[[i]])) TRUE else NULL
+        nr <- ajustar(!activo(r[[i]])); nr[[i]]$off <- if (activo(r[[i]])) TRUE else NULL
         guardar(nr, t_("No se puede desactivar este paso porque otros dependen de él:"))
       },
       info = ver_paso(i),

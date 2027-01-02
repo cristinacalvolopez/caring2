@@ -360,7 +360,7 @@ help_text <- function() {
   tagList(
     tags$ol(
       tags$li(tags$strong(t_("Datos. ")), t_("Sube tu archivo (SPSS, Stata, CSV, Excel…). Renombra, recodifica, marca perdidos, crea variables o filtra casos. Cada cambio queda en el historial y se puede quitar; el archivo original nunca se modifica. "),
-              c2(t_("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios."))),
+              c2(t_("Si es un estudio del CIS, caring2 te ofrece armonizar sus variables sociodemográficas (género, edad, ideología, estudios, clase…) para compararlo con otros estudios, y recodificar las de voto por familias políticas."))),
       tags$li(tags$strong(t_("Tablas. ")), c2(t_("Elige una, dos o tres dimensiones para describir o cruzar variables. caring2 escoge el gráfico, la tabla y la prueba estadística."))),
       tags$li(tags$strong(t_("Análisis. ")), t_("Elige qué quieres ver (coincidencias, correlaciones, regresión…) y las variables. La red es interactiva: arrastra nodos, busca, filtra y exporta.")),
       tags$li(tags$strong(t_("Informes. ")), t_("Con «+ Añadir al informe» guardas gráficos, tablas y redes. En Informes los colocas en diapositivas o en un informe y los exportas a PowerPoint, Word, PDF o HTML."))

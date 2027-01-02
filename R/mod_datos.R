@@ -76,7 +76,8 @@ catlabels_ui <- function(ns, x) {
     actionButton(ns("save_cats"), t_("Guardar etiquetas"), class = "btn-primary"))
 }
 
-formula_help <- function() {
+# `nueva`: en «Nueva variable» se explica además lo que crea variables y no sirve para filtrar
+formula_help <- function(nueva = FALSE) {
   tags$details(
     tags$summary(class = "text-primary", style = "cursor:pointer", t_("Ayuda para escribir fórmulas y condiciones")),
     div(class = "c-hint", style = "margin-top:8px",
@@ -92,7 +93,9 @@ formula_help <- function() {
         tags$li(tags$code("ntiles(ingresos, 4)"), t_(" · cuartiles: grupos con el mismo número de casos (3 terciles, 5 quintiles, "),
                 t_("10 deciles). Por percentiles: "), tags$code("ntiles(ingresos, c(0.2, 0.8))"),
                 t_(" (tres grupos: 20%, 60% y 20%). Con pesos: "), tags$code("ntiles(ingresos, 4, peso)"), t_(". Para quedarse con un grupo: "),
-                tags$code("as.numeric(ntiles(ingresos, 4)) == 4"))
+                tags$code("as.numeric(ntiles(ingresos, 4)) == 4")),
+        if (nueva) tags$li(tags$code("rselect(0.5)"), t_(" · selección al azar: la mitad de los casos quedan como «Seleccionados» y el resto como «Omitidos». Un número entero dice cuántos casos: "),
+                tags$code("rselect(100)"), t_(". Para obtener otra selección, añade una semilla: "), tags$code("rselect(0.5, 7)"))
       ),
       p(t_("Los textos van entre comillas. Las categorías se escriben tal como aparecen en la lista."))
     )
@@ -360,7 +363,7 @@ mod_datos_server <- function(id, ctx) {
           selectizeInput(ns("nv_insert"), NULL, choices = stats::setNames(c("", names(data())), c(t_("Insertar variable…"), names(data()))), width = "260px"),
           span(class = "c-hint", "o escribe su nombre directamente")),
         uiOutput(ns("nv_preview")),
-        formula_help(),
+        formula_help(nueva = TRUE),
         footer = tagList(modalButton(t_("Cancelar")), actionButton(ns("nv_create"), t_("Crear variable"), class = "btn-primary"))))
     })
 
@@ -388,8 +391,9 @@ mod_datos_server <- function(id, ctx) {
 
     observeEvent(input$nv_create, {
       nm <- trimws(input$nv_name %||% "")
-      ok <- ctx$add_step(list(op = "compute", to = nm, expr = trimws(input$nv_expr %||% ""),
-                              label = trimws(input$nv_label %||% "")))
+      expr <- trimws(input$nv_expr %||% "")
+      ok <- ctx$add_step(compact(list(op = "compute", to = nm, expr = expr, label = trimws(input$nv_label %||% ""),
+                                      niveles = if (usa_rselect(expr)) niveles_rselect())))
       if (ok) { removeModal(); sel(nm) }
     })
 
@@ -889,8 +893,9 @@ mod_datos_server <- function(id, ctx) {
       tryCatch(es_cis(project_original(proj$dir), proj$info$archivo %||% ""), error = function(e) NULL)
     })
     cis_offer <- function() {
+      if (!ctx$can_edit() || any(vapply(proj$recipe, function(s) identical(s$op, "cis"), logical(1)))) return(NULL)
       cis <- cis_info()
-      if (is.null(cis) || !ctx$can_edit() || any(vapply(proj$recipe, function(s) identical(s$op, "cis"), logical(1)))) return(NULL)
+      if (is.null(cis)) return(NULL)
       div(class = "c-hint mb-2", t_("Este archivo es el estudio del CIS n.º "), cis$estudio, ". ",
           actionLink(ns("cis_add"), t_("Armonizar sus variables sociodemográficas")))
     }
@@ -900,24 +905,28 @@ mod_datos_server <- function(id, ctx) {
       # Si los cambios ya hechos usan variables que la armonización sustituye, se avisa antes
       choque <- tryCatch(withProgress(message = t_("Comprobando el estudio del CIS…"), value = 0.5,
         cis_choques(proj$original, proj$recipe, project_original(proj$dir), cis$estudio)), error = function(e) character())
-      if (length(choque)) {
+      # Se pregunta si hay algo que avisar o variables de voto que se puedan dejar fuera
+      if (length(choque) || length(cis$partidos)) {
         return(showModal(modalDialog(title = t_("Antes de armonizar"), easyClose = TRUE,
-          p(t_("Algunos cambios del historial usan "), if (length(choque) == 1) t_("la variable ") else t_("las variables "),
+          if (length(choque)) tagList(p(t_("Algunos cambios del historial usan "), if (length(choque) == 1) t_("la variable ") else t_("las variables "),
             tags$strong(paste(choque, collapse = ", ")), t_(". Al armonizar, "),
             if (length(choque) == 1) t_("la del archivo pasa") else t_("las del archivo pasan"), t_(" a llamarse "),
             tags$code(paste0(choque[1], "_ORIG")), if (length(choque) > 1) "…", t_(" y esos cambios se harán sobre "),
             if (length(choque) == 1) t_("la armonizada") else t_("las armonizadas"), t_(", que se llaman igual.")),
-          p(class = "c-hint", t_("Si no es lo que quieres, cancela, quita esos cambios del historial, armoniza y vuelve a hacerlos.")),
+          p(class = "c-hint", t_("Si no es lo que quieres, cancela, quita esos cambios del historial, armoniza y vuelve a hacerlos."))),
+          cis_casilla_partidos(ns("cis_partidos"), cis),
           footer = tagList(modalButton(t_("Cancelar")),
-                           actionButton(ns("cis_add_ok"), t_("Armonizar igualmente"), class = "btn-primary")))))
+                           actionButton(ns("cis_add_ok"), if (length(choque)) t_("Armonizar igualmente") else t_("Armonizar"),
+                                        class = "btn-primary")))))
       }
       cis_apply()
     })
-    observeEvent(input$cis_add_ok, { removeModal(); cis_apply() })
-    cis_apply <- function() {
+    observeEvent(input$cis_add_ok, { removeModal(); cis_apply(!isFALSE(input$cis_partidos)) })
+    cis_apply <- function(partidos = TRUE) {
       cis <- cis_info()
       req(cis)
-      nr <- c(list(cis_step(cis, proj$info$archivo)), proj$recipe)
+      nr <- c(list(cis_step(cis, proj$info$archivo, partidos)), proj$recipe)
+      nr <- cis_en_grupos(nr, 1, proj$original, proj$dir)
       test <- withProgress(message = t_("Armonizando las variables del CIS…"), value = 0.5,
                            tryCatch(apply_recipe(proj$original, nr, proj$dir), error = function(e) e))
       if (inherits(test, "error")) return(showNotification(error_es(test), type = "error", duration = 10))
@@ -1015,7 +1024,7 @@ missing_ui <- function(ns, x, marcados = character()) {
   n_na <- sum(is.na(x))
   nombrar <- if (!n_na) NULL else if (is.factor(x)) {
     tagList(tags$hr(),
-      tags$strong(t_("Dar nombre a los perdidos")),
+      tags$strong(t_("Convertir perdidos en categoría")),
       p(class = "c-hint", fmt_int(n_na), if (n_na == 1) t_(" caso perdido pasa") else t_(" casos perdidos pasan"),
         t_(" a ser una categoría más, y saldrá en las tablas. "),
         if (is.ordered(x)) t_("La variable dejará de ser ordinal, porque esta categoría no tiene lugar en la escala. "),

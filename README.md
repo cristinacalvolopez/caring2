@@ -34,7 +34,7 @@ Todo ocurre dentro de un proyecto, en cuatro pasos:
    local, también R) y renombrar, recodificar, marcar perdidos, cambiar tipos, crear
    variables con fórmulas, filtrar casos y definir conjuntos de respuesta múltiple
    (*caring2* sugiere los que detecta). Con los estudios del CIS, armoniza las variables
-   sociodemográficas. El archivo original nunca se modifica: cada cambio queda en un
+   sociodemográficas y recodifica las de voto por familias políticas. El archivo original nunca se modifica: cada cambio queda en un
    historial que se puede deshacer y exportar como script de R.
 2. **Tablas.** Tablas, gráficos y pruebas estadísticas de una a tres variables (con
    variable de control), con varias variables a la vez en filas y columnas y ponderación

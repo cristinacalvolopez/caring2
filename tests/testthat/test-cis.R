@@ -140,3 +140,94 @@ test_that("un .caring que usaba laboral se importa sin esos pasos y lo dice", {
   mal <- import_project(con, a, exportar(list(op = "rename", var = "no_existe", to = "x")))
   expect_false(mal$ok)
 })
+
+# El mismo estudio, con una variable de intención de voto en medio
+cis_con_voto <- function(n = 30) {
+  d <- haven::read_sav(cis_falso(n))
+  d$INTENCIONG <- haven::labelled(rep_len(c(1, 2, 3, 96, 98), n),
+    c(PP = 1, PSOE = 2, VOX = 3, `Partido Socialista Unificado de Ninguna Parte` = 50, `En blanco` = 96, N.S. = 98),
+    label = "Intención de voto en unas supuestas elecciones generales")
+  d <- d[c("ESTUDIO", "SEXO", "INTENCIONG", "EDAD", "ESCIDEOL", "P1")]
+  f <- tempfile(fileext = ".sav"); haven::write_sav(d, f)
+  f
+}
+
+test_that("las variables de voto se recodifican detrás de su original y quedan agrupadas", {
+  f <- cis_con_voto()
+  cis <- es_cis(f, "3577.sav")
+  expect_equal(cis$partidos, "INTENCIONG")
+
+  con <- local_storage()
+  a <- get_user(con, create_user(con, "a@ejemplo.com", "A", "contraseña-segura")$id)
+  r <- create_project(con, a, f, "3577.sav", cis = cis)
+  expect_true(r$ok)
+  expect_null(r$aviso)
+  dir <- project_path(con, r$id)
+  rec <- read_recipe(dir)
+  expect_true(rec[[1]]$partidos)
+  orig <- read_any(project_original(dir))
+  x <- apply_recipe(orig, rec, dir)
+
+  expect_equal(match("intenciong_fam", names(x)), match("INTENCIONG", names(x)) + 1)
+  expect_equal(x$INTENCIONG, orig$INTENCIONG)                     # la original no se toca
+  fam <- x$intenciong_fam
+  expect_equal(levels(fam), c("PSOE", "PP", "VOX", "En blanco", "NS/NC"))   # solo las que tienen casos
+  expect_equal(unname(attr(fam, "codes")), c("1", "2", "3", "8996", "9998"))
+  expect_equal(as.character(fam[1:3]), c("PP", "PSOE", "VOX"))
+  expect_match(attr(fam, "label"), "\\(agrupación\\)$")
+  # en inglés, el rótulo queda en el paso
+  paso <- withr::with_options(list(caring2.idioma = "en"), cis_step(cis, "3577.sav"))
+  y <- apply_recipe(orig, list(paso), dir)
+  expect_match(attr(y$intenciong_fam, "label"), "\\(grouped\\)$")
+  expect_equal(names(vgroups(y)), c("Sociodemographic", "Parties"))
+  expect_match(recipe_to_code(list(paso), "3577.sav"), 'rotulo = "(grouped)"', fixed = TRUE)
+
+  g <- vgroups(x)
+  expect_equal(names(g), c("Sociodemográficas", "Partidos"))
+  expect_equal(g$Partidos$vars, "intenciong_fam")
+  expect_true(all(g$Sociodemográficas$vars %in% cis_armonizadas))
+  expect_true(all(c("genero", "edad", "ideologia") %in% g$Sociodemográficas$vars))
+  expect_match(step_label(rec[[1]]), "de voto")
+  expect_match(recipe_to_code(rec, "3577.sav"), "partidos = TRUE", fixed = TRUE)
+
+  # se viaja en el .caring con lo mismo
+  z <- tempfile(fileext = ".caring")
+  export_project(con, r$id, z)
+  imp <- import_project(con, a, z)
+  expect_true(imp$ok)
+  idir <- project_path(con, imp$id)
+  expect_equal(names(apply_recipe(orig, read_recipe(idir), idir)), names(x))
+})
+
+test_that("sin la casilla no se recodifica el voto, y los pasos anteriores siguen igual", {
+  f <- cis_con_voto()
+  cis <- es_cis(f, "3577.sav")
+  con <- local_storage()
+  a <- get_user(con, create_user(con, "a@ejemplo.com", "A", "contraseña-segura")$id)
+  r <- create_project(con, a, f, "3577.sav", cis = cis, partidos = FALSE)
+  dir <- project_path(con, r$id)
+  orig <- read_any(project_original(dir))
+  x <- apply_recipe(orig, read_recipe(dir), dir)
+  expect_false("intenciong_fam" %in% names(x))
+  expect_equal(names(vgroups(x)), "Sociodemográficas")
+  # un paso guardado antes de esta versión: ni voto ni grupos
+  y <- apply_recipe(orig, list(list(op = "cis", estudio = 3577, archivo = "3577.sav")), dir)
+  expect_false("intenciong_fam" %in% names(y))
+  expect_length(vgroups(y), 0)
+})
+
+test_that("el paso del CIS se puede quitar aunque haya grupos posteriores", {
+  f <- cis_con_voto()
+  orig <- read_any(f)
+  paso <- cis_step(es_cis(f, "3577.sav"), "3577.sav")
+  dir <- tempfile(); dir.create(dir); file.copy(f, file.path(dir, "original.sav"))
+  x <- apply_recipe(orig, list(paso), dir)
+  # el usuario crea un grupo: el paso guarda también los del CIS
+  mio <- list(name = "Mío", vars = c("SEXO", "P1"))
+  rec <- list(paso, list(op = "vgroups", groups = c(unname(vgroups(x)), list(mio))))
+  sin <- cis_en_grupos(rec, 1, orig, dir, poner = FALSE)[-1]
+  expect_equal(names(vgroups(apply_recipe(orig, sin, dir))), "Mío")
+  # y al volver a ponerlo, vuelven
+  otra <- cis_en_grupos(c(list(paso), sin), 1, orig, dir)
+  expect_setequal(names(vgroups(apply_recipe(orig, otra, dir))), c("Sociodemográficas", "Partidos", "Mío"))
+})

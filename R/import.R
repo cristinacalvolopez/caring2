@@ -156,6 +156,16 @@ clean_names <- function(x) {
   make.unique(x, sep = "_")
 }
 
+# ¿Son etiquetas que solo repiten el número, y con decimales? Algunos estudios del CIS
+# etiquetan así cada valor de PESO («2,87887» = 2,87887): no dicen nada y convertirían un
+# peso en una categórica con miles de categorías.
+etiquetas_del_numero <- function(x) {
+  l <- attr(x, "labels", exact = TRUE)
+  if (!is.numeric(x) || !is.numeric(l) || !isTRUE(any(l != round(l), na.rm = TRUE))) return(FALSE)
+  n <- suppressWarnings(as.numeric(sub(",", ".", trimws(names(l)), fixed = TRUE)))
+  isTRUE(all(abs(n - unname(l)) < 1e-4))
+}
+
 standardize_data <- function(d) {
   d <- as.data.frame(d, stringsAsFactors = FALSE)
   names(d) <- clean_names(names(d))
@@ -164,6 +174,7 @@ standardize_data <- function(d) {
     x <- d[[v]]
     lab <- attr(x, "label", exact = TRUE)
     codes <- NULL
+    if (inherits(x, "haven_labelled") && etiquetas_del_numero(x)) x <- haven::zap_labels(x)
     if (inherits(x, "haven_labelled")) {
       labs <- attr(x, "labels", exact = TRUE)
       if (length(labs)) {

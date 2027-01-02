@@ -2,11 +2,13 @@
 # Revisar problemas, recodificar varias variables, marcar perdidos en varias, invertir
 # escalas, crear índices, unir otro archivo y libro de códigos. Se llama desde mod_datos_server().
 
+# En dos columnas, para que quepa en la pantalla sin desplazarse (en una estrecha, en una: caring.css)
 datos_tools_menu <- function(ns) {
   div(class = "dropdown", id = ns("tools"),
     tags$button(class = "btn btn-outline-primary dropdown-toggle", type = "button", `data-bs-toggle` = "dropdown",
                 t_("Herramientas")),
-    tags$ul(class = "dropdown-menu dropdown-menu-end",
+    div(class = "dropdown-menu dropdown-menu-end c-menu-cols",
+     tags$ul(class = "list-unstyled m-0",
       tags$li(tags$h6(class = "dropdown-header", t_("Organizar"))),
       tags$li(actionLink(ns("t_baterias"), t_("Baterías de preguntas"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_regex"), t_("Renombrar con una expresión regular"), class = "dropdown-item")),
@@ -14,13 +16,15 @@ datos_tools_menu <- function(ns) {
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Transformar"))),
       tags$li(actionLink(ns("t_type_many"), t_("Cambiar el tipo de variables"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_missing_many"), t_("Convertir valores en perdidos"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_nalabel_many"), t_("Convertir perdidos en categoría"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_recode_many"), t_("Recodificar varias variables"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_missing_many"), t_("Asignar perdidos en variables"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_nalabel_many"), t_("Dar nombre a los perdidos (NS/NC)"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_reverse"), t_("Invertir escalas"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_index"), t_("Crear un índice (escala)"), class = "dropdown-item")),
-      tags$li(actionLink(ns("t_lump"), t_("Agrupar categorías poco frecuentes"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_levels_copy"), t_("Copiar las categorías de una variable a otras"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_lump"), t_("Agrupar categorías poco frecuentes"), class = "dropdown-item")),
+      tags$li(actionLink(ns("t_reverse"), t_("Invertir escalas"), class = "dropdown-item"))),
+     tags$ul(class = "list-unstyled m-0",
+      tags$li(tags$h6(class = "dropdown-header", t_("Crear variables"))),
+      tags$li(actionLink(ns("t_index"), t_("Crear un índice (escala)"), class = "dropdown-item")),
       tags$li(actionLink(ns("t_aggregate"), t_("Crear una variable por grupos"), class = "dropdown-item")),
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Pesos"))),
@@ -32,7 +36,7 @@ datos_tools_menu <- function(ns) {
       tags$li(tags$hr(class = "dropdown-divider")),
       tags$li(tags$h6(class = "dropdown-header", t_("Libro de códigos"))),
       tags$li(downloadLink(ns("dl_codebook_docx"), "Word (.docx)", class = "dropdown-item")),
-      tags$li(downloadLink(ns("dl_codebook_xlsx"), "Excel (.xlsx)", class = "dropdown-item"))))
+      tags$li(downloadLink(ns("dl_codebook_xlsx"), "Excel (.xlsx)", class = "dropdown-item")))))
 }
 
 datos_review_ui <- function(ns) {
@@ -238,10 +242,10 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     }
   })
 
-  # Asignar perdidos en variables ------------------------------------------------------------------
+  # Convertir valores en perdidos ------------------------------------------------------------------
   observeEvent(input$t_missing_many, {
     if (!ctx$can_edit()) return(ro_msg())
-    showModal(modalDialog(title = t_("Asignar perdidos en variables"), size = "l", easyClose = TRUE,
+    showModal(modalDialog(title = t_("Convertir valores en perdidos"), size = "l", easyClose = TRUE,
       p(class = "c-hint", t_("Marca los mismos valores como perdidos (No sabe, No contesta, 98, 99…) en todas las variables que elijas. "),
         t_("Los datos originales no se tocan: queda en el historial y los valores se pueden recuperar desde la pestaña "),
         tags$strong(t_("Perdidos")), t_(" de cada variable.")),
@@ -325,7 +329,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
     }
   })
 
-  # Dar nombre a los perdidos (NS/NC) en variables ------------------------------------------------
+  # Convertir perdidos en categoría ---------------------------------------------------------------
   # Los perdidos de las variables categóricas pasan a ser una categoría más, que sale en las tablas.
   nl_con_perdidos <- function(d) {
     fs <- unname(vars_of(d, "factor"))
@@ -334,7 +338,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
   observeEvent(input$t_nalabel_many, {
     if (!ctx$can_edit()) return(ro_msg())
     d <- data(); con <- nl_con_perdidos(d)
-    showModal(modalDialog(title = t_("Dar nombre a los perdidos"), size = "l", easyClose = TRUE,
+    showModal(modalDialog(title = t_("Convertir perdidos en categoría"), size = "l", easyClose = TRUE,
       p(class = "c-hint", t_("Los casos perdidos de las variables que elijas pasan a ser una categoría más (NS/NC, por ejemplo) "),
         t_("y salen en las tablas. Sirve para los perdidos que ya vienen en el archivo. Los datos originales no se tocan: queda en "),
         t_("el historial y se deshace quitando el paso.")),
@@ -558,7 +562,7 @@ datos_tools_server <- function(input, output, session, ctx, sel, marcadas = func
       if (any(lengths(lapply(inf, `[[`, "fuera")))) p(class = "c-hint", t_("Las categorías de no respuesta (NS/NC, No sabe, No procede…) no forman parte de la escala: cuentan como perdidos.")),
       {
         sosp <- Filter(length, lapply(stats::setNames(vs, vs), function(v) suspicious_codes(d[[v]])))
-        if (length(sosp)) div(class = "c-msg-warn mb-2", t_("Valores que parecen códigos de no respuesta y contarían como puntuaciones: %s. Márcalos antes como perdidos con «Asignar perdidos en variables».",
+        if (length(sosp)) div(class = "c-msg-warn mb-2", t_("Valores que parecen códigos de no respuesta y contarían como puntuaciones: %s. Márcalos antes como perdidos con «Convertir valores en perdidos».",
           paste(vapply(names(sosp), function(v) paste0(v, " (", paste(sosp[[v]], collapse = ", "), ")"), ""), collapse = "; ")))
       },
       if (ix_distintas()) div(class = "c-msg-warn mb-2", t_("Los ítems no tienen la misma escala: se igualan (cada uno de 0 a 1) para que todos pesen lo mismo. Puedes cambiarlo en «3 · Cálculo y resultado».")),

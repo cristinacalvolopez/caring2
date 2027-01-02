@@ -34,9 +34,10 @@ user_quota_mb <- function(con, user) {
 
 # Crea un proyecto a partir de un archivo subido. Devuelve list(ok, id | error).
 # cis: si es un estudio del CIS (lo que devuelve es_cis()), el historial empieza con
-# el paso que armoniza sus variables sociodemográficas.
+# el paso que armoniza sus variables sociodemográficas y, con partidos = TRUE, recodifica
+# las de voto.
 create_project <- function(con, user, file_path, file_name, nombre = NULL,
-                           storage = caring_config()$storage, cis = NULL) {
+                           storage = caring_config()$storage, cis = NULL, partidos = TRUE) {
   ext <- file_ext(file_name)
   err <- error_formato_app(ext)
   if (!is.null(err)) return(list(ok = FALSE, error = err))
@@ -61,7 +62,7 @@ create_project <- function(con, user, file_path, file_name, nombre = NULL,
   receta <- list()
   aviso <- NULL
   if (!is.null(cis)) {
-    paso <- cis_step(cis, file_name)
+    paso <- cis_step(cis, file_name, partidos)
     r <- tryCatch(apply_step(d, paso, dir), error = function(e) e)
     if (inherits(r, "error")) {
       aviso <- t_("No se han podido armonizar las variables del CIS: %s", conditionMessage(r))

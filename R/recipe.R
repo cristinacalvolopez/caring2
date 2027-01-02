@@ -49,6 +49,14 @@ ops_receta <- c("aggregate", "append", "catlabels", "cis", "compute", "cut", "de
                 "mrset_hide", "mrset_merge", "mrset_opciones", "na_label", "na_label_many", "order", "recode", "recode_many",
                 "rename", "rename_many", "reverse", "scores", "type", "type_many", "vgroups", "weights")
 
+# rselect() para el script de R: los casos son los de `datos` y las categorías, las del paso
+codigo_rselect <- function(niveles = NULL) {
+  f <- utils::removeSource(rselect)
+  formals(f)$casos <- quote(nrow(datos))
+  formals(f)$niveles <- niveles_rselect(niveles)
+  paste0("rselect <- ", paste(deparse(f), collapse = "\n"))
+}
+
 # Objetivos de un paso de pesos, comprobados: las variables existen y las categorías están en los datos
 objetivos_pesos <- function(d, objetivos) {
   if (!length(objetivos)) stop(t_("Elige al menos una variable de ajuste."))
@@ -304,7 +312,7 @@ apply_step <- function(d, s, dir = NULL) {
     },
     compute = {
       valid_new_name(d, s$to)
-      val <- eval_safe(s$expr, d)
+      val <- eval_safe(s$expr, d, s$niveles)
       if (length(val) == 1) val <- rep(val, nrow(d))
       if (length(val) != nrow(d)) stop(t_("La fórmula no devuelve un valor por caso."))
       if (is.logical(val)) val <- factor(val, levels = c(FALSE, TRUE), labels = c("No", "Sí"))
@@ -330,7 +338,7 @@ apply_step <- function(d, s, dir = NULL) {
     },
     cis = {
       if (is.null(dir)) stop(t_("Para armonizar las variables del CIS hace falta el archivo original del proyecto."))
-      cis_armonizar(d, project_original(dir), s$estudio)
+      cis_armonizar(d, project_original(dir), s$estudio, isTRUE(s$partidos), s$grupos, s$rotulo)
     },
     stop(t_("Operación desconocida: %s", s$op))
   )
@@ -385,7 +393,7 @@ allowed_functions <- c(
   "(", "%in%", "ifelse", "is.na", "log", "log10", "log2", "exp", "sqrt", "abs", "round",
   "floor", "ceiling", "mean", "median", "sd", "min", "max", "sum", "pmin", "pmax", "c",
   "as.numeric", "as.character", "scale", "rowMeans", "rowSums", "cbind", "nchar",
-  "paste", "paste0", "toupper", "tolower", "substr", "grepl", "length", "ntiles"
+  "paste", "paste0", "toupper", "tolower", "substr", "grepl", "length", "ntiles", "rselect"
 )
 
 # Grupos de (aproximadamente) el mismo número de casos: cuartiles (n = 4), quintiles (5), deciles (10)… Devuelve una
@@ -422,6 +430,30 @@ ntiles <- function(x, n = 4, peso = NULL) {
   factor(grupo, levels = usados, labels = nombres, ordered = TRUE)
 }
 
+# Selección al azar: con `x` entre 0 y 1, esa proporción de los casos queda como «Seleccionados»; con `x` de 1 en
+# adelante, exactamente `x` casos. El resto, «Omitidos». Con la misma `semilla` sale siempre la misma selección (al
+# rehacer el proyecto y en el script de R), y no se altera el azar de la sesión. Solo usa funciones de base: su
+# definición se copia en el script de R del proyecto.
+# `casos`: cuántos hay. `niveles`: los nombres de las dos categorías.
+rselect <- function(x = 0.5, semilla = 2020, casos, niveles = c("Seleccionados", "Omitidos")) {
+  mal <- "En rselect(), indica la proporción de casos (entre 0 y 1) o cuántos casos (un entero), como rselect(0.5) o rselect(100)."
+  if (!is.numeric(x) || length(x) != 1 || is.na(x) || x <= 0 || (x >= 1 && x != round(x))) stop(mal)
+  if (!is.numeric(semilla) || length(semilla) != 1 || is.na(semilla)) stop("En rselect(), la semilla es un número, como rselect(0.5, 7).")
+  n <- if (x < 1) round(x * casos) else x
+  if (n > casos) stop("En rselect(), se piden más casos de los que hay.")
+  antes <- if (exists(".Random.seed", globalenv(), inherits = FALSE)) get(".Random.seed", globalenv())
+  on.exit(if (is.null(antes)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", antes, envir = globalenv()))
+  set.seed(semilla, kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
+  elegido <- logical(casos)
+  elegido[sample.int(casos, n)] <- TRUE
+  factor(ifelse(elegido, niveles[1], niveles[2]), levels = niveles)
+}
+
+# ¿La fórmula hace una selección al azar? Entonces el paso guarda los nombres de las categorías en el idioma de
+# quien lo crea (`niveles`), para que no cambien al abrir el proyecto en otro
+usa_rselect <- function(expr) grepl("\\brselect\\s*\\(", expr %||% "")
+niveles_rselect <- function(niveles = NULL) as.character(unlist(niveles %||% t_(c("Seleccionados", "Omitidos"))))
+
 check_expr <- function(e, vars) {
   if (is.call(e)) {
     fn <- e[[1]]
@@ -438,7 +470,7 @@ check_expr <- function(e, vars) {
   invisible(TRUE)
 }
 
-eval_safe <- function(expr, d) {
+eval_safe <- function(expr, d, niveles = NULL) {
   e <- tryCatch(str2lang(expr), error = function(err) stop(t_("La fórmula no se entiende: revisa paréntesis y comillas.")))
   check_expr(e, names(d))
   # Las categóricas entran como texto; las ordinales recuerdan además el orden de sus categorías, para que
@@ -452,6 +484,7 @@ eval_safe <- function(expr, d) {
   env$sd <- args_named(stats::sd); env$sum <- args_named(base::sum)
   env$min <- args_named(base::min); env$max <- args_named(base::max)
   env$ntiles <- ntiles
+  env$rselect <- function(x = 0.5, semilla = 2020) rselect(x, semilla, casos = nrow(d), niveles = niveles_rselect(niveles))
   r <- eval(e, env)
   if (!is.null(attr(r, "niveles"))) attr(r, "niveles") <- NULL
   r
@@ -599,7 +632,8 @@ step_label <- function(s) {
     mrset_hide = t_(if (isTRUE(s$hidden)) "Ocultar el conjunto «%s»" else "Mostrar el conjunto «%s»", s$name),
     scores = t_(if (identical(s$origen, "arbol")) "Guardar del árbol de segmentación: %s" else "Guardar de la nube de puntos: %s",
                 lista(vapply(s$vars, function(v) v$to, ""))),
-    cis = t_("Armonizar las variables sociodemográficas del CIS (estudio %s)", s$estudio),
+    cis = if (isTRUE(s$partidos)) t_("Armonizar las variables sociodemográficas y de voto del CIS (estudio %s)", s$estudio)
+          else t_("Armonizar las variables sociodemográficas del CIS (estudio %s)", s$estudio),
     rename_many = paste0(t_("Renombrar %s", nv(length(s$map))),
                          if (nzchar(s$pattern %||% "")) paste0(" («", s$pattern, "» → «", s$replacement %||% "", "»)")),
     order = paste0(t_("Ordenar las variables"), if (nzchar(s$how %||% "")) paste0(" (", how_txt(s$how), ")")),
@@ -745,6 +779,7 @@ step_code <- function(s) {
       "  x <- datos[[v]]", type_code(s$type, "datos[[v]]", "  "), "}"),
     levels = paste0(col(s$var), " <- factor(", col(s$var), ", levels = ", qv(s$levels), ")"),
     compute = c(if (grepl("\\bntiles\\s*\\(", s$expr)) paste0("ntiles <- ", paste(deparse(utils::removeSource(ntiles)), collapse = "\n")),
+                if (usa_rselect(s$expr)) codigo_rselect(s$niveles),
                 paste0("datos[[", q(s$to), "]] <- with(datos, ", s$expr, ")")),
     filter = paste0("datos <- subset(datos, ", s$expr, ")"),
     drop = paste0("datos <- datos[setdiff(names(datos), ", qv(s$vars), ")]"),
@@ -802,7 +837,11 @@ step_code <- function(s) {
     cis = c("# Añade las armonizadas (genero, generacion, edad, ecivil, ideologia, religion, estudios,",
             "# actividad, ocupacion, ingresos, clase) y las escalas y Likert convertidas. Usa cisConvert() de sortCIS,",
             "# incluida en caring2, sobre el archivo original del estudio.",
-            paste0("datos <- caring2::cis_armonizar(datos, ", q(s$archivo %||% "datos.sav"), ", estudio = ", s$estudio, ")")),
+            if (isTRUE(s$partidos)) c("# Detrás de cada variable de voto o de partidos añade su familia política (_fam),",
+                                      "# con recodeParties() de sortCIS."),
+            paste0("datos <- caring2::cis_armonizar(datos, ", q(s$archivo %||% "datos.sav"), ", estudio = ", s$estudio,
+                   if (isTRUE(s$partidos)) ", partidos = TRUE",
+                   if (!is.null(s$rotulo) && s$rotulo != "(agrupación)") paste0(", rotulo = ", q(s$rotulo)), ")")),
     paste("#", s$op)
   )
 }

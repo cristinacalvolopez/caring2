@@ -429,6 +429,13 @@ pre.c-code { background: #F5F5F5; border: 1px solid var(--c-border-2); border-ra
 .c-problem-txt .small-2 { color: #444; }
 @media (max-width: 640px) { .c-problem { grid-template-columns: 34px 1fr; } .c-problem-act { grid-column: 2; } }
 .dropdown-menu .dropdown-header { color: #555; font-size: 12px; }
+/* Menú de Herramientas: dos columnas; en pantalla estrecha, una sola con desplazamiento */
+.c-menu-cols.show { display: flex; align-items: flex-start; }
+.c-menu-cols > ul + ul { border-left: 1px solid var(--c-border); }
+@media (max-width: 767.98px) {
+  .c-menu-cols.show { display: block; max-height: 70vh; overflow-y: auto; }
+  .c-menu-cols > ul + ul { border-left: 0; border-top: 1px solid var(--c-border); }
+}
 
 /* Interruptor «Interactivo» en Explorar */
 .c-switch { margin: 0 6px 0 0; display: flex; align-items: center; gap: 6px; min-height: 0; }

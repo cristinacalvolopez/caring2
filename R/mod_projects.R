@@ -87,12 +87,12 @@ mod_projects_server <- function(id, con, state, on_open) {
     observeEvent(input$new2, new_modal())
     observeEvent(state$open_new_modal, { if (isTRUE(state$open_new_modal)) { state$open_new_modal <- FALSE; new_modal() } })
 
-    create <- function(path, file_name, nombre, cis = NULL) {
+    create <- function(path, file_name, nombre, cis = NULL, partidos = TRUE) {
       r <- if (identical(tolower(tools::file_ext(file_name)), "caring")) {
         withProgress(message = t_("Importando el proyecto…"), value = 0.5, import_project(con, state$user, path, nombre))
       } else {
         withProgress(message = if (!is.null(cis)) t_("Armonizando las variables del CIS…") else t_("Leyendo los datos…"), value = 0.5,
-                     create_project(con, state$user, path, file_name, nombre, cis = cis))
+                     create_project(con, state$user, path, file_name, nombre, cis = cis, partidos = partidos))
       }
       if (!r$ok) { showNotification(r$error, type = "error", duration = 10); return() }
       if (!is.null(r$aviso)) showNotification(paste(r$aviso, t_("El proyecto se ha creado con los datos tal cual.")),
@@ -121,6 +121,7 @@ mod_projects_server <- function(id, con, state, on_open) {
           t_("y convertir las escalas y las preguntas de tipo Likert.")),
         p(t_("Las variables originales se conservan. Se han reconocido: "),
           tags$strong(paste(cis$conceptos, collapse = ", ")), "."),
+        cis_casilla_partidos(ns("cis_partidos"), cis),
         p(class = "c-hint", t_("Queda como un paso del historial: se puede quitar y aparece en el script de R descargable. "),
           c2(t_("Lo hace la función cisConvert() de sortCIS, incluida en caring2."))),
         footer = tagList(
@@ -133,7 +134,7 @@ mod_projects_server <- function(id, con, state, on_open) {
       pend <- session$userData$cis_pending
       session$userData$cis_pending <- NULL
       if (is.null(pend)) return(removeModal())
-      create(pend$path, pend$name, pend$nombre, cis = if (armonizar) pend$cis)
+      create(pend$path, pend$name, pend$nombre, cis = if (armonizar) pend$cis, partidos = !isFALSE(input$cis_partidos))
     }
     observeEvent(input$cis_si, cis_go(TRUE))
     observeEvent(input$cis_no, cis_go(FALSE))

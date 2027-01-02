@@ -1,0 +1,580 @@
+﻿categoria	familia	id	partido	origen	nota	estudios	desde	hasta	codigo_min	codigo_max
+En blanco	(En blanco)	8996	En blanco	hoja		90	1326	3584		
+Voto blanco	(En blanco)	8996	En blanco	hoja		8	3242	3279		
+Vota en blanco	(En blanco)	8996	En blanco	propuesta	no está en tu hoja	1				
+Votar en blanco	(En blanco)			hoja		1	3126	3141		
+Votó en blanco	(En blanco)			hoja		1	2384	2384		
+N.C.	(NS/NC)	9999	No contesta	hoja		89	1181	3584		
+No recuerda	(NS/NC)	9998	No sabe / No recuerda	hoja		70	1526	3584		
+No sabe todavía	(NS/NC)	9998	No sabe / No recuerda	hoja		65	1181	3584		
+N.R.	(NS/NC)	9998	No sabe / No recuerda	hoja		15	3423	3582		
+N.S.	(NS/NC)	9998	No sabe / No recuerda	hoja		6	1526	3263		
+No contesta	(NS/NC)	9999	No contesta	hoja		4	1181	2382		
+NC	Nacionalistas izquierda	36	Nueva Canarias	hoja	NC con código bajo	3	1542	3080		89
+No sabe	(NS/NC)	9998	No sabe / No recuerda	hoja		3	1181	2382		
+NS	(NS/NC)			hoja		2	1542	2055		
+No lo tiene decidido aún	(NS/NC)			hoja		2	3242	3263		
+Indeciso	(NS/NC)	9998	No sabe / No recuerda	propuesta	no está en tu hoja	1				
+N.S./N.C.	(NS/NC)			hoja		1	1326	1326		
+No sabe todav¡a	(NS/NC)			hoja		1	2210	2555		
+N.P.	(No procede)		No procede	hoja		50	3041	3582		
+No tenía derecho a voto	(No procede)	9995	No tenía edad o derecho a voto	propuesta	no está en tu hoja	26				
+No procede	(No procede)		No procede	hoja		20	2798	3584		
+No tenía edad para votar	(No procede)	9995	No tenía edad o derecho a voto	hoja		4	2207	2920		
+No pertinente	(No procede)			hoja		3	1181	2382		
+NO TENIA EDAD	(No procede)	9995	No tenía edad o derecho a voto	hoja		2	2055	2060		
+-90	(No procede)		No procede	propuesta	no está en tu hoja	1				
+No ten’a edad para votar	(No procede)			hoja		1	2555	2555		
+No votaría	(No vota / abstención)	9997	No votó / No votaría	hoja		69	1526	3584		
+No votó	(No vota / abstención)	9997	No votó / No votaría	hoja		16	1181	3248		
+(NO LEER) No votaría a ningún otro partido (cita el mismo partido)	(No vota / abstención)	9997	Ninguno	propuesta	no está en tu hoja	14				
+(NO LEER) No votaría a ningún otro partido (cita el mismo pa	(No vota / abstención)	9997	Ninguno	propuesta	no está en tu hoja	3				
+No votar¡a	(No vota / abstención)	9997	No votó / No votaría	hoja		3	2210	3263		
+Ninguno	(No vota / abstención)	9997	Ninguno	hoja		2	1526	2055		
+No vot¢	(No vota / abstención)			hoja		2	2061	2555		
+Abstención	(No vota / abstención)			hoja		1	3269	3269		
+Abstenerse	(No vota / abstención)			hoja		1	3141	3141		
+Ninguno en particular	(No vota / abstención)	9997	Ninguno	propuesta	no está en tu hoja	1				
+No piensa votar	(No vota / abstención)			hoja		1	1326	1326		
+No va a votar	(No vota / abstención)	9997	No votó / No votaría	propuesta	no está en tu hoja	1				
+No vota	(No vota / abstención)			hoja		1	2207	2207		
+No vota/s	(No vota / abstención)			hoja		1	2382	2382		
+Voto nulo	(Voto nulo)	9977	Voto nulo	hoja		66	2960	3584		
+(NO LEER) Voto nulo	(Voto nulo)	9977	Voto nulo	hoja		1	3238	3238		
+Nulo	(Voto nulo)	9977	Voto nulo	hoja		1	3141	3141		
+PP	AP-PP	2	Partido Popular (PP)	hoja		86	1821	3584		
+UPN	AP-PP	26	UPN	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	58	1821	3584		
+PP+Ciudadanos	AP-PP	195	PP+Ciudadanos	hoja	decidido: PP+Ciudadanos se cuenta como PP	15	3380	3584		
+Na+	AP-PP	193	Navarra Suma (Na+)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	12	3307	3403		
+Navarra Suma (UPN)	AP-PP	193	Navarra Suma (Na+)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	7	3271	3359		
+UPN (Navarra Suma)	AP-PP	193	Navarra Suma (Na+)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	7	3247	3267		
+PP+C s	AP-PP	195	PP+Ciudadanos	hoja	decidido: PP+Ciudadanos se cuenta como PP	5	3307	3359		
+AP	AP-PP	167	AP	hoja		2	1181	1842		
+APL/PDP/PL	AP-PP	167	AP	hoja		2	1526	1821		
+AP/PDP	AP-PP	167	AP	hoja		1	1326	1542		
+CD	AP-PP	168	CD (Coalición Democrática)	hoja	Coalición Democrática 1979 (AP); confirmar	1	1326	1326		
+CP(AP/PDP/PL)	AP-PP	167	AP	hoja		1	1542	1543		
+Coalición PP-derechas	AP-PP	198	Coalición PP-derechas	hoja	etiqueta genérica de coalición	1	3584	3584		
+PP (incluye UPN, Foro o PAR)	AP-PP	2	Partido Popular (PP)	hoja		1	3145	3145		
+PP+Cs	AP-PP	195	PP+Ciudadanos	hoja	decidido: PP+Ciudadanos se cuenta como PP	1	3277	3277		
+PP/PAR/UPN	AP-PP	2	Partido Popular (PP)	hoja		1	2915	2915		
+Ciudadanos	Ciudadanos	25	Ciudadanos (Cs)	hoja		52	3041	3584		
+C's	Ciudadanos	25	Ciudadanos (Cs)	propuesta	no está en tu hoja	13				
+Ciudadanos de Cataluña	Ciudadanos	25	Ciudadanos (Cs)	propuesta	no está en tu hoja	1				
+Ciutadans PC (Ciutadans  Partido de la ciudadanía)	Ciudadanos	25	Ciudadanos (Cs)	hoja		1	2915	2915		
+Ciutadans-PC	Ciudadanos	25	Ciudadanos (Cs)	hoja		1	2750	2750		
+IU	IU-PCE	3	Izquierda Unida (IU)	hoja		57	1542	3584		
+IU (ICV en Cataluña)	IU-PCE	3	Izquierda Unida (IU)	hoja		15	2757	3117		
+PCE	IU-PCE	166	PCE	hoja		5	1181	3126		
+IU (en Cataluña ICV)	IU-PCE	3	Izquierda Unida (IU)	propuesta	no está en tu hoja	4				
+IU (Unidad Popular)	IU-PCE	3	Izquierda Unida (IU)	hoja		3	3126	3141		
+IC-V	IU-PCE	32	ICV	hoja	ICV: coaligada con IU hasta 2012	2	2382	2555		
+ICV	IU-PCE	32	ICV	hoja	ICV: coaligada con IU hasta 2012	2	2915	3145		
+IU/ICV	IU-PCE	3	Izquierda Unida (IU)	hoja		2	2750	2915		
+EU/IU	IU-PCE	3	Izquierda Unida (IU)	hoja		1	1842	1842		
+IU (ICU,UEC,PSUC,ENE,PCG)	IU-PCE	3	Izquierda Unida (IU)	hoja		1	1543	1543		
+IU-CA	IU-PCE	3	Izquierda Unida (IU)	propuesta	no está en tu hoja	1				
+IU-UP	IU-PCE	3	Izquierda Unida (IU)	propuesta	no está en tu hoja	1				
+IU/LV	IU-PCE	3	Izquierda Unida (IU)	propuesta	no está en tu hoja	1				
+Unidad Popular	IU-PCE	3	Izquierda Unida (IU)	hoja		1	3117	3117		
+Otros partidos	Inclasificables	31	Otro partido	hoja		66	2382	3582		
+PACMA	Inclasificables	61	PACMA	hoja		50	3080	3584		
+Otro partido	Inclasificables	31	Otro partido	hoja		45	2750	3584		
+Escaños en Blanco	Inclasificables	83	Escaños en Blanco	hoja		38	3117	3584		
+Actúa	Otros izquierda	90	ACTUA	hoja		32	3242	3584		
+Coalición por Melilla	Regionalistas izquierda	159	Coalición por Melilla	hoja		32	3117	3584		
+Coalición Caballas	Regionalistas izquierda	157	Coalición Caballas	hoja		31	3141	3584		
+IGRE	Inclasificables	88	IGRE	hoja		31	3242	3584		
+Directe 68	Inclasificables	132	Directe 68	hoja		30	3252	3584		
+Terra Galega	Regionalistas derecha	28	Tierra Gallega	hoja		30	3252	3584		
+Teruel Existe	Provinciales	106	Teruel Existe	hoja		30	3263	3584		
+Compromiso por Galicia	Nacionalistas derecha	146	Compromiso por Galicia	hoja		28	3242	3584		
+Extremadura Unida	Regionalistas derecha	142	Extremadura Unida	hoja		27	3263	3584		
+MDyC	Provinciales	158	MDyC	hoja		26	3141	3584		
+Som Valencians	Regionalistas derecha	71	Som Valencians	hoja		18	3134	3359		
+España Vaciada	Inclasificables	123	España Vaciada	hoja		17	3359	3584		
+Por Ávila	Regionalistas derecha	118	Por Ávila	hoja		17	3359	3584		
+Andalucía Por Sí	Regionalistas izquierda	104	Andalucía Por Sí	hoja		16	3380	3584		
+Centrados (Segovia)	Provinciales	121	Centrados (Segovia)	hoja		16	3359	3584		
+Coalición por El Bierzo	Provinciales	128	Coalición por el Bierzo	hoja		16	3359	3584		
+Jaén Merece Más	Provinciales	99	Jaén Merece Más	hoja		16	3380	3584		
+PAYJ	Inclasificables	145	PAYJ (Partido Anticorrupción y Justicia)	hoja		16	3242	3359		
+PI (Proposta per les Illes)	Regionalistas derecha	110	PI (Proposta per les Illes)	hoja		16	3117	3584		
+PREPAL	Regionalistas derecha	124	PREPAL	hoja		16	3359	3584		
+Por Zamora	Provinciales	125	Por Zamora	hoja		16	3359	3584		
+Por un Mundo más Justo (M+J)	Inclasificables	93	Por un Mundo más Justo (M+J)	hoja		16	3380	3584		
+Puede Palencia	Provinciales	120	Puede Palencia	hoja		16	3359	3584		
+Soria Ya	Provinciales	117	Soria Ya	hoja		16	3359	3584		
+Vía Burgalesa	Provinciales	119	Vía Burgalesa	hoja		16	3359	3584		
+Zamora Decide	Provinciales	122	Zamora Decide	hoja		16	3359	3584		
+Juntos por Granada	Provinciales	102	Juntos por Granada	hoja		15	3380	3584		
+Levanta Jaén	Provinciales	101	Levanta Jaén	hoja		15	3380	3584		
+PAYJ (Partido Anticorrupción y Justicia)	Inclasificables	145	PAYJ (Partido Anticorrupción y Justicia)	hoja		15	3380	3584		
+PI	Regionalistas derecha	110	PI (Proposta per les Illes)	hoja		15	3141	3359		
+Por Huelva	Provinciales	103	Por Huelva	hoja		15	3380	3584		
+Soms Valencians	Regionalistas derecha	71	Som Valencians	hoja		15	3380	3584		
+Unión Regionalista	Regionalistas derecha	126	Unión Regionalista	hoja		15	3380	3584		
+ASG	Regionalistas izquierda	114	ASG	hoja		12	3423	3584		
+Caminando Juntos	Otros derecha	94	Caminando Juntos	hoja		11	3450	3584		
+Democracia Ourensana	Inclasificables	153	Democracia Ourensana	hoja		11	3450	3584		
+Compromiso por Europa	Nacionalistas izquierda	162	Compromiso por Europa	hoja		10	3478	3584		
+La España Olvidada Existe	Inclasificables	163	La España Olvidada Existe	hoja		10	3478	3584		
+Por una Europa Solidaria	Nacionalistas derecha	161	Por una Europa Solidaria	hoja		10	3478	3584		
+Otro	Inclasificables	31	Otro partido	hoja		5	2055	3145		
+Partido Pirata	Inclasificables	63	Partido Pirata	hoja		5	3080	3173		
+Ahora Decide-España Vaciada	Inclasificables	130	Ahora Decide-España Vaciada	hoja		4	3554	3584		
+EXISTE	Provinciales	106	Teruel Existe	hoja		4	3554	3584		
+JUEX	Inclasificables	144	JUEX	hoja		4	3554	3584		
+JUNTOS-LEVANTA	Inclasificables	143	JUNTOS-LEVANTA	hoja		4	3554	3584		
+Valladolid Toma la Palabra	Otros izquierda	129	Valladolid Toma la Palabra	hoja		4	3554	3584		
+MDyC (Mov. por la Dignidad y la Ciudadaní­a)	Provinciales	158	MDyC	hoja		3	3252	3269		
+MDyC (Movimiento por la Dignidad y la Ciudadanía)	Provinciales	158	MDyC	hoja		3	3117	3269		
+Otros	Inclasificables	31	Otro partido	hoja		3	1181	2210		
+PI (Proposta per les Illes Balears)	Regionalistas derecha	110	PI (Proposta per les Illes)	hoja		3	3242	3269		
+Compromiso por Galiza	Nacionalistas derecha	146	Compromiso por Galicia	hoja		2	3486	3505		
+AES	Otros derecha	213	AES	hoja		1	3126	3126		
+ASG (Agrupación Socialista Gomera)	Regionalistas izquierda	114	ASG	hoja		1	3403	3403		
+Ara Més-Front Ampli	Nacionalistas izquierda	196	Ara Més-Front Ampli	hoja		1	3584	3584		
+Caballas	Regionalistas izquierda	157	Coalición Caballas	hoja		1	3117	3117		
+Colectivo Roque Aguayro	Inclasificables	214	Colectivo Roque Aguayro	hoja		1	3145	3145		
+Compromiso por País Vasco	Nacionalistas derecha	146	Compromiso por Galicia	hoja		1	3478	3478		
+CpM	Regionalistas izquierda	159	Coalición por Melilla	hoja		1	2750	2750		
+Democracia 21	Inclasificables	211	Democracia 21	hoja		1	3584	3584		
+EB (Escaños en Blanco)	Inclasificables	83	Escaños en Blanco	hoja		1	3145	3145		
+Existe (Teruel Existe)	Provinciales	106	Teruel Existe	propuesta	no está en tu hoja	1				
+Impulso Social	Otros derecha	62	Impulso Social	hoja		1	3080	3080		
+Iustitia Europa	Otros derecha	209	Iustitia Europa	hoja		1	3584	3584		
+MAS (Movimiento Aragonés Social)	Inclasificables	215	MAS (Movimiento Aragonés Social)	hoja		1	3145	3145		
+MDyC (Movimiento por la Dignidad y Ciudadanía)	Provinciales	158	MDyC	propuesta	no está en tu hoja	1				
+MDyC (Movimiento por la Dignidad y la Ciudadaní­a)	Provinciales	158	MDyC	propuesta	no está en tu hoja	1				
+Otra	Inclasificables	31	Otro partido	propuesta	no está en tu hoja	1				
+Otras respuestas	Inclasificables	31	Otro partido	propuesta	no está en tu hoja	1				
+Otros partidos autonómicos	Inclasificables	8889	Otros autonómicos	propuesta	no está en tu hoja	1				
+Otros partidos locales	Inclasificables	8888	Otros locales	propuesta	no está en tu hoja	1				
+PCAS-TC-RC	Regionalistas izquierda	127	Partido Castellano-Tierra Comunera-Recortes Cero	hoja		1	3359	3359		
+Partido Cannabis	Inclasificables	216	Partido Cannabis	hoja		1	3117	3117		
+Partido PIArr (Partido Independiente de Arroyomolinos)	Inclasificables	217	Partido PIArr (Partido Independiente de Arroyomolinos)	hoja		1	3126	3126		
+Partido X	Inclasificables	31	Otro partido	hoja		1	3191	3191		
+Partidos X	Inclasificables	31	Otro partido	hoja		1	3117	3117		
+Partit Social de Gandía	Inclasificables	218	Partit Social de Gandía	hoja		1	3145	3145		
+Representación Cannábica de Navarra (RCN NOK)	Inclasificables	219	Representación Cannábica de Navarra (RCN NOK)	hoja		1	3145	3145		
+SAIn	Otros izquierda	206	SAIn	hoja		1	3145	3145		
+SAIn (Partido Solidaridad y Autogestión Internacionalista)	Otros izquierda	206	SAIn	hoja		1	3117	3117		
+Sobirania per a les illes	Nacionalistas izquierda	220	Sobirania per a les illes	hoja		1	3145	3145		
+Tierra Gallega	Regionalistas derecha	28	Tierra Gallega	propuesta	no está en tu hoja	1				
+Toma la palabra	Otros izquierda	129	Valladolid Toma la Palabra	hoja		1	3403	3403		
+EAJ-PNV	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	hoja		56	3126	3584		
+PNV	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	hoja		38	1181	3141		
+CiU	Nacionalistas derecha	4	Convergencia i Unio (CiU)	hoja		35	1326	3117		
+PDeCAT	Nacionalistas derecha	131	PdeCat	hoja		29	3173	3584		
+JxCat	Nacionalistas derecha	79	Junts per Catalunya	hoja		27	3247	3450		
+CDC	Nacionalistas derecha	76	Convergència (CDC)	hoja		16	3380	3584		
+Convergència	Nacionalistas derecha	76	Convergència (CDC)	hoja		16	3114	3359		
+Crida Nacional per la República	Nacionalistas derecha	135	Crida Nacional per la República	hoja		16	3226	3584		
+Junts	Nacionalistas derecha	79	Junts per Catalunya	hoja		14	3269	3584		
+Aliança Catalana	Nacionalistas derecha	138	Aliança Catalana	hoja		13	3478	3584		
+Convergència (CDC)	Nacionalistas derecha	76	Convergència (CDC)	hoja		11	3117	3242		
+Cat-Junts+	Nacionalistas derecha	181	Cat-Junts+	hoja		10	3478	3584		
+Junts i Lliures per Europa	Nacionalistas derecha	79	Junts per Catalunya	hoja		10	3478	3584		
+Junts (JxCat)	Nacionalistas derecha	79	Junts per Catalunya	hoja		3	3450	3486		
+Junts pel Sí	Nacionalistas derecha	180	Junts pel Sí	hoja	dudosa: coalición o sigla antigua	3	3117	3191		
+Unió	Nacionalistas derecha	65	Unió	hoja		3	3114	3141		
+CiU (Sólo Cataluña)	Nacionalistas derecha	4	Convergencia i Unio (CiU)	hoja		2	1870	1871		
+Convergència (Democràcia i Llibertat)	Nacionalistas derecha	67	Convergència (Democràcia i Llibertat)	hoja		2	3126	3134		
+PNV (Sólo País Vasco y Navarra)	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	hoja		2	1870	1871		
+CiU (Sólo en Cataluña)	Nacionalistas derecha	4	Convergencia i Unio (CiU)	propuesta	no está en tu hoja	1				
+Convergencia (DiLL)	Nacionalistas derecha	67	Convergència (Democràcia i Llibertat)	hoja		1	3141	3141		
+DiL-CDC	Nacionalistas derecha	67	Convergència (Democràcia i Llibertat)	propuesta	no está en tu hoja	1				
+Junts Per Catalunya	Nacionalistas derecha	79	Junts per Catalunya	hoja		1	3219	3219		
+PDeCAT (JxCat)	Nacionalistas derecha	79	Junts per Catalunya	hoja		1	3242	3242		
+PNV (Sólo en el País Vasco)	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	propuesta	no está en tu hoja	1				
+SI (Solidaritat per la Independència)	Nacionalistas derecha	40	SI (Solidaritat per la Independència)	hoja	dudosa: coalición o sigla antigua	1	2915	2915		
+ERC	Nacionalistas izquierda	7	Esquerra Republicana de Catalunya (ERC)	hoja		86	1326	3584		
+BNG	Nacionalistas izquierda	8	Bloque Nacionalista Galego (BNG)	hoja		68	1542	3584		
+EH Bildu	Nacionalistas izquierda	41	EH Bildu	hoja		58	3117	3584		
+CUP	Nacionalistas izquierda	57	Candidatura d'Unitat Popular (CUP)	hoja		48	1181	3584		
+Compromís	Nacionalistas izquierda	43	Compromís	hoja		48	3117	3584		
+Geroa Bai	Nacionalistas izquierda	49	Geroa Bai	hoja	dudosa: ideología/etiqueta ambigua	47	2960	3584		
+Nueva Canarias	Nacionalistas izquierda	36	Nueva Canarias	hoja		47	2915	3584		
+CHA	Nacionalistas izquierda	30	CHA	hoja		43	2382	3584		
+MÉS (PSM-Entesa)	Nacionalistas izquierda	70	MÉS (Més Per Mallorca)	hoja		34	3242	3584		
+Bloc	Nacionalistas izquierda	140	Bloc	hoja		32	2750	3584		
+Anova-Irmandade Nacionalista	Nacionalistas izquierda	150	Anova-Irmandade Nacionalista	hoja		31	3242	3584		
+Converxencia Galega	Nacionalistas izquierda	148	Converxencia Galega	hoja	dudosa: ideología/etiqueta ambigua	30	3252	3584		
+Més Compromís	Nacionalistas izquierda	191	Més Compromís	hoja		20	3269	3403		
+Poble Lliure	Nacionalistas izquierda	136	Poble Lliure (Front República)	hoja		17	3242	3359		
+HB	Nacionalistas izquierda	13	HB	hoja		15	1326	2382		
+Poble Lliure (Front República)	Nacionalistas izquierda	136	Poble Lliure (Front República)	hoja		15	3380	3584		
+Alhora	Nacionalistas izquierda	139	Alhora	hoja		11	3478	3584		
+EA	Nacionalistas izquierda	15	EA	hoja		11	1870	2757		
+EE	Nacionalistas izquierda	221	EE	hoja		11	1326	2060		
+Espazo Común Galeguista	Nacionalistas izquierda	154	Espazo Común Galeguista	hoja	dudosa: ideología/etiqueta ambigua	11	3450	3584		
+MXME (Més per Menorca)	Nacionalistas izquierda	111	MXME (Més per Menorca)	hoja		11	3403	3584		
+Ahora Repúblicas	Nacionalistas izquierda	160	Ahora Repúblicas	hoja		10	3478	3584		
+CUP-DT	Nacionalistas izquierda	57	Candidatura d'Unitat Popular (CUP)	hoja		10	3478	3584		
+Amaiur	Nacionalistas izquierda	46	Amaiur	hoja		9	2960	3117		
+Compromís-Equo	Nacionalistas izquierda	47	Compromís-Equo	hoja		6	2960	3117		
+NaBai	Nacionalistas izquierda	10	NaBai	hoja	dudosa: ideología/etiqueta ambigua	5	2798	2885		
+EA-EUE	Nacionalistas izquierda	179	EA-EUE	hoja		4	1821	2210		
+BNG (Bloque Nacionalista Galego)	Nacionalistas izquierda	8	Bloque Nacionalista Galego (BNG)	hoja		2	3242	3263		
+BNV	Nacionalistas izquierda	140	Bloc	hoja		2	2382	2555		
+EA (Sólo País Vasco y Navarra)	Nacionalistas izquierda	15	EA	hoja		2	1870	1871		
+EE (Sólo País Vasco y Navarra)	Nacionalistas izquierda	221	EE	hoja		2	1870	1871		
+EG	Nacionalistas izquierda	222	EG	hoja		2	1526	1842		
+HB (Sólo País Vasco y Navarra)	Nacionalistas izquierda	13	HB	hoja		2	1870	1871		
+Na-Bai	Nacionalistas izquierda	10	NaBai	hoja	dudosa: ideología/etiqueta ambigua	2	2750	2915		
+PA (Sólo Andalucía)	Nacionalistas izquierda	29	Partido andalucista	hoja	dudosa: ideología/etiqueta ambigua	2	1870	1871		
+PAP	Nacionalistas izquierda	29	Partido andalucista	hoja	dudosa: ideología/etiqueta ambigua	2	2055	2060		
+PSM/EN	Nacionalistas izquierda	35	PSM EN (Partit Socialista de Mallorca)	hoja		2	2382	2750		
+UPC	Nacionalistas izquierda	201	UPC (Canarias)	hoja		2	1326	1526		
+AC/INC	Nacionalistas izquierda	224	AC/INC	hoja		1	1542	1821		
+ANOVA	Nacionalistas izquierda	150	Anova-Irmandade Nacionalista	hoja		1	3117	3145		
+ANV	Nacionalistas izquierda	22	Acción nacionalista vasca	hoja		1	2750	2750		
+Amaiur (Bildu  EA  Aralar)	Nacionalistas izquierda	46	Amaiur	hoja		1	2915	2915		
+Aralar	Nacionalistas izquierda	225	Aralar	hoja		1	2750	2750		
+BNG (Nós-Candidatura Galega)	Nacionalistas izquierda	8	Bloque Nacionalista Galego (BNG)	hoja		1	3126	3126		
+BNPG	Nacionalistas izquierda	226	BNPG	hoja		1	1326	1526		
+Bloque	Nacionalistas izquierda	8	Bloque Nacionalista Galego (BNG)	hoja	dudosa: ideología/etiqueta ambigua	1	1326	1326		
+CHA (Chunta Aragonesista)	Nacionalistas izquierda	30	CHA	hoja		1	3242	3242		
+Compromís  (Bloc Iniciativa  Verds)	Nacionalistas izquierda	43	Compromís	hoja		1	2915	2915		
+Compromís: Front Valencià	Nacionalistas izquierda	192	Compromís: Front Valencià	hoja		1	3584	3584		
+EH	Nacionalistas izquierda	23	EH	hoja		1	2382	2384		
+MES	Nacionalistas izquierda	70	MÉS (Més Per Mallorca)	hoja		1	3141	3141		
+MÉS (MÉS per Mallorca)	Nacionalistas izquierda	70	MÉS (Més Per Mallorca)	hoja		1	3134	3145		
+Més per Mallorca	Nacionalistas izquierda	70	MÉS (Més Per Mallorca)	hoja		1	3126	3219		
+PA (Partido Andalucista)	Nacionalistas izquierda	29	Partido andalucista	hoja	dudosa: ideología/etiqueta ambigua	1	2915	3126		
+PA(PAP)	Nacionalistas izquierda	29	Partido andalucista	hoja	dudosa: ideología/etiqueta ambigua	1	2207	2207		
+PSG/EG	Nacionalistas izquierda	227	PSG/EG	hoja		1	1542	1821		
+PSM	Nacionalistas izquierda	35	PSM EN (Partit Socialista de Mallorca)	hoja		1	1821	1821		
+PSM EN (Partit Socialista de Mallorca)	Nacionalistas izquierda	35	PSM EN (Partit Socialista de Mallorca)	hoja		1	2915	2915		
+PSM-Entesa Nacionalista	Nacionalistas izquierda	78	PSM-Entesa Nacionalista	hoja		1	3126	3156		
+PSM-Entesa/MES	Nacionalistas izquierda	78	PSM-Entesa Nacionalista	hoja		1	3117	3117		
+Partido Andalucista	Nacionalistas izquierda	29	Partido andalucista	hoja	dudosa: ideología/etiqueta ambigua	1	3173	3173		
+Poder Andaluz (PA-PAP)	Nacionalistas izquierda	29	Partido andalucista	propuesta	no está en tu hoja	1				
+UPC (NC-BC-Podemos, IU, Sumar)	Nacionalistas izquierda	201	UPC (Canarias)	propuesta	no está en tu hoja	1				
+UPC (Unidad del Pueblo Canario)	Nacionalistas izquierda	201	UPC (Canarias)	hoja		1	3584	3584		
+UPyD	Otros derecha	6	Union, Progreso y Democracia (UPyD)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	53	2750	3584		
+CC-PNC	Regionalistas derecha	9	Coalicion Canaria (CC)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	41	3126	3584		
+PRC	Regionalistas derecha	37	PRC (Partido Regionalista de Cantabria)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	40	1526	3584		
+Falange Española de las Jons	Otros derecha	14	Falange Espanola	hoja		36	3145	3584		
+España 2000	Otros derecha	12	España 2000	hoja		35	3117	3584		
+Partido Libertario	Otros derecha	84	Partido Libertario	hoja	dudosa	35	3240	3584		
+Democracia Nacional	Otros derecha	16	Democracia nacional	hoja		33	3117	3584		
+PNC (Partido Nacionalista Canario)	Regionalistas derecha	113	PNC (Partido Nacionalista Canario)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	16	3380	3584		
+Partido Riojano	Regionalistas derecha	42	PR (Partido Riojano)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	16	3380	3584		
+PR+	Regionalistas derecha	42	PR (Partido Riojano)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	15	3252	3359		
+PNC	Regionalistas derecha	137	PNC	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	14	3390	3584		
+Se Acabó la Fiesta	Otros derecha	96	Se Acabó la Fiesta	hoja	dudosa	13	3478	3584		
+Foro Asturias	Regionalistas derecha	48	FAC	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	11	3126	3261		
+PPL	Otros derecha	204	PPL (Populares en Libertad)	hoja		11	3141	3359		
+PPL (Populares en Libertad)	Otros derecha	204	PPL (Populares en Libertad)	hoja		7	3117	3269		
+Otro de derechas	Otros derecha	31	Otro partido	hoja		6	1526	2060		
+PNC (Partido Nacionalista Catalán)	Otros derecha	137	PNC	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	6	3307	3380		
+FAC (Foro Asturias)	Regionalistas derecha	48	FAC	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	3	3242	3269		
+GIL	Otros derecha	228	GIL	hoja		3	2055	2384		
+PRD	Otros derecha	229	PRD	hoja		3	1526	1842		
+Plataforma Manuel Valls	Otros derecha	134	Barcelona pel Canvi	hoja	dudosa	3	3252	3261		
+FAC (Foro de Ciudadanos)	Regionalistas derecha	48	FAC	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	2	2915	3117		
+Falange	Otros derecha	14	Falange Espanola	hoja		2	3080	3134		
+PAR (Partido Aragonés)	Regionalistas derecha	34	PAR (Partido Aragonés)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	2	2915	3117		
+UPL (Unión del Pueblo Leonés)	Regionalistas derecha	38	UPL (Unión del Pueblo Leonés)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	2	2915	3117		
+ATI-FRAIC	Regionalistas derecha	27	ATI	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	1526	1526		
+Algún partido/opción de derechas. La derecha	Otros derecha	8994	Otros de derecha	hoja		1	3584	3584		
+Algún partido/opción de las derechas. La derecha	Otros derecha	8994	Otros de derecha	propuesta	no está en tu hoja	1				
+Algún partido/opción/coalición de las derechas. La derecha	Otros derecha	8994	Otros de derecha	propuesta	no está en tu hoja	1				
+Alianza Nacional	Otros derecha	72	Alianza Nacional	hoja		1	3134	3134		
+Alternativa Española	Otros derecha	213	AES	hoja		1	3117	3117		
+Coalición Canaria-Municipalistas Primero Canarias	Regionalistas derecha	9	Coalicion Canaria (CC)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	3584	3584		
+Coalición Patriótica España	Otros derecha	208	Coalición Patriótica España	hoja		1	3226	3226		
+DN (Democracia Nacional)	Otros derecha	16	Democracia nacional	hoja		1	3126	3126		
+FE JONS	Otros derecha	14	Falange Espanola	hoja		1	3141	3141		
+FN	Otros derecha	24	Fuerza Nueva	hoja		1	1326	1326		
+FUERZA NUEVA	Otros derecha	24	Fuerza Nueva	hoja		1	2055	2055		
+Falange Española	Otros derecha	14	Falange Espanola	hoja		1	3117	3117		
+Falange de las JONS	Otros derecha	14	Falange Espanola	hoja		1	3219	3219		
+Na+ (UPN)	AP-PP	193	Navarra Suma (Na+)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	3269	3269		
+OTRO DERECHAS	Otros derecha	31	Otro partido	hoja		1	1542	1542		
+OTROS DCHAS	Otros derecha	31	Otro partido	hoja		1	2055	2055		
+OTROS DE DERECHAS	Otros derecha	31	Otro partido	hoja		1	1543	1543		
+OTROS DERECHAS	Otros derecha	31	Otro partido	hoja		1	1542	1542		
+Otro de derecha	Otros derecha	31	Otro partido	hoja		1	1970	1970		
+Otros de derecha	Otros derecha	31	Otro partido	hoja		1	1326	1526		
+Otros partidos de derecha	Otros derecha	8994	Otros de derecha	propuesta	no está en tu hoja	1				
+P-LIB (Partido Libertario)	Otros derecha	84	Partido Libertario	hoja	dudosa	1	3126	3126		
+PR (Partido Riojano)	Regionalistas derecha	42	PR (Partido Riojano)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	2915	2915		
+PRC (Partidos Regionalista de Cantabria)	Regionalistas derecha	37	PRC (Partido Regionalista de Cantabria)	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	3247	3247		
+Partido Familia y Vida	Otros derecha	230	Partido Familia y Vida	hoja		1	3126	3126		
+PxC (Plataforma per Catalunya)	Otros derecha	231	PxC (Plataforma per Catalunya)	hoja		1	3145	3145		
+RUIZ MATEOS	Otros derecha	232	RUIZ MATEOS	hoja		1	2055	2055		
+UN	Otros derecha	173	UN (Unión Nacional)	hoja		1	1326	1326		
+UPN-PP	Otros derecha	194	UPN-PP	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	1	3584	3584		
+Unió Valenciana	Regionalistas derecha	20	Unión Valenciana	hoja	regionalistas/centro: según propuesta (pendiente de confirmar); familia ajustada por coherencia con Recuerdo	1	3210	3210		
+LOS VERDES	Otros izquierda	19	Verdes	hoja		50	2055	3584		
+EQUO	Otros izquierda	33	Equo	hoja		43	2915	3584		
+PCPE	Otros izquierda	73	PCPE (Partido Comunista de los Pueblos de España)	hoja		36	3145	3584		
+Recortes Cero	Otros izquierda	85	Recortes Cero	hoja	dudosa: candidatura local/confluencia	33	3126	3584		
+Partido Feminista de España	Otros izquierda	86	Partido Feminista de España	hoja		32	3191	3584		
+Partido Humanista	Otros izquierda	18	Humanista	hoja		32	3242	3584		
+Zaragoza en Común	Otros izquierda	107	Zaragoza en Común	hoja	dudosa: candidatura local/confluencia	30	3252	3584		
+Barcelona pel Canvi	Otros izquierda	134	Barcelona pel Canvi	hoja	dudosa: candidatura local/confluencia	27	3263	3584		
+Más Madrid	Sumar/Frente Amplio	155	Más Madrid	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	20	3252	3584		
+Adelante Andalucía	Otros izquierda	98	Adelante Andalucía	hoja	dudosa: candidatura local/confluencia	19	3359	3584		
+Compostela Aberta	Otros izquierda	147	Compostela Aberta	hoja	dudosa: candidatura local/confluencia	16	3359	3584		
+Recortes Cero-Grupo Verde	Otros izquierda	85	Recortes Cero	hoja	dudosa: candidatura local/confluencia	16	3145	3359		
+Por Andalucía	Otros izquierda	100	Por Andalucía	hoja	dudosa: candidatura local/confluencia	15	3380	3584		
+Adelante Sevilla	Otros izquierda	200	Adelante Sevilla	hoja	dudosa: candidatura local/confluencia	14	3252	3337		
+Drago Canarias Verdes	Otros izquierda	115	Drago Canarias Verdes	hoja		14	3423	3584		
+Frente Obrero	Otros izquierda	95	Frente Obrero	hoja		14	3450	3584		
+Santiago Aberta	Otros izquierda	205	Santiago Aberta	hoja	dudosa: candidatura local/confluencia	14	3252	3337		
+Marea de Vigo	Otros izquierda	151	Marea de Vigo	hoja	dudosa: candidatura local/confluencia	12	3403	3584		
+Comuns Sumar	Sumar/Frente Amplio	183	Comuns Sumar	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	11	3478	3584		
+Sumar Euskadi	Sumar/Frente Amplio	89	Sumar	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	10	3478	3584		
+Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	hoja	dudosa: candidatura local/confluencia	6	3495	3584		
+Otro de izquierdas	Otros izquierda	31	Otro partido	hoja		6	1526	2060		
+Coalición de izquierdas	Otros izquierda	97	Coalición de izquierdas	hoja	dudosa: candidatura local/confluencia	4	3557	3584		
+En Común (IU-Movimiento Sumar-Verdes Equo)	Sumar/Frente Amplio	184	En Común (IU-Movimiento Sumar-Verdes Equo)	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	4	3554	3584		
+IU-MOVIMIENTO SUMAR	Sumar/Frente Amplio	182	IU-Movimiento Sumar	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	4	3554	3584		
+MUC	Otros izquierda	233	MUC	hoja	sigla sin identificar: completar a mano	2	1821	1842		
+Marea Galeguista (En Marea-CompromisoXGaliza-Partido Galeguista)	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	hoja	dudosa: candidatura local/confluencia	2	3486	3505		
+Otro de izquierda	Otros izquierda	31	Otro partido	hoja		2	1326	1970		
+(En Galicia) En Marea	Otros izquierda	68	En Marea	hoja	dudosa: candidatura local/confluencia	1	3117	3117		
+Ahora en Común	Otros izquierda	234	Ahora en Común	hoja	dudosa: candidatura local/confluencia	1	3117	3117		
+Algún partido/opción de izquierdas. La izquierda	Otros izquierda	8993	Otros de izquierda	hoja		1	3584	3584		
+Algún partido/opción de las izquierdas. La izquierda	Otros izquierda	8993	Otros de izquierda	propuesta	no está en tu hoja	1				
+Algún partido/opción/coalición de las izquierdas. La izquierda	Otros izquierda	8993	Otros de izquierda	propuesta	no está en tu hoja	1				
+Drago Verdes Canarias	Otros izquierda	115	Drago Canarias Verdes	propuesta	no está en tu hoja	1				
+Ecologistas	Otros izquierda	235	Ecologistas	hoja		1	3126	3126		
+Frente Amplio	Sumar/Frente Amplio	197	Frente Amplio	hoja	dudosa: candidatura local/confluencia; familia ajustada por coherencia con Recuerdo	1	3582	3582		
+Frente Amplio (CHA-FA en Aragón y Comuns-FA en Cataluña)	Sumar/Frente Amplio	197	Frente Amplio	hoja	dudosa: candidatura local/confluencia; familia ajustada por coherencia con Recuerdo	1	3584	3584		
+Humanista	Otros izquierda	18	Humanista	propuesta	no está en tu hoja	1				
+Marea Galeguista	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	hoja	dudosa: candidatura local/confluencia	1	3450	3450		
+Marea Galeguista (En Marea-Compromiso por Galicia-Partido Galeguista)	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	hoja	dudosa: candidatura local/confluencia	1	3517	3517		
+Marea Galeguista (En Marea-CompromisoXPaís Vasco-Partido Galeguista)	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	hoja	dudosa: candidatura local/confluencia	1	3478	3478		
+Marea Galeguista (En Marea-CompromisoXxGalicia-Partido Galeguista)	Otros izquierda	152	Marea Galeguista (En Marea-CompromisoXGalicia-Partido Galeguista)	propuesta	no está en tu hoja	1				
+Movimiento Sumar	Sumar/Frente Amplio	89	Sumar	hoja	decisión pendiente: Sumar/Más País/Más Madrid; familia ajustada por coherencia con Recuerdo	1	3423	3423		
+OTRO IZQUIERDAS	Otros izquierda	31	Otro partido	hoja		1	1542	1542		
+OTROS DE IZQUIERDAS	Otros izquierda	31	Otro partido	hoja		1	1543	1543		
+OTROS IZQDAS	Otros izquierda	31	Otro partido	hoja		1	2055	2055		
+OTROS IZQUIERDAS	Otros izquierda	31	Otro partido	hoja		1	1542	1542		
+Otros de izquierda	Otros izquierda	31	Otro partido	hoja		1	1526	1526		
+Otros partidos de izquierda	Otros izquierda	8993	Otros de izquierda	propuesta	no está en tu hoja	1				
+PCOE	Otros izquierda	236	PCOE	hoja		1	3141	3141		
+PCPC (Partido Comunista de los Pueblos Catalans)	Otros izquierda	237	PCPC (Partido Comunista de los Pueblos Catalans)	hoja		1	3126	3126		
+PCPE (Partido Comunista de los Pueblos de España)	Otros izquierda	73	PCPE (Partido Comunista de los Pueblos de España)	hoja		1	3134	3134		
+PCTE	Otros izquierda	210	PCTE	hoja		1	3584	3584		
+PSP	Otros izquierda	170	PSP	hoja		1	1181	1181		
+Partido Comunista de los Pueblos de España	Otros izquierda	73	PCPE (Partido Comunista de los Pueblos de España)	hoja		1	3173	3173		
+Verdes	Otros izquierda	19	Verdes	hoja		1	3126	3141		
+PSOE	PSOE	1	PSOE	hoja		93	1181	3584		
+Coalición PSOE-izquierdas	PSOE	199	Coalición PSOE-izquierdas	hoja		1	3584	3584		
+PSG/PSOE	PSOE	1	PSOE	hoja	PSdeG federado con PSOE	1	1842	1842		
+PSOE (incluye Nueva Canarias)	PSOE	1	PSOE	hoja		1	3145	3145		
+Podemos	Podemos	54	Podemos	hoja	decisión pendiente: coaliciones con Podemos	52	3041	3584		
+En Comú Podem	Podemos	66	En Comú Podem	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	45	3126	3584		
+En Marea	Podemos	68	En Marea	hoja	las pestañas diferían; vale Recuerdo; dudosa: candidatura local/confluencia	42	3126	3584		
+Unidas Podemos	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	35	3247	3584		
+En Común-Unidas Podemos	Podemos	185	En Común-Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	29	3263	3584		
+Compromís-Podemos-EUPV	Podemos	190	Compromís-Podemos	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	28	3145	3557		
+Unidos Podemos	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	11	3145	3242		
+Elkarrekin Podemos	Podemos	187	Elkarrekin Podemos	hoja	decisión pendiente: coaliciones con Podemos	10	3450	3584		
+Elkarrekin Podemos-IU	Podemos	187	Elkarrekin Podemos	hoja	decisión pendiente: coaliciones con Podemos	10	3478	3584		
+Unidas Podemos Cambiar Europa	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	10	3478	3584		
+PODEMOS-AV	Podemos	188	Podemos-Alianza Verde	hoja	decisión pendiente: coaliciones con Podemos	4	3554	3584		
+Podemos-Alianza Verde	Podemos	188	Podemos-Alianza Verde	hoja	decisión pendiente: coaliciones con Podemos	4	3554	3584		
+Unidas Podemos Castilla y León (Podemos-IU-AV)	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	4	3554	3584		
+(En Cataluña) En Comú Podem/Podem en Comú	Podemos	66	En Comú Podem	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3117	3117		
+Catalunya Sí que es Pot	Podemos	238	Catalunya Sí que es Pot	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3117	3117		
+Compromís-Podemos	Podemos	190	Compromís-Podemos	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3134	3134		
+Compromís-Podemos-És el Moment	Podemos	190	Compromís-Podemos	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3126	3126		
+En Común-UP	Podemos	185	En Común-Unidas Podemos	propuesta	no está en tu hoja	1				
+UP	Podemos	81	Unidas Podemos	propuesta	no está en tu hoja	1				
+Un País en Común	Podemos	186	Un País en Común	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3173	3173		
+Unidos Podemos (Pds +IU)	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	1	3141	3141		
+Unidos Podemos (Podemos e IU)	Podemos	81	Unidas Podemos	hoja	decisión pendiente: coaliciones con Podemos	1	3145	3145		
+Units Podem MÉS	Podemos	239	Units Podem MÉS	hoja	decisión pendiente: coaliciones con Podemos (¿o con Compromís?)	1	3145	3145		
+PAR	Regionalistas derecha	34	PAR (Partido Aragonés)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	41	1326	3584		
+UPL	Regionalistas derecha	38	UPL (Unión del Pueblo Leonés)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	37	2382	3584		
+FAC	Regionalistas derecha	48	FAC	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	36	2960	3584		
+CC	Regionalistas derecha	9	Coalicion Canaria (CC)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	26	2055	3403		
+CCa	Regionalistas derecha	9	Coalicion Canaria (CC)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	16	3423	3584		
+CC-PNC-NC	Regionalistas derecha	189	CC-Nueva Canarias	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	11	3277	3403		
+UV	Regionalistas derecha	20	Unión Valenciana	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	11	1526	2555		
+CCa-NC	Regionalistas derecha	189	CC-Nueva Canarias	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	9	3269	3343		
+AIC	Regionalistas derecha	240	AIC	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	6	1542	2060		
+CC-NC	Regionalistas derecha	189	CC-Nueva Canarias	hoja	regionalistas/centro: según propuesta (pendiente de confirmar)	6	3021	3117		
+UM	Regionalistas derecha	241	UM	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	5	1526	2750		
+PRC (Partido Regionalista de Cantabria)	Regionalistas derecha	37	PRC (Partido Regionalista de Cantabria)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	4	2915	3263		
+CDN	Regionalistas derecha	242	CDN	hoja	sigla sin identificar: completar a mano	3	2382	2750		
+CG	Regionalistas derecha	243	CG	hoja	las pestañas diferían; vale Recuerdo; dudosa: coalición o sigla antigua	3	1542	1842		
+PR	Regionalistas derecha	42	PR (Partido Riojano)	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	3	2382	2750		
+Unión Valenciana	Regionalistas derecha	20	Unión Valenciana	propuesta	no está en tu hoja	1				
+PA	Regionalistas izquierda	29	Partido andalucista	hoja	las pestañas diferían; vale Recuerdo; dudosa: ideología/etiqueta ambigua	12	1526	3156		
+PSPC	Regionalistas izquierda	244	PSPC	hoja	sigla sin identificar: completar a mano	2	2382	2555		
+PSA	Regionalistas izquierda	223	PSA	hoja	las pestañas diferían; vale Recuerdo; dudosa: ideología/etiqueta ambigua	1	1326	1326		
+TC/PNC	Regionalistas izquierda	245	TC/PNC	hoja	las pestañas diferían; vale Recuerdo; regionalistas/centro: según propuesta (pendiente de confirmar)	1	2382	2384		
+Más País	Sumar/Frente Amplio	82	Mas Pais	hoja	las pestañas diferían; vale Recuerdo; decisión pendiente: Sumar/Más País/Más Madrid	30	3263	3584		
+Sumar	Sumar/Frente Amplio	89	Sumar	hoja	las pestañas diferían; vale Recuerdo; decisión pendiente: Sumar/Más País/Más Madrid	17	3380	3584		
+CDS	UCD-CDS	169	CDS	hoja		12	1326	2207		
+UCD	UCD-CDS	165	UCD	hoja		4	1181	1542		
+VOX	VOX	60	VOX	hoja		50	3080	3584		
+CNxR	Nacionalistas derecha	202	CNxR	hoja	sigla sin identificar: completar a mano	16	3242	3359		
+Partido Castellano-Tierra Comunera-Recortes Cero	Regionalistas izquierda	127	Partido Castellano-Tierra Comunera-Recortes Cero	hoja	sigla sin identificar: completar a mano	15	3380	3584		
+EU	Regionalistas derecha	142	Extremadura Unida	hoja	sigla sin identificar: completar a mano	6	1326	2060		
+PRP	Inclasificables	246	PRP	hoja	sigla sin identificar: completar a mano	4	1526	2060		
+UPV	Nacionalistas izquierda	247	UPV	hoja	sigla sin identificar: completar a mano	3	1326	2055		
+1102	Inclasificables			falta	no está en tu hoja	2				
+PSPA	Regionalistas izquierda	248	PSPA	hoja	sigla sin identificar: completar a mano	2	1526	1543		
+UA	Regionalistas derecha	249	UA	hoja	sigla sin identificar: completar a mano	2	2055	2384		
+10 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+11 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+12 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+13 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+14 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+15 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+16 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+17 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+18 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+19 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+20 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+21 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+22 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+23 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+24 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+25 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+26 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+27 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+28 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+29	Inclasificables			falta	no está en tu hoja	1				
+29 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+30 Consultar tarjeta A	Inclasificables			falta	no está en tu hoja	1				
+915	Inclasificables			falta	no está en tu hoja	1				
+A la derecha	Otros derecha		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+A los comunistas	Otros izquierda		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+AM	Inclasificables	250	AM	hoja	sigla sin identificar: completar a mano	1	1526	1526		
+ATI	Regionalistas derecha	27	ATI	falta	no está en tu hoja	1				
+Acción nacionalista vasca	Nacionalistas izquierda	22	Acción nacionalista vasca	falta	no está en tu hoja	1				
+Anarquistas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Antitaurino	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+BLM	Inclasificables	251	BLM	hoja	sigla sin identificar: completar a mano	1	2555	2555		
+CL	Inclasificables	252	CL	hoja	sigla sin identificar: completar a mano	1	1542	1543		
+CM	Regionalistas izquierda	159	Coalición por Melilla	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+CPS	Inclasificables	253	CPS	hoja	sigla sin identificar: completar a mano	1	2055	2055		
+CU	Inclasificables	254	CU	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+Carlista	Otros izquierda	178	Partido Carlista	falta	no está en tu hoja	1				
+Conservador	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+DC	Otros derecha	174	DC (Democracia Cristiana)	hoja	sigla sin identificar: completar a mano	1	1181	1181		
+Demócrata cristiano	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+ER-FN	Nacionalistas izquierda	255	ER-FN	hoja	sigla sin identificar: completar a mano	1	1326	1326		
+Ecologista	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Extrema derecha	Otros derecha		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Extrema izquierda	Otros izquierda		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Extremistas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+FDC	Otros derecha	175	FDC	hoja	sigla sin identificar: completar a mano	1	1181	1181		
+FDI	Otros izquierda	176	FDI	hoja	sigla sin identificar: completar a mano	1	1181	1181		
+FNC	Regionalistas derecha	256	FNC	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+Independentistas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Izquierda	Otros izquierda		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+LA XUNTA	Inclasificables			hoja	sigla sin identificar: completar a mano	1	2055	2055		
+Liberal	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Los partidos independentistas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Nacionalistas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Nazis	Otros derecha		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+ORT	Otros izquierda	172	ORT	falta	no está en tu hoja	1				
+PAS	Regionalistas derecha	257	PAS	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+PCC	Otros izquierda	258	PCC	hoja	sigla sin identificar: completar a mano	1	1542	1543		
+PDC	Nacionalistas derecha	177	PDC	hoja	sigla sin identificar: completar a mano	1	1181	1181		
+PDSC	Inclasificables	259	PDSC	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+PIM	Inclasificables	260	PIM	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+PNG	Nacionalistas derecha	261	PNG	hoja	sigla sin identificar: completar a mano	1	1842	1842		
+POSI	Otros izquierda	207	POSI	hoja	sigla sin identificar: completar a mano	1	3226	3226		
+PRM	Inclasificables	262	PRM	hoja	sigla sin identificar: completar a mano	1	1542	1543		
+PTE	Otros izquierda	171	PTE	falta	no está en tu hoja	1				
+Partido comunista de las Tierras Vascas	Nacionalistas izquierda	17	Partido comunista de las Tierras Vascas	falta	no está en tu hoja	1				
+Partido de la marihuana	Inclasificables	21	Partido de la marihuana	falta	no está en tu hoja	1				
+Partidos vascos	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Radicales	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Regionalista	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Terroristas	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+Todos por igual	Inclasificables		Respuesta que no nombra un partido	falta	no está en tu hoja	1				
+UC	Otros izquierda	233	MUC	hoja	sigla sin identificar: completar a mano	1	1542	1543		
+UPCA	Regionalistas derecha	263	UPCA	hoja	sigla sin identificar: completar a mano	1	2384	2384		
+UPM	Regionalistas derecha	264	UPM	hoja	sigla sin identificar: completar a mano	1	2384	2555		
+URAS	Regionalistas derecha	265	URAS	hoja	sigla sin identificar: completar a mano	1	2384	2555		
+URCL	Regionalistas derecha	203	URCL	hoja	sigla sin identificar: completar a mano	1	3359	3359		
+Valents	Otros derecha	212	Valents	falta	no está en tu hoja	1				
+NC	(NS/NC)		No contesta	hoja	NC con código 90 o más	3	1542	3080	90	
+PSOE - Progresistas	PSOE	1	PSOE	datos						
+PSC	PSOE	1	PSOE	datos						
+PSC (Partido Socialista de Cataluña)	PSOE	1	PSOE	datos						
+IU-EUiA	IU-PCE	3	Izquierda Unida (IU)	datos						
+IULV-CA	IU-PCE	3	Izquierda Unida (IU)	datos						
+IU/ICV-Anova	IU-PCE	3	Izquierda Unida (IU)	datos						
+Com-Pod-EUPV	Podemos	190	Compromís-Podemos	datos						
+Podemos-IU-AV	Podemos	81	Unidas Podemos	datos						
+AP/PDP/PL	AP-PP	167	AP	datos						
+Navarra Suma (UPN+PP+C's)	AP-PP	193	Navarra Suma (Na+)	datos						
+Ciudadnos	Ciudadanos	25	Ciudadanos (Cs)	datos	errata en el fichero					
+CCa-PNC	Regionalistas derecha	9	Coalicion Canaria (CC)	datos						
+CC/Nueva Canarias	Regionalistas derecha	189	CC-Nueva Canarias	datos						
+CCa-PNC-NC	Regionalistas derecha	189	CC-Nueva Canarias	datos						
+Partido Aragonés (PAR)	Regionalistas derecha	34	PAR (Partido Aragonés)	datos						
+Coalición Europea	Regionalistas derecha	266	Coalición Europea	datos						
+PA-PSA	Regionalistas izquierda	29	Partido andalucista	datos						
+Coalición por Europa (CEU)	Nacionalistas derecha	267	Coalición por Europa (CEU)	datos						
+Coalición por Europa	Nacionalistas derecha	267	Coalición por Europa (CEU)	datos						
+Coalic. por Europa	Nacionalistas derecha	267	Coalición por Europa (CEU)	datos						
+CN	Nacionalistas derecha	268	Coalición Nacionalista	datos	revisar: candidatura europea de 1999					
+DiC	Nacionalistas derecha	67	Convergència (Democràcia i Llibertat)	datos	revisar: se supone Democràcia i Llibertat (3141)					
+Europa de los Pueblos Verdes	Nacionalistas izquierda	269	Europa de los Pueblos Verdes	datos						
+Los Pueblos Deciden	Nacionalistas izquierda	270	Los Pueblos Deciden	datos						
+Primavera Europea	Nacionalistas izquierda	271	Primavera Europea	datos						
+MÉS Esquerra	Nacionalistas izquierda	70	MÉS (Més Per Mallorca)	datos						
+Compromiso x Galicia	Nacionalistas izquierda	146	Compromiso por Galicia	datos						
+Más País-Chunta Aragonesista	Sumar/Frente Amplio	82	Mas Pais	datos						
+Los Verdes-IP	Otros izquierda	19	Verdes	datos						
+Otros Partido	Inclasificables	31	Otro partido	datos						
+Voto Otro	Inclasificables	31	Otro partido	datos						
+Todos	Inclasificables	31	Otro partido	datos						
+En unas he votado a un partido y en otras a otro	Inclasificables	31	Otro partido	datos						
+(NO LEER) No tengo suficiente información	(NS/NC)	9998	No sabe / No recuerda	datos						
+Voto.No contesta	(NS/NC)	9998	No sabe / No recuerda	datos						
+No recuerdo	(NS/NC)	9998	No sabe / No recuerda	datos						
+Lo tendría que pensar, N.S.	(NS/NC)	9998	No sabe / No recuerda	datos						
+Blanco	(En blanco)	8996	En blanco	datos						
+Votar nulo	(Voto nulo)	9977	Voto nulo	datos						
+Voto. No votó	(No vota / abstención)	9997	No votó / No votaría	datos						
+No votar	(No vota / abstención)	9997	No votó / No votaría	datos						
+Me habr¡a abstenido	(No vota / abstención)	9997	No votó / No votaría	datos						
+No suelo votar o suelo votar en blanco	(No vota / abstención)	9997	No votó / No votaría	datos						
+No ten¡a edad	(No procede)			datos						
+Sin derecho a voto	(No procede)			datos						
+PSOES I	PSOE	1	PSOE	datos	etiqueta dañada en el 1542					
+PCESE S	IU-PCE	166	PCE	datos	etiqueta dañada en el 1542					
+CiUUNIS	Nacionalistas derecha	4	Convergencia i Unio (CiU)	datos	etiqueta dañada en el 1542					
+PNVON P	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	datos	etiqueta dañada en el 1542					
+PNVUE N	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	datos	etiqueta dañada en el 1542					
+EEFECHO	Nacionalistas izquierda	221	EE	datos	etiqueta dañada en el 1542					
+EER Y V	Nacionalistas izquierda	221	EE	datos	etiqueta dañada en el 1542					
+ERCA SA	Nacionalistas izquierda	7	Esquerra Republicana de Catalunya (ERC)	datos	etiqueta dañada en el 1542					
+HBO PUD	Nacionalistas izquierda	13	HB	datos	etiqueta dañada en el 1542					
+UVO IR	Regionalistas derecha	20	Unión Valenciana	datos	etiqueta dañada en el 1542					
+BNGVÕ	Nacionalistas izquierda	8	Bloque Nacionalista Galego (BNG)	datos	etiqueta dañada en el 1542					
+OTROS IZQUIERDASNS	Otros izquierda	31	Otro partido	datos	etiqueta dañada en el 1542					
+NO RECUERDAINC	(NS/NC)	9998	No sabe / No recuerda	datos	etiqueta dañada en el 1542					
+No votará	(No vota / abstención)	9997	No votó / No votaría	datos						
+CDS/UCD	UCD-CDS	169	CDS	datos						
+CD/AP-PDP	AP-PP	167	AP	datos						
+CDSE TI	UCD-CDS	169	CDS	datos	etiqueta dañada en el 1542	12	1326	2207		
+UCESENT	UCD-CDS	165	UCD	datos	etiqueta dañada en el 1542	4	1181	1542		
+PRDAÕ	Otros derecha	229	PRD	datos	etiqueta dañada en el 1542	3	1526	1842		
+PSOE VO	PSOE	1	PSOE	datos	etiqueta dañada en el 1542	93	1181	3584		
+PAOE	Regionalistas izquierda	29	Partido andalucista	datos	etiqueta dañada en el 1542	12	1526	3156		
+PARA	Regionalistas derecha	34	PAR (Partido Aragonés)	datos	etiqueta dañada en el 1542	41	1326	3584		
+CiUINC	Nacionalistas derecha	4	Convergencia i Unio (CiU)	datos	etiqueta dañada en el 1542	35	1326	3117		
+EUC	Regionalistas derecha	142	Extremadura Unida	datos	etiqueta dañada en el 1542	6	1326	2060		
+CLG/EG	Inclasificables	252	CL	datos	etiqueta dañada en el 1542	1	1542	1543		
+HBR Y V	Nacionalistas izquierda	13	HB	datos	etiqueta dañada en el 1542	15	1326	2382		
+PNV PUD	Nacionalistas derecha	5	Partido Nacionalista Vasco (PNV)	datos	etiqueta dañada en el 1542	38	1181	3141		
+UVVUE N	Regionalistas derecha	20	Unión Valenciana	datos	etiqueta dañada en el 1542	11	1526	2555		
+OTROS DERECHASD	Otros derecha	31	Otro partido	datos	etiqueta dañada en el 1542	1	1542	1542		
+NSROS I	(NS/NC)	9998	No sabe / No recuerda	datos	etiqueta dañada en el 1542	6	1526	3263		
